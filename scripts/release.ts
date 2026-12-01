@@ -110,6 +110,15 @@ export type ReleasePullRequest = {
   head: string
   merged: boolean
 }
+/**
+ * GitHub App bot logins appear as `<slug>[bot]` in REST `user.login` fields but
+ * as `app/<slug>` in gh's GraphQL-backed `author` fields; both identify the App.
+ */
+export function appLoginVariants(appLogin: string): string[] {
+  return appLogin.endsWith('[bot]')
+    ? [appLogin, `app/${appLogin.slice(0, -'[bot]'.length)}`]
+    : [appLogin]
+}
 export function authorizeRelease({
   cwd,
   pr,

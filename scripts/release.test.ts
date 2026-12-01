@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, expect, test } from 'vitest'
 import {
+  appLoginVariants,
   authorizeRelease,
   observeRelease,
   ordinaryValidationStages,
@@ -12,6 +13,14 @@ import {
   validationStages,
 } from './release.ts'
 import type { PublicationPorts } from './release.ts'
+
+test('app login variants cover REST and gh GraphQL bot login forms', () => {
+  expect(appLoginVariants('regningen-release[bot]')).toEqual([
+    'regningen-release[bot]',
+    'app/regningen-release',
+  ])
+  expect(appLoginVariants('octocat')).toEqual(['octocat'])
+})
 
 test('routine validation excludes browser tests while the release gate requires them', () => {
   expect(ordinaryValidationStages).toEqual([
