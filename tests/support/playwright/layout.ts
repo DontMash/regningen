@@ -169,7 +169,7 @@ export class LayoutMeasurements {
     const scrollArea = dialog.locator('.overflow-y-auto').first()
     const [version, selector, footer, firstHeading, viewport] =
       await Promise.all([
-        dialog.getByText(/^Version 1\.0\.0/).boundingBox(),
+        dialog.getByText(/^Version /).boundingBox(),
         dialog
           .getByRole('combobox', { name: 'Version auswählen' })
           .boundingBox(),

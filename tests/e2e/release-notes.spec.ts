@@ -1,16 +1,18 @@
 import { expect, test } from '../support/playwright/playwright'
+import { currentRelease } from '../support/playwright/release-data'
 
 test('acknowledges the running release once and keeps its notes available from the footer', async ({
   footer,
   harness,
   releaseNotes,
 }) => {
+  const current = await currentRelease()
   await harness.open('/settings/profile')
   await releaseNotes.expectReleaseNotesDialog()
   await releaseNotes.expectCurrentReleaseNotes()
   await releaseNotes.acknowledgeReleaseNotes()
   await releaseNotes.expectReleaseNotesClosed()
-  await footer.expectFooterVersion('v1.0.0')
+  await footer.expectFooterVersion(`v${current.version}`)
   await footer.openReleaseNotesFromFooter()
   await releaseNotes.expectReleaseNotesDialog()
   await releaseNotes.expectCurrentReleaseNotes()
