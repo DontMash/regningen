@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.1.1
+
+[compare changes](https://github.com/DontMash/regningen/compare/v1.1.0...v1.1.1)
+
+### 🩹 Fixes
+
+- **release:** Accept gh's app/ bot login when refreshing the release PR ([#9](https://github.com/DontMash/regningen/pull/9))
+
+### ✅ Tests
+
+- **e2e:** Derive release-note version expectations from bundled release data ([93129ea](https://github.com/DontMash/regningen/commit/93129ea))
+
+### ❤️ Contributors
+
+- Sören Maschmann ([@DontMash](https://github.com/DontMash))
+
 ## v1.1.0
 
 [compare changes](https://github.com/DontMash/regningen/compare/v1.0.0...v1.1.0)
