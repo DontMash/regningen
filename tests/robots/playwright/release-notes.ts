@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { currentRelease } from '../../support/playwright/release-data'
 
 export class ReleaseNotesRobot {
   constructor(private readonly page: Page) {}
@@ -14,14 +15,17 @@ export class ReleaseNotesRobot {
   }
 
   async expectCurrentReleaseNotes() {
+    const current = await currentRelease()
     const dialog = this.page.getByRole('dialog', {
       name: 'Versionshinweise',
       exact: true,
     })
-    await expect(dialog.getByText('Version 1.0.0')).toBeVisible()
-    await expect(
-      dialog.getByRole('heading', { name: '🚀 Enhancements' }),
-    ).toBeVisible()
+    await expect(dialog.getByText(`Version ${current.version}`)).toBeVisible()
+    if (current.firstHeading) {
+      await expect(
+        dialog.getByRole('heading', { name: current.firstHeading }),
+      ).toBeVisible()
+    }
   }
 
   async expectReleaseNotesClosed() {
