@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { z } from 'zod'
 import {
+  appLoginVariants,
   authorizeRelease,
   git,
   observeRelease,
@@ -411,7 +412,11 @@ async function main() {
       throw new Error('Multiple open release PRs require manual cleanup')
     const title = `Release v${prepared.version}`
     if (open.length) {
-      if (open[0].author.login !== required('RELEASE_APP_LOGIN'))
+      if (
+        !appLoginVariants(required('RELEASE_APP_LOGIN')).includes(
+          open[0].author.login,
+        )
+      )
         throw new Error('Release PR is not owned by the configured App')
       gh('pr', 'edit', String(open[0].number), '--title', title, '--body', body)
     } else
