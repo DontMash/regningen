@@ -13,10 +13,19 @@ export type AnalyticsPolicy = {
   siteHost: string
 }
 
+/** Optional error tracker configuration for a canonical deployment. */
+export type ErrorTrackingPolicy = {
+  /** Validated Sentry-compatible DSN events are reported to; public by design. */
+  dsn: string
+  /** Bare HTTPS origin of the error tracker; the only host CSP allows events to. */
+  trackerOrigin: string
+}
+
 /** Absent only while a client router waits for its server hydration payload. */
 export type DeploymentContext = {
   visibilityPolicy?: DeploymentPolicy
   analyticsPolicy?: AnalyticsPolicy | null
+  errorTrackingPolicy?: ErrorTrackingPolicy | null
 }
 
 export function requireDeploymentPolicy(context: DeploymentContext) {
@@ -101,6 +110,55 @@ export function resolveAnalyticsPolicy(
     websiteId,
     siteHost: new URL(deployment.canonicalOrigin).host,
   }
+}
+
+/**
+ * Parse a Sentry-compatible DSN (`https://<key>@<host>/<project ID>`) into its
+ * normalized form and origin. Returns null for anything else: non-HTTPS, a
+ * password next to the public key, paths beyond the project ID, queries,
+ * fragments, or whitespace. The key is a public identifier, never a secret.
+ */
+export function parseErrorTrackingDsn(
+  value: string | undefined,
+): { dsn: string; origin: string } | null {
+  if (!value || !/^https:\/\/[^@\s/?#]+@[^/\s/?#]+\/\d+$/.test(value))
+    return null
+  let url: URL
+  try {
+    url = new URL(value)
+  } catch {
+    return null
+  }
+  const projectId = url.pathname.slice(1)
+  if (url.password || !/^\d+$/.test(projectId)) return null
+  return {
+    dsn: `https://${url.username}@${url.host}/${projectId}`,
+    origin: url.origin,
+  }
+}
+
+/** Bare HTTPS origin of an error-tracking DSN for the CSP; undefined when absent or malformed. */
+export function errorTrackingOrigin(dsn: string | undefined) {
+  return parseErrorTrackingDsn(dsn)?.origin
+}
+
+/** The configured DSN inputs from validated deployment configuration. */
+export type ErrorTrackingInputs = {
+  dsn: string | undefined
+}
+
+/**
+ * Pure error-tracking policy: a validated DSN plus a canonical public origin.
+ * Unconfigured or origin-less deployments get no tracker at all; the published
+ * gate is applied where the tracker initializes, like the analytics head.
+ */
+export function resolveErrorTrackingPolicy(
+  deployment: DeploymentPolicy,
+  inputs: ErrorTrackingInputs,
+): ErrorTrackingPolicy | null {
+  const parsed = parseErrorTrackingDsn(inputs.dsn)
+  if (!parsed || deployment.canonicalOrigin === null) return null
+  return { dsn: parsed.dsn, trackerOrigin: parsed.origin }
 }
 
 type HeadScript = React.JSX.IntrinsicElements['script']

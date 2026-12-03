@@ -9,6 +9,7 @@ describe('deployment configuration', () => {
       HSTS_STAGE: 'off',
       ANALYTICS_ORIGIN: undefined,
       ANALYTICS_WEBSITE_ID: undefined,
+      ERROR_TRACKING_DSN: undefined,
     })
   })
 
@@ -20,6 +21,7 @@ describe('deployment configuration', () => {
       HSTS_STAGE: 'off',
       ANALYTICS_ORIGIN: undefined,
       ANALYTICS_WEBSITE_ID: undefined,
+      ERROR_TRACKING_DSN: undefined,
     })
     expect(values).toEqual({ ORIGIN: '', TRUST_PROXY: '', HSTS_STAGE: '' })
   })
@@ -67,6 +69,7 @@ describe('deployment configuration', () => {
       HSTS_STAGE: 'off',
       ANALYTICS_ORIGIN: undefined,
       ANALYTICS_WEBSITE_ID: undefined,
+      ERROR_TRACKING_DSN: undefined,
     })
   })
 
@@ -100,6 +103,7 @@ describe('deployment configuration', () => {
       HSTS_STAGE: 'one-week',
       ANALYTICS_ORIGIN: undefined,
       ANALYTICS_WEBSITE_ID: undefined,
+      ERROR_TRACKING_DSN: undefined,
     })
   })
 
@@ -137,6 +141,7 @@ describe('analytics configuration', () => {
       HSTS_STAGE: 'off',
       ANALYTICS_ORIGIN: undefined,
       ANALYTICS_WEBSITE_ID: undefined,
+      ERROR_TRACKING_DSN: undefined,
     })
   })
 
@@ -153,6 +158,7 @@ describe('analytics configuration', () => {
       HSTS_STAGE: 'off',
       ANALYTICS_ORIGIN: 'https://analytics.example.com',
       ANALYTICS_WEBSITE_ID: websiteId,
+      ERROR_TRACKING_DSN: undefined,
     })
   })
 
@@ -220,5 +226,84 @@ describe('analytics configuration', () => {
         ANALYTICS_WEBSITE_ID: websiteId,
       }),
     ).toThrow(/require ORIGIN/)
+  })
+})
+
+describe('error tracking configuration', () => {
+  const dsn = 'https://0123456789abcdef0123456789abcdef@bugsink.example.com/1'
+
+  it('treats an empty DSN as omitted', () => {
+    expect(readEnvironment({ ERROR_TRACKING_DSN: '' })).toEqual({
+      ORIGIN: undefined,
+      TRUST_PROXY: false,
+      HSTS_STAGE: 'off',
+      ANALYTICS_ORIGIN: undefined,
+      ANALYTICS_WEBSITE_ID: undefined,
+      ERROR_TRACKING_DSN: undefined,
+    })
+  })
+
+  it('accepts and normalizes a Sentry-compatible HTTPS DSN', () => {
+    expect(
+      readEnvironment({
+        ORIGIN: 'https://example.com',
+        ERROR_TRACKING_DSN:
+          'https://0123456789abcdef0123456789abcdef@BUGSINK.example.com:443/1',
+      }),
+    ).toEqual({
+      ORIGIN: 'https://example.com',
+      TRUST_PROXY: false,
+      HSTS_STAGE: 'off',
+      ANALYTICS_ORIGIN: undefined,
+      ANALYTICS_WEBSITE_ID: undefined,
+      ERROR_TRACKING_DSN: dsn,
+    })
+  })
+
+  it.each([
+    'http://key@bugsink.example.com/1',
+    'bugsink.example.com/1',
+    'https://bugsink.example.com/1',
+    'https://key:secret@bugsink.example.com/1',
+    'https://key@bugsink.example.com/1/extra',
+    'https://key@bugsink.example.com/abc',
+    'https://key@bugsink.example.com/1?query',
+    'https://key@bugsink.example.com/1#fragment',
+    'https://key@bugsink.example.com/1/',
+    ' https://key@bugsink.example.com/1',
+    'https://key@bugsink.example.com/1 ',
+    ' ',
+  ])('rejects an invalid error tracking DSN: %s', (value) => {
+    expect(() =>
+      readEnvironment({
+        ORIGIN: 'https://example.com',
+        ERROR_TRACKING_DSN: value,
+      }),
+    ).toThrow(/ERROR_TRACKING_DSN:.*DSN/)
+  })
+
+  it('rejects a DSN without a canonical ORIGIN', () => {
+    expect(() => readEnvironment({ ERROR_TRACKING_DSN: dsn })).toThrow(
+      /requires ORIGIN/,
+    )
+  })
+
+  it('reports the bad DSN without disclosing its value', () => {
+    const secret = 'https://supersecretkey:password@bugsink.example.com/1'
+    expect(() =>
+      readEnvironment({
+        ORIGIN: 'https://example.com',
+        ERROR_TRACKING_DSN: secret,
+      }),
+    ).toThrow(/ERROR_TRACKING_DSN:/)
+    try {
+      readEnvironment({
+        ORIGIN: 'https://example.com',
+        ERROR_TRACKING_DSN: secret,
+      })
+    } catch (error) {
+      expect(String(error)).not.toContain('supersecretkey')
+      expect(String(error)).not.toContain('password')
+    }
   })
 })

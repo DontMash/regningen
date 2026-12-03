@@ -268,6 +268,10 @@ async function publish(identity: ReleaseIdentity) {
         `ANALYTICS_ORIGIN=${process.env.ANALYTICS_ORIGIN ?? ''}`,
         '--build-arg',
         `ANALYTICS_WEBSITE_ID=${process.env.ANALYTICS_WEBSITE_ID ?? ''}`,
+        // Optional error tracker; empty builds without one. The same value must
+        // reach the running container, which the image ENV provides.
+        '--build-arg',
+        `ERROR_TRACKING_DSN=${process.env.ERROR_TRACKING_DSN ?? ''}`,
         '.',
       ])
       const artifact = await registryImage(image, identity.version)

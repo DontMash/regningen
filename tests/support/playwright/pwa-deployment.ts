@@ -24,6 +24,7 @@ type DeploymentEnvironment = {
   HSTS_STAGE?: string | undefined
   ANALYTICS_ORIGIN?: string | undefined
   ANALYTICS_WEBSITE_ID?: string | undefined
+  ERROR_TRACKING_DSN?: string | undefined
 }
 type CommandResult = {
   exitCode: number | null
@@ -469,6 +470,7 @@ function commandEnvironment(overrides: DeploymentEnvironment) {
     'HSTS_STAGE',
     'ANALYTICS_ORIGIN',
     'ANALYTICS_WEBSITE_ID',
+    'ERROR_TRACKING_DSN',
     'RELEASE_COMMIT',
     'RELEASE_BUILD',
   ]) {

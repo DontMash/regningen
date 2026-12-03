@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   analyticsHead,
+  errorTrackingOrigin,
   resolveAnalyticsPolicy,
   resolveDeployment,
+  resolveErrorTrackingPolicy,
 } from './deployment-policy'
 
 const published = resolveDeployment(
@@ -91,5 +93,42 @@ describe('analytics policy', () => {
       'data-website-id': websiteId,
       'data-domains': 'regningen.example:8443',
     })
+  })
+})
+
+describe('error tracking policy', () => {
+  const dsn = 'https://0123456789abcdef0123456789abcdef@bugsink.example.com/1'
+
+  it('is absent without a configured DSN', () => {
+    expect(resolveErrorTrackingPolicy(published, { dsn: undefined })).toBeNull()
+  })
+
+  it('is absent without a canonical public origin even when configured', () => {
+    const unpublished = resolveDeployment(undefined, 'https://example.com')
+    expect(resolveErrorTrackingPolicy(unpublished, { dsn })).toBeNull()
+  })
+
+  it('rejects a malformed DSN defensively even when the deployment is canonical', () => {
+    expect(
+      resolveErrorTrackingPolicy(published, {
+        dsn: 'https://bugsink.example.com/1',
+      }),
+    ).toBeNull()
+  })
+
+  it('derives the tracker origin from a validated DSN', () => {
+    expect(resolveErrorTrackingPolicy(published, { dsn })).toEqual({
+      dsn,
+      trackerOrigin: 'https://bugsink.example.com',
+    })
+  })
+
+  it('derives the CSP origin without a deployment', () => {
+    expect(errorTrackingOrigin(dsn)).toBe('https://bugsink.example.com')
+    expect(errorTrackingOrigin('https://key@bugsink.example.com:8443/2')).toBe(
+      'https://bugsink.example.com:8443',
+    )
+    expect(errorTrackingOrigin(undefined)).toBeUndefined()
+    expect(errorTrackingOrigin('not-a-dsn')).toBeUndefined()
   })
 })

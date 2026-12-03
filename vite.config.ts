@@ -121,6 +121,8 @@ function applicationBuildOutputRevision(
   // The optional analytics collector changes both the CSP and the rendered head.
   hash.update(environment.ANALYTICS_ORIGIN ?? '')
   hash.update(environment.ANALYTICS_WEBSITE_ID ?? '')
+  // The optional error tracker changes the CSP and the client bundle's init gate.
+  hash.update(environment.ERROR_TRACKING_DSN ?? '')
   for (const file of files) {
     hash.update(file.slice(rootDirectory.length))
     hash.update(readFileSync(file))

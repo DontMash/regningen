@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { contentSecurityPolicy, securityHeaders } from './security-policy'
+import {
+  contentSecurityPolicy,
+  deploymentCspOrigins,
+  securityHeaders,
+} from './security-policy'
 
 describe('content security policy', () => {
   it('keeps the strict same-origin policy when no analytics collector is configured', () => {
@@ -53,6 +57,34 @@ describe('content security policy', () => {
     expect(csp).toContain(`connect-src 'self' ${collector}`)
     expect(csp).not.toContain('nonce-')
   })
+
+  it('allows exactly the configured error tracker origin for connections only', () => {
+    const tracker = 'https://bugsink.example.com'
+    const csp = contentSecurityPolicy({
+      nonce: 'nonce-abc',
+      trackerOrigin: tracker,
+    })
+    expect(csp).toContain(`connect-src 'self' ${tracker}`)
+    // The SDK is bundled: script-src and every other directive stay same-origin.
+    expect(csp).toContain(`script-src 'self' 'nonce-nonce-abc'`)
+    for (const directive of csp.split('; ')) {
+      if (directive.startsWith('connect-src ')) continue
+      expect(directive).not.toContain(tracker)
+    }
+    expect(csp).not.toMatch(/unsafe-eval|report-uri|report-to/)
+  })
+
+  it('combines the analytics collector and error tracker origins in connect-src only', () => {
+    const collector = 'https://analytics.example.com'
+    const tracker = 'https://bugsink.example.com'
+    const csp = contentSecurityPolicy({
+      collectorOrigin: collector,
+      trackerOrigin: tracker,
+    })
+    expect(csp).toContain(`script-src 'self' ${collector}`)
+    expect(csp).toContain(`connect-src 'self' ${collector} ${tracker}`)
+    expect(csp).not.toContain(`script-src 'self' ${collector} ${tracker}`)
+  })
 })
 
 describe('security headers', () => {
@@ -60,5 +92,23 @@ describe('security headers', () => {
     const headers = securityHeaders('http://example.com', 'one-year')
     expect(headers.get('Strict-Transport-Security')).toBeNull()
     expect(headers.get('Referrer-Policy')).toBe('no-referrer')
+  })
+})
+
+describe('deployment CSP origins', () => {
+  it('maps validated deployment inputs to the collector and tracker origins', () => {
+    expect(
+      deploymentCspOrigins({
+        ANALYTICS_ORIGIN: 'https://analytics.example.com',
+        ERROR_TRACKING_DSN: 'https://key@bugsink.example.com/1',
+      }),
+    ).toEqual({
+      collectorOrigin: 'https://analytics.example.com',
+      trackerOrigin: 'https://bugsink.example.com',
+    })
+    expect(deploymentCspOrigins({})).toEqual({
+      collectorOrigin: undefined,
+      trackerOrigin: undefined,
+    })
   })
 })

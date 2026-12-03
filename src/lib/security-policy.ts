@@ -1,16 +1,38 @@
+import { errorTrackingOrigin } from './deployment-policy'
+
+/**
+ * The deployment-configured third-party origins of the CSP: the analytics
+ * collector (script load plus collect endpoint) and the error tracker (event
+ * ingestion endpoint only). Both come straight from validated environment.
+ */
+export function deploymentCspOrigins(environment: {
+  ANALYTICS_ORIGIN?: string | undefined
+  ERROR_TRACKING_DSN?: string | undefined
+}) {
+  return {
+    collectorOrigin: environment.ANALYTICS_ORIGIN,
+    trackerOrigin: errorTrackingOrigin(environment.ERROR_TRACKING_DSN),
+  }
+}
+
 /**
  * Repository-owned HTTP policy. Development tooling never uses this CSP.
  * An optional analytics collector origin is allowed for script loading and
- * its collect endpoint only; every other directive stays same-origin.
+ * its collect endpoint only; an optional error tracker origin is allowed for
+ * its event-ingestion endpoint only (connect-src, the SDK itself is bundled).
+ * Every other directive stays same-origin.
  */
 export function contentSecurityPolicy(options?: {
   nonce?: string
   collectorOrigin?: string
+  trackerOrigin?: string
 }) {
   const authorization = options?.nonce ? ` 'nonce-${options.nonce}'` : ''
   const collector = options?.collectorOrigin
     ? ` ${options.collectorOrigin}`
     : ''
+  const tracker = options?.trackerOrigin ? ` ${options.trackerOrigin}` : ''
+
   return [
     "default-src 'self'",
     `script-src 'self'${authorization}${collector}`,
@@ -21,7 +43,7 @@ export function contentSecurityPolicy(options?: {
     "style-src-attr 'unsafe-inline'",
     "img-src 'self'",
     "font-src 'self'",
-    `connect-src 'self'${collector}`,
+    `connect-src 'self'${collector}${tracker}`,
     "manifest-src 'self'",
     "worker-src 'self'",
     "base-uri 'self'",

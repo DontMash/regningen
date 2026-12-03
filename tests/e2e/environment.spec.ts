@@ -29,6 +29,21 @@ const invalidSettings = [
     ANALYTICS_ORIGIN: 'https://analytics.example.com',
     ANALYTICS_WEBSITE_ID: 'efb36734-44d4-4715-9eaf-4da023a5c7eb',
   },
+  {
+    ERROR_TRACKING_DSN: 'http://key@bugsink.example.invalid/1',
+    ORIGIN: 'https://example.com',
+  },
+  {
+    ERROR_TRACKING_DSN: 'https://key@bugsink.example.invalid/not-a-project',
+    ORIGIN: 'https://example.com',
+  },
+  {
+    ERROR_TRACKING_DSN: 'https://key:secret@bugsink.example.invalid/1',
+    ORIGIN: 'https://example.com',
+  },
+  {
+    ERROR_TRACKING_DSN: 'https://key@bugsink.example.invalid/1',
+  },
 ]
 const canaryOrigin = 'https://environment-canary.example'
 
@@ -82,6 +97,12 @@ test('build honors nonempty and empty shell overrides of malformed file settings
         HSTS_STAGE: 'off',
         ANALYTICS_ORIGIN: 'https://analytics.example.com',
         ANALYTICS_WEBSITE_ID: 'efb36734-44d4-4715-9eaf-4da023a5c7eb',
+      },
+      {
+        ORIGIN: 'https://shell-build.example',
+        TRUST_PROXY: 'false',
+        HSTS_STAGE: 'off',
+        ERROR_TRACKING_DSN: 'https://key@bugsink.example.invalid/1',
       },
     ]) {
       const build = await deployment.build(environment)

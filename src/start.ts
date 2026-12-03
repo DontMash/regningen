@@ -2,9 +2,13 @@ import { createMiddleware, createStart } from '@tanstack/react-start'
 import {
   resolveAnalyticsPolicy,
   resolveDeployment,
+  resolveErrorTrackingPolicy,
 } from '@/lib/deployment-policy'
 import { publicRequestUrl } from '@/lib/public-request'
-import { contentSecurityPolicy } from '@/lib/security-policy'
+import {
+  contentSecurityPolicy,
+  deploymentCspOrigins,
+} from '@/lib/security-policy'
 import { readEnvironment } from '@/env'
 
 const visibilityMiddleware = createMiddleware().server(
@@ -18,11 +22,19 @@ const visibilityMiddleware = createMiddleware().server(
       collectorOrigin: environment.ANALYTICS_ORIGIN,
       websiteId: environment.ANALYTICS_WEBSITE_ID,
     })
+    const errorTrackingPolicy = resolveErrorTrackingPolicy(visibilityPolicy, {
+      dsn: environment.ERROR_TRACKING_DSN,
+    })
     const securityNonce = import.meta.env.DEV
       ? undefined
       : btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24))))
     const result = await next({
-      context: { visibilityPolicy, securityNonce, analyticsPolicy },
+      context: {
+        visibilityPolicy,
+        securityNonce,
+        analyticsPolicy,
+        errorTrackingPolicy,
+      },
     })
     const headers = new Headers(result.response.headers)
     if (!import.meta.env.DEV) {
@@ -30,7 +42,7 @@ const visibilityMiddleware = createMiddleware().server(
         'Content-Security-Policy',
         contentSecurityPolicy({
           nonce: securityNonce,
-          collectorOrigin: environment.ANALYTICS_ORIGIN,
+          ...deploymentCspOrigins(environment),
         }),
       )
     }

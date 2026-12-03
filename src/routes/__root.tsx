@@ -104,8 +104,29 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
   },
   shellComponent: RootDocument,
   notFoundComponent: () => <UnavailablePage title={m.common_not_found()} />,
-  errorComponent: () => <UnavailablePage title={m.common_unavailable()} />,
+  errorComponent: ({ error }) => (
+    <ReportedUnavailablePage error={error} title={m.common_unavailable()} />
+  ),
 })
+
+// Route render and loader errors are caught by the router's boundary, so the
+// SDK's global handlers never see them: report them here, once per error. The
+// tracker module loads client-only; effects never run during SSR.
+function ReportedUnavailablePage({
+  error,
+  title,
+}: {
+  error: unknown
+  title: string
+}) {
+  useEffect(() => {
+    if (import.meta.env.SSR) return
+    void import('@/lib/error-tracking').then(({ captureError }) =>
+      captureError(error),
+    )
+  }, [error])
+  return <UnavailablePage title={title} />
+}
 
 function UnavailablePage({ title }: { title: string }) {
   return (

@@ -10,6 +10,7 @@ ARG TRUST_PROXY
 ARG HSTS_STAGE
 ARG ANALYTICS_ORIGIN=
 ARG ANALYTICS_WEBSITE_ID=
+ARG ERROR_TRACKING_DSN=
 LABEL org.opencontainers.image.source="${SOURCE}" \
       org.opencontainers.image.revision="${COMMIT}" \
       org.opencontainers.image.version="${VERSION}" \
@@ -32,7 +33,8 @@ ENV NODE_ENV=production \
     TRUST_PROXY="${TRUST_PROXY}" \
     HSTS_STAGE="${HSTS_STAGE}" \
     ANALYTICS_ORIGIN="${ANALYTICS_ORIGIN}" \
-    ANALYTICS_WEBSITE_ID="${ANALYTICS_WEBSITE_ID}"
+    ANALYTICS_WEBSITE_ID="${ANALYTICS_WEBSITE_ID}" \
+    ERROR_TRACKING_DSN="${ERROR_TRACKING_DSN}"
 USER node
 EXPOSE 3000
 CMD ["node", ".output/server/index.mjs"]

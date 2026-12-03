@@ -1,5 +1,6 @@
 import { expect, test } from '../support/playwright/playwright'
 import { readHttp } from '../support/playwright/http-documents'
+import { RequestObserver } from '../support/playwright/requests'
 import { PwaDeployment } from '../support/playwright/pwa-deployment'
 import {
   deniedCapabilities,
@@ -20,6 +21,27 @@ import {
   installExecutionProbes,
   interceptPersonalWebsite,
 } from '../support/playwright/security-probes'
+
+// A reserved non-resolving tracker host: tests never contact third-party services.
+const errorTrackerOrigin = 'https://bugsink.example.invalid'
+const errorTrackingDsn = `https://0123456789abcdef0123456789abcdef@bugsink.example.invalid/1`
+
+function parseCspDirectives(csp: string) {
+  return Object.fromEntries(
+    csp.split('; ').map((directive) => {
+      const [name, ...values] = directive.split(' ')
+      return [name, values.join(' ')]
+    }),
+  )
+}
+
+function envelopeRequestCount(observer: { snapshot: () => { url: string }[] }) {
+  return observer
+    .snapshot()
+    .filter((request) =>
+      request.url.startsWith(`${errorTrackerOrigin}/api/1/envelope/`),
+    ).length
+}
 
 // HTTP over loopback with controlled proxy headers proves delivery, not TLS.
 test.describe('production browser security', () => {
@@ -320,7 +342,7 @@ test.describe('production browser security', () => {
     })
     try {
       const published = await readHttp(deployment.baseUrl, '/de')
-      const directives = cspDirectives(
+      const directives = parseCspDirectives(
         String(published.headers['content-security-policy']),
       )
       expect(directives['script-src']).toContain(`'self' 'nonce-`)
@@ -355,6 +377,92 @@ test.describe('production browser security', () => {
     expect(plainCsp).not.toContain('https://')
     expect(plain.body.toString()).not.toContain('data-website-id')
     expect(plain.body.toString()).not.toContain('rel="preconnect"')
+  })
+
+  test('a configured error tracker is allowed in CSP connect-src only and reports published client errors', async ({
+    browser,
+  }) => {
+    await deployment.deploy('a', { ERROR_TRACKING_DSN: errorTrackingDsn })
+    try {
+      const published = await readHttp(deployment.baseUrl, '/de')
+      const directives = parseCspDirectives(
+        String(published.headers['content-security-policy']),
+      )
+      // The SDK is bundled, so the tracker origin may appear in connect-src
+      // (envelope endpoint) and nowhere else; script-src stays same-origin.
+      expect(directives['connect-src']).toBe(`'self' ${errorTrackerOrigin}`)
+      for (const [name, value] of Object.entries(directives)) {
+        if (name === 'connect-src') continue
+        expect(value, name).not.toContain(errorTrackerOrigin)
+      }
+
+      // A client error on the published deployment is reported to the tracker.
+      const context = await browser.newContext({ serviceWorkers: 'block' })
+      const page = await context.newPage()
+      const requests = new RequestObserver(page).observeRequests()
+      await page.goto(`${deployment.baseUrl}/de`)
+      await page.evaluate(() => {
+        setTimeout(() => {
+          throw new Error('error-tracking published probe')
+        })
+      })
+      await expect
+        .poll(
+          () => envelopeRequestCount(requests),
+          'envelope request to the tracker',
+        )
+        .toBeGreaterThan(0)
+      await context.close()
+    } finally {
+      await deployment.deploy('a')
+    }
+    // The default unconfigured deployment keeps the byte-strict policy.
+    const plain = await readHttp(deployment.baseUrl, '/de')
+    expect(String(plain.headers['content-security-policy'])).not.toContain(
+      'https://',
+    )
+  })
+
+  test('an unpublished deployment keeps the CSP carve-out but never reports errors', async ({
+    browser,
+  }) => {
+    // The canonical ORIGIN deliberately disagrees with the served base URL.
+    await deployment.deploy('a', {
+      ORIGIN: 'https://elsewhere.example',
+      ERROR_TRACKING_DSN: errorTrackingDsn,
+    })
+    try {
+      const preview = await readHttp(deployment.baseUrl, '/de')
+      expect(preview.headers['x-robots-tag']).toBe('noindex')
+      const directives = parseCspDirectives(
+        String(preview.headers['content-security-policy']),
+      )
+      expect(directives['connect-src']).toBe(`'self' ${errorTrackerOrigin}`)
+
+      const context = await browser.newContext({ serviceWorkers: 'block' })
+      const page = await context.newPage()
+      const requests = new RequestObserver(page).observeRequests()
+      await page.goto(`${deployment.baseUrl}/de`)
+      // Resolves once the uncaught error has fired every window error handler;
+      // had the tracker initialized, its envelope request would already be in flight.
+      const errorSeen = page.evaluate(
+        () =>
+          new Promise<boolean>((resolve) => {
+            window.addEventListener('error', () => resolve(true), {
+              once: true,
+            })
+            setTimeout(() => {
+              throw new Error('error-tracking unpublished probe')
+            })
+          }),
+      )
+      expect(await errorSeen).toBe(true)
+      await page.waitForTimeout(1000)
+      expect(envelopeRequestCount(requests)).toBe(0)
+      await context.close()
+    } finally {
+      await deployment.deploy('a')
+    }
   })
 
   test('the browser rejects unauthorized inline code, handlers, evaluation and foreign resources', async ({

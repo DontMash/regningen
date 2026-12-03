@@ -6,17 +6,20 @@ Local development needs no environment file. Application deployment settings are
 
 ## Application settings
 
-| Input                  | Accepted nonempty value                                                                     | Omitted or empty                                   |
-| ---------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| `ORIGIN`               | A bare absolute HTTP(S) origin, for example `https://example.com`                           | Effective `undefined`; no public identity, noindex |
-| `TRUST_PROXY`          | Exactly `true` or `false`, converted to a typed boolean                                     | Boolean `false`                                    |
-| `HSTS_STAGE`           | Exactly `off`, `one-day`, `one-week`, `one-year`, or `reset`                                | `off`                                              |
-| `ANALYTICS_ORIGIN`     | A bare HTTPS origin of the analytics collector, for example `https://analytics.example.com` | Effective `undefined`; no tracker, unchanged CSP   |
-| `ANALYTICS_WEBSITE_ID` | A UUID website ID, for example `efb36734-44d4-4715-9eaf-4da023a5c7eb`                       | Effective `undefined`; no tracker, unchanged CSP   |
+| Input                  | Accepted nonempty value                                                                     | Omitted or empty                                       |
+| ---------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `ORIGIN`               | A bare absolute HTTP(S) origin, for example `https://example.com`                           | Effective `undefined`; no public identity, noindex     |
+| `TRUST_PROXY`          | Exactly `true` or `false`, converted to a typed boolean                                     | Boolean `false`                                        |
+| `HSTS_STAGE`           | Exactly `off`, `one-day`, `one-week`, `one-year`, or `reset`                                | `off`                                                  |
+| `ANALYTICS_ORIGIN`     | A bare HTTPS origin of the analytics collector, for example `https://analytics.example.com` | Effective `undefined`; no tracker, unchanged CSP       |
+| `ANALYTICS_WEBSITE_ID` | A UUID website ID, for example `efb36734-44d4-4715-9eaf-4da023a5c7eb`                       | Effective `undefined`; no tracker, unchanged CSP       |
+| `ERROR_TRACKING_DSN`   | A Sentry-compatible HTTPS DSN, for example `https://<key>@bugsink.example.com/1`            | Effective `undefined`; no error tracker, unchanged CSP |
 
 An empty string selects the same default as an absent input. Other malformed nonempty values are errors, not defaults. In particular, `TRUE`, `1`, whitespace, and unknown strings are not aliases for accepted proxy or HSTS settings.
 
 `ANALYTICS_ORIGIN` and `ANALYTICS_WEBSITE_ID` are optional Umami analytics inputs and must be set together: exactly one nonempty value is an error. They also require a valid `ORIGIN`, because the tracker only renders for a published deployment. The collector origin is accepted only as a bare HTTPS origin without credentials, path, query or fragment, normalized with URL-origin semantics like `ORIGIN`. When both are set, the deployment allows exactly that origin in the CSP `script-src` and `connect-src` directives (script load and collect endpoint only) and renders the deferred tracker `<script src="$ANALYTICS_ORIGIN/script.js" data-website-id="…" data-domains="<ORIGIN host>">` plus a preconnect link in the document head — only on requests whose origin publishes. When both are absent or empty, the CSP and the head are unchanged from an unconfigured deployment. The values are not secrets, but they are deployment inputs: use the same effective values at build and runtime (including as image build arguments), so the prepared-document revision and the served policy agree.
+
+`ERROR_TRACKING_DSN` is the optional Sentry-compatible error tracker input (for example Bugsink): a single DSN of the form `https://<key>@<host>/<project ID>` with a numeric project ID. Only HTTPS is accepted; credentials beyond the public key, paths beyond the project ID, queries, fragments and whitespace are rejected. The DSN key is a public identifier, not a secret, but it is still a deployment input: use the same effective value at build and runtime. The input requires a valid `ORIGIN`, because the error tracker only initializes for a published deployment. When set, the deployment allows exactly the DSN's normalized origin in the CSP `connect-src` directive only (the event-ingestion endpoint; the SDK itself is bundled, so `script-src` is unchanged), and the browser initializes the bundled `@sentry/react` SDK only on requests whose origin publishes. The SDK is configured to send no user identity, cookies, HTTP headers, bodies or URL query parameters, no performance traces, no session replays, and no UI-text breadcrumbs, and tags events with the build's `version@commit` release. When absent or empty, the CSP is unchanged and no errors are reported.
 
 `ORIGIN` accepts only HTTP or HTTPS, with a valid host and optional port. Credentials, non-root paths, queries and fragments (even empty `?` or `#` delimiters), whitespace, and missing schemes are rejected. An optional root slash is accepted. Accepted origins are normalized using URL-origin semantics: `HTTPS://EXAMPLE.COM:443/` becomes `https://example.com`; a non-default port remains part of the effective origin. Canonical identity is never inferred from request hosts, forwarded headers, or browser location.
 
@@ -32,7 +35,7 @@ To customize local settings, copy the safe example and edit the copy:
 cp .env.example .env.local
 ```
 
-The example leaves `ORIGIN` empty, sets `TRUST_PROXY=false`, sets `HSTS_STAGE=off`, and leaves both analytics inputs empty. Copying it is optional. `.env.example` is tracked but never loaded automatically. Actual `.env` and `.env.*` files are ignored by Git, except for this example.
+The example leaves `ORIGIN` empty, sets `TRUST_PROXY=false`, sets `HSTS_STAGE=off`, and leaves both analytics inputs and the error-tracking DSN empty. Copying it is optional. `.env.example` is tracked but never loaded automatically. Actual `.env` and `.env.*` files are ignored by Git, except for this example.
 
 ## Local commands, modes, and precedence
 
@@ -99,7 +102,7 @@ Values loaded inside `pnpm build` are **not inherited by a separately launched s
 
 ## Matching build and runtime settings
 
-Use matching **effective** `ORIGIN`, `TRUST_PROXY`, `HSTS_STAGE`, and optional `ANALYTICS_ORIGIN`/`ANALYTICS_WEBSITE_ID` at build and runtime. Equivalent omitted, empty, or explicitly defaulted values have the same configuration contribution to the PWA document revision; accepted origin spellings are normalized first.
+Use matching **effective** `ORIGIN`, `TRUST_PROXY`, `HSTS_STAGE`, optional `ANALYTICS_ORIGIN`/`ANALYTICS_WEBSITE_ID`, and optional `ERROR_TRACKING_DSN` at build and runtime. Equivalent omitted, empty, or explicitly defaulted values have the same configuration contribution to the PWA document revision; accepted origin spellings are normalized first.
 
 Changes require a rebuild and a server restart with the intended configuration. The existing PWA document revision includes these effective settings alongside built assets and policy sources, so configuration-only changes refresh prepared offline documents through the normal update flow. A runtime-only change cannot revise an already shipped worker. Restart local commands after changing their environment; no environment hot-reload guarantee is made.
 
