@@ -17,7 +17,12 @@ export default definePlugin((nitro) => {
     // Start supplies its request-local policy before rendering. Never replace
     // it with a late nonce: streamed or cached HTML must keep its authorization.
     if (!response.headers.has('Content-Security-Policy')) {
-      response.headers.set('Content-Security-Policy', contentSecurityPolicy())
+      response.headers.set(
+        'Content-Security-Policy',
+        contentSecurityPolicy({
+          collectorOrigin: environment.ANALYTICS_ORIGIN,
+        }),
+      )
     }
   })
 })

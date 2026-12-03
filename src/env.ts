@@ -1,10 +1,10 @@
 import { createEnv } from '@t3-oss/env-core'
 import { z } from './lib/zod.ts'
-import { resolveDeployment } from './lib/deployment-policy.ts'
+import { bareHttpsOrigin, resolveDeployment } from './lib/deployment-policy.ts'
 
 /** Validate loaded server/build inputs; this module never loads environment files. */
 export function readEnvironment(values: Record<string, string | undefined>) {
-  return createEnv({
+  const environment = createEnv({
     server: {
       ORIGIN: z
         .string()
@@ -26,6 +26,20 @@ export function readEnvironment(values: Record<string, string | undefined>) {
       HSTS_STAGE: z
         .enum(['off', 'one-day', 'one-week', 'one-year', 'reset'])
         .default('off'),
+      ANALYTICS_ORIGIN: z
+        .string()
+        .transform((value, context) => {
+          const origin = bareHttpsOrigin(value)
+          if (origin !== null) return origin
+          context.addIssue({
+            code: 'custom',
+            message:
+              'Expected a bare HTTPS origin without credentials, path, query or fragment.',
+          })
+          return z.NEVER
+        })
+        .optional(),
+      ANALYTICS_WEBSITE_ID: z.uuid().optional(),
     },
     runtimeEnv: { ...values },
     isServer: true,
@@ -38,4 +52,21 @@ export function readEnvironment(values: Record<string, string | undefined>) {
       )
     },
   })
+  // The tracker only renders for a published deployment, so a collector without
+  // a canonical origin could never run; both inputs are always set together.
+  const { ANALYTICS_ORIGIN, ANALYTICS_WEBSITE_ID } = environment
+  if (
+    (ANALYTICS_ORIGIN === undefined) !==
+    (ANALYTICS_WEBSITE_ID === undefined)
+  ) {
+    throw new Error(
+      'Invalid deployment configuration: ANALYTICS_ORIGIN and ANALYTICS_WEBSITE_ID must be configured together.',
+    )
+  }
+  if (ANALYTICS_ORIGIN !== undefined && environment.ORIGIN === undefined) {
+    throw new Error(
+      'Invalid deployment configuration: ANALYTICS_ORIGIN and ANALYTICS_WEBSITE_ID require ORIGIN.',
+    )
+  }
+  return environment
 }

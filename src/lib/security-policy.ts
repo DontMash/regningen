@@ -1,9 +1,19 @@
-/** Repository-owned HTTP policy. Development tooling never uses this CSP. */
-export function contentSecurityPolicy(nonce?: string) {
-  const authorization = nonce ? ` 'nonce-${nonce}'` : ''
+/**
+ * Repository-owned HTTP policy. Development tooling never uses this CSP.
+ * An optional analytics collector origin is allowed for script loading and
+ * its collect endpoint only; every other directive stays same-origin.
+ */
+export function contentSecurityPolicy(options?: {
+  nonce?: string
+  collectorOrigin?: string
+}) {
+  const authorization = options?.nonce ? ` 'nonce-${options.nonce}'` : ''
+  const collector = options?.collectorOrigin
+    ? ` ${options.collectorOrigin}`
+    : ''
   return [
     "default-src 'self'",
-    `script-src 'self'${authorization}`,
+    `script-src 'self'${authorization}${collector}`,
     `style-src 'self'${authorization}`,
     `style-src-elem 'self'${authorization}`,
     // Base UI positioning, React styles and the theme's color-scheme require
@@ -11,7 +21,7 @@ export function contentSecurityPolicy(nonce?: string) {
     "style-src-attr 'unsafe-inline'",
     "img-src 'self'",
     "font-src 'self'",
-    "connect-src 'self'",
+    `connect-src 'self'${collector}`,
     "manifest-src 'self'",
     "worker-src 'self'",
     "base-uri 'self'",

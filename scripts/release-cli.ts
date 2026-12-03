@@ -262,6 +262,12 @@ async function publish(identity: ReleaseIdentity) {
         `TRUST_PROXY=${required('TRUST_PROXY')}`,
         '--build-arg',
         `HSTS_STAGE=${required('HSTS_STAGE')}`,
+        // Optional analytics collector; empty builds without a tracker. The same
+        // values must reach the running container, which the image ENV provides.
+        '--build-arg',
+        `ANALYTICS_ORIGIN=${process.env.ANALYTICS_ORIGIN ?? ''}`,
+        '--build-arg',
+        `ANALYTICS_WEBSITE_ID=${process.env.ANALYTICS_WEBSITE_ID ?? ''}`,
         '.',
       ])
       const artifact = await registryImage(image, identity.version)

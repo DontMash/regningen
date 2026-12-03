@@ -7,6 +7,8 @@ describe('deployment configuration', () => {
       ORIGIN: undefined,
       TRUST_PROXY: false,
       HSTS_STAGE: 'off',
+      ANALYTICS_ORIGIN: undefined,
+      ANALYTICS_WEBSITE_ID: undefined,
     })
   })
 
@@ -16,6 +18,8 @@ describe('deployment configuration', () => {
       ORIGIN: undefined,
       TRUST_PROXY: false,
       HSTS_STAGE: 'off',
+      ANALYTICS_ORIGIN: undefined,
+      ANALYTICS_WEBSITE_ID: undefined,
     })
     expect(values).toEqual({ ORIGIN: '', TRUST_PROXY: '', HSTS_STAGE: '' })
   })
@@ -61,6 +65,8 @@ describe('deployment configuration', () => {
       ORIGIN: undefined,
       TRUST_PROXY: false,
       HSTS_STAGE: 'off',
+      ANALYTICS_ORIGIN: undefined,
+      ANALYTICS_WEBSITE_ID: undefined,
     })
   })
 
@@ -92,6 +98,8 @@ describe('deployment configuration', () => {
       ORIGIN: 'https://example.com',
       TRUST_PROXY: true,
       HSTS_STAGE: 'one-week',
+      ANALYTICS_ORIGIN: undefined,
+      ANALYTICS_WEBSITE_ID: undefined,
     })
   })
 
@@ -113,5 +121,104 @@ describe('deployment configuration', () => {
     expect(() => readEnvironment({ ORIGIN })).toThrow(
       /ORIGIN:.*HTTP\(S\) origin/,
     )
+  })
+})
+
+describe('analytics configuration', () => {
+  const collector = 'https://analytics.example.com'
+  const websiteId = 'efb36734-44d4-4715-9eaf-4da023a5c7eb'
+
+  it('treats empty analytics inputs as omitted', () => {
+    expect(
+      readEnvironment({ ANALYTICS_ORIGIN: '', ANALYTICS_WEBSITE_ID: '' }),
+    ).toEqual({
+      ORIGIN: undefined,
+      TRUST_PROXY: false,
+      HSTS_STAGE: 'off',
+      ANALYTICS_ORIGIN: undefined,
+      ANALYTICS_WEBSITE_ID: undefined,
+    })
+  })
+
+  it('accepts and normalizes a bare HTTPS collector origin with a UUID website ID', () => {
+    expect(
+      readEnvironment({
+        ORIGIN: 'https://example.com',
+        ANALYTICS_ORIGIN: 'https://ANALYTICS.example.com:443/',
+        ANALYTICS_WEBSITE_ID: websiteId,
+      }),
+    ).toEqual({
+      ORIGIN: 'https://example.com',
+      TRUST_PROXY: false,
+      HSTS_STAGE: 'off',
+      ANALYTICS_ORIGIN: 'https://analytics.example.com',
+      ANALYTICS_WEBSITE_ID: websiteId,
+    })
+  })
+
+  it.each([
+    'http://analytics.example.com',
+    'analytics.example.com',
+    'https://user:secret@analytics.example.com',
+    'https://analytics.example.com/path',
+    'https://analytics.example.com/?query',
+    'https://analytics.example.com/?',
+    'https://analytics.example.com/#fragment',
+    'https://analytics.example.com/#',
+    ' https://analytics.example.com',
+    'https://analytics.example.com ',
+    ' ',
+  ])('rejects a non-HTTPS or non-bare collector origin: %s', (value) => {
+    expect(() =>
+      readEnvironment({
+        ORIGIN: 'https://example.com',
+        ANALYTICS_ORIGIN: value,
+        ANALYTICS_WEBSITE_ID: websiteId,
+      }),
+    ).toThrow(/ANALYTICS_ORIGIN:.*HTTPS origin/)
+  })
+
+  it('rejects a malformed website ID without disclosing its value', () => {
+    const secret = 'not-a-uuid-but-secret'
+    expect(() =>
+      readEnvironment({
+        ORIGIN: 'https://example.com',
+        ANALYTICS_ORIGIN: collector,
+        ANALYTICS_WEBSITE_ID: secret,
+      }),
+    ).toThrow(/ANALYTICS_WEBSITE_ID:/)
+    try {
+      readEnvironment({
+        ORIGIN: 'https://example.com',
+        ANALYTICS_ORIGIN: collector,
+        ANALYTICS_WEBSITE_ID: secret,
+      })
+    } catch (error) {
+      expect(String(error)).not.toContain(secret)
+    }
+  })
+
+  it('rejects analytics inputs set without each other', () => {
+    expect(() =>
+      readEnvironment({
+        ORIGIN: 'https://example.com',
+        ANALYTICS_ORIGIN: collector,
+      }),
+    ).toThrow(/configured together/)
+    expect(() =>
+      readEnvironment({
+        ORIGIN: 'https://example.com',
+        ANALYTICS_WEBSITE_ID: websiteId,
+      }),
+    ).toThrow(/configured together/)
+  })
+
+  it('rejects analytics inputs without a canonical ORIGIN', () => {
+    expect(() =>
+      readEnvironment({
+        ANALYTICS_ORIGIN: collector,
+        ANALYTICS_WEBSITE_ID: websiteId,
+      }),
+    ).toThrow(/require ORIGIN/)
   })
 })

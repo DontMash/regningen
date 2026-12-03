@@ -27,7 +27,7 @@ import { pwaAssetsHead } from 'virtual:pwa-assets/head'
 
 import type { QueryClient } from '@tanstack/react-query'
 import type { DeploymentContext } from '@/lib/deployment-policy'
-import { requireDeploymentPolicy } from '@/lib/deployment-policy'
+import { analyticsHead, requireDeploymentPolicy } from '@/lib/deployment-policy'
 
 interface MyRouterContext extends DeploymentContext {
   queryClient: QueryClient
@@ -43,57 +43,65 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
     // SSR uses request middleware; hydrated and offline navigation use the
     // serialized policy. Missing hydration/middleware is a contract error.
     visibilityPolicy: requireDeploymentPolicy(serverContext ?? context),
+    analyticsPolicy: (serverContext ?? context).analyticsPolicy ?? null,
   }),
-  head: () => ({
-    meta: [
-      {
-        charSet: 'utf-8',
-      },
-      {
-        name: 'viewport',
-        content: 'width=device-width, initial-scale=1',
-      },
-      {
-        title: m.common_unavailable_title(),
-      },
-      {
-        name: 'robots',
-        content: 'noindex, follow',
-      },
-      {
-        name: 'theme-color',
-        content: '#ec003f',
-      },
-      {
-        name: 'application-name',
-        content: 'regningen',
-      },
-      {
-        name: 'apple-mobile-web-app-capable',
-        content: 'yes',
-      },
-      {
-        name: 'apple-mobile-web-app-title',
-        content: 'regningen',
-      },
-    ],
-    links: [
-      {
-        rel: 'manifest',
-        href: `/manifest-${getLocale()}.webmanifest`,
-      },
-      ...pwaAssetsHead.links,
-      {
-        rel: 'icon',
-        type: 'image/svg+xml',
-        href: '/favicon.svg',
-      },
-      {
-        rel: 'stylesheet',
-        href: appCss,
-      },
-    ],
-  }),
+  head: ({ matches }) => {
+    // The tracker renders only for a configured collector on a published
+    // request; previews, staging and foreign origins never receive it.
+    const analytics = analyticsHead(matches.at(0)?.context)
+    return {
+      meta: [
+        {
+          charSet: 'utf-8',
+        },
+        {
+          name: 'viewport',
+          content: 'width=device-width, initial-scale=1',
+        },
+        {
+          title: m.common_unavailable_title(),
+        },
+        {
+          name: 'robots',
+          content: 'noindex, follow',
+        },
+        {
+          name: 'theme-color',
+          content: '#ec003f',
+        },
+        {
+          name: 'application-name',
+          content: 'regningen',
+        },
+        {
+          name: 'apple-mobile-web-app-capable',
+          content: 'yes',
+        },
+        {
+          name: 'apple-mobile-web-app-title',
+          content: 'regningen',
+        },
+      ],
+      links: [
+        {
+          rel: 'manifest',
+          href: `/manifest-${getLocale()}.webmanifest`,
+        },
+        ...pwaAssetsHead.links,
+        {
+          rel: 'icon',
+          type: 'image/svg+xml',
+          href: '/favicon.svg',
+        },
+        {
+          rel: 'stylesheet',
+          href: appCss,
+        },
+        ...analytics.links,
+      ],
+      scripts: analytics.scripts,
+    }
+  },
   shellComponent: RootDocument,
   notFoundComponent: () => <UnavailablePage title={m.common_not_found()} />,
   errorComponent: () => <UnavailablePage title={m.common_unavailable()} />,

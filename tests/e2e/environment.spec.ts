@@ -11,6 +11,24 @@ const invalidSettings = [
   { ORIGIN: 'https://example.com/path' },
   { TRUST_PROXY: 'TRUE' },
   { HSTS_STAGE: 'invalid' },
+  {
+    ANALYTICS_ORIGIN: 'http://analytics.example.com',
+    ANALYTICS_WEBSITE_ID: 'efb36734-44d4-4715-9eaf-4da023a5c7eb',
+    ORIGIN: 'https://example.com',
+  },
+  {
+    ANALYTICS_WEBSITE_ID: 'not-a-uuid',
+    ANALYTICS_ORIGIN: 'https://analytics.example.com',
+    ORIGIN: 'https://example.com',
+  },
+  {
+    ANALYTICS_ORIGIN: 'https://analytics.example.com',
+    ORIGIN: 'https://example.com',
+  },
+  {
+    ANALYTICS_ORIGIN: 'https://analytics.example.com',
+    ANALYTICS_WEBSITE_ID: 'efb36734-44d4-4715-9eaf-4da023a5c7eb',
+  },
 ]
 const canaryOrigin = 'https://environment-canary.example'
 
@@ -58,6 +76,13 @@ test('build honors nonempty and empty shell overrides of malformed file settings
         HSTS_STAGE: 'off',
       },
       { ORIGIN: '', TRUST_PROXY: '', HSTS_STAGE: '' },
+      {
+        ORIGIN: 'https://shell-build.example',
+        TRUST_PROXY: 'false',
+        HSTS_STAGE: 'off',
+        ANALYTICS_ORIGIN: 'https://analytics.example.com',
+        ANALYTICS_WEBSITE_ID: 'efb36734-44d4-4715-9eaf-4da023a5c7eb',
+      },
     ]) {
       const build = await deployment.build(environment)
       expect(build.exitCode, build.output).toBe(0)

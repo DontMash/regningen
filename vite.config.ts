@@ -118,6 +118,9 @@ function applicationBuildOutputRevision(
   )
   hash.update(readFileSync(resolve(rootDirectory, 'src/lib/public-request.ts')))
   hash.update(environment.HSTS_STAGE)
+  // The optional analytics collector changes both the CSP and the rendered head.
+  hash.update(environment.ANALYTICS_ORIGIN ?? '')
+  hash.update(environment.ANALYTICS_WEBSITE_ID ?? '')
   for (const file of files) {
     hash.update(file.slice(rootDirectory.length))
     hash.update(readFileSync(file))

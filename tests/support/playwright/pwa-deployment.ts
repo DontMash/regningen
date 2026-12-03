@@ -22,6 +22,8 @@ type DeploymentEnvironment = {
   ORIGIN?: string | undefined
   TRUST_PROXY?: string | undefined
   HSTS_STAGE?: string | undefined
+  ANALYTICS_ORIGIN?: string | undefined
+  ANALYTICS_WEBSITE_ID?: string | undefined
 }
 type CommandResult = {
   exitCode: number | null
@@ -465,6 +467,8 @@ function commandEnvironment(overrides: DeploymentEnvironment) {
     'ORIGIN',
     'TRUST_PROXY',
     'HSTS_STAGE',
+    'ANALYTICS_ORIGIN',
+    'ANALYTICS_WEBSITE_ID',
     'RELEASE_COMMIT',
     'RELEASE_BUILD',
   ]) {

@@ -3,9 +3,20 @@ export type DeploymentPolicy = {
   publish: boolean
 }
 
+/** Optional Umami collector configuration for a published deployment. */
+export type AnalyticsPolicy = {
+  /** Validated bare HTTPS origin of the collector; the tracker script source. */
+  collectorOrigin: string
+  /** Umami website ID the tracker reports to. */
+  websiteId: string
+  /** Host of the canonical public origin; the tracker may only send from here. */
+  siteHost: string
+}
+
 /** Absent only while a client router waits for its server hydration payload. */
 export type DeploymentContext = {
   visibilityPolicy?: DeploymentPolicy
+  analyticsPolicy?: AnalyticsPolicy | null
 }
 
 export function requireDeploymentPolicy(context: DeploymentContext) {
@@ -30,6 +41,22 @@ function httpUrl(value: string | undefined) {
   }
 }
 
+/**
+ * Bare HTTPS origin only: the analytics collector is always a public HTTPS
+ * host. Acceptance mirrors the canonical ORIGIN check, including rejection of
+ * whitespace and empty `?`/`#` delimiters on the raw value.
+ */
+export function bareHttpsOrigin(value: string | undefined) {
+  const url = httpUrl(value)
+  const bare =
+    url &&
+    /^https:\/\/[^\s\\/?#]+\/?$/i.test(value ?? '') &&
+    url.pathname === '/' &&
+    !url.search &&
+    !url.hash
+  return bare ? url.origin : null
+}
+
 /** Pure build/server policy: never depends on generated locale code or a request's language. */
 export function resolveDeployment(
   origin: string | undefined,
@@ -49,5 +76,60 @@ export function resolveDeployment(
     publish:
       canonicalOrigin !== null &&
       canonicalOrigin === httpUrl(requestOrigin)?.origin,
+  }
+}
+
+/** The always-paired collector inputs from validated deployment configuration. */
+export type AnalyticsInputs = {
+  collectorOrigin: string | undefined
+  websiteId: string | undefined
+}
+
+/**
+ * Pure analytics policy: configured collector inputs plus a canonical public
+ * origin. Unconfigured or unpublished deployments get no tracker at all.
+ */
+export function resolveAnalyticsPolicy(
+  deployment: DeploymentPolicy,
+  inputs: AnalyticsInputs,
+): AnalyticsPolicy | null {
+  const { collectorOrigin, websiteId } = inputs
+  if (!collectorOrigin || !websiteId || deployment.canonicalOrigin === null)
+    return null
+  return {
+    collectorOrigin,
+    websiteId,
+    siteHost: new URL(deployment.canonicalOrigin).host,
+  }
+}
+
+type HeadScript = React.JSX.IntrinsicElements['script']
+type HeadLink = React.JSX.IntrinsicElements['link']
+
+/**
+ * Tracker head entries render only for a configured deployment whose request
+ * publishes: previews and foreign origins never receive the script tag.
+ */
+export function analyticsHead(context: DeploymentContext | undefined): {
+  scripts: HeadScript[]
+  links: HeadLink[]
+} {
+  const policy = context?.analyticsPolicy
+  if (!policy || context.visibilityPolicy?.publish !== true)
+    return { scripts: [], links: [] }
+  // data-* attributes are spread so the script props keep the router head type.
+  const dataAttributes: Record<string, string> = {
+    'data-website-id': policy.websiteId,
+    'data-domains': policy.siteHost,
+  }
+  return {
+    scripts: [
+      {
+        defer: true,
+        src: `${policy.collectorOrigin}/script.js`,
+        ...dataAttributes,
+      },
+    ],
+    links: [{ rel: 'preconnect', href: policy.collectorOrigin }],
   }
 }

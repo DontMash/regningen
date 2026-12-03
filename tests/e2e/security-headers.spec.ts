@@ -291,6 +291,72 @@ test.describe('production browser security', () => {
     }
   })
 
+  test('a configured analytics collector is allowed by CSP and rendered only on published documents', async () => {
+    // A reserved non-resolving host: tests never contact third-party services.
+    const collector = 'https://analytics.example.invalid'
+    const websiteId = 'efb36734-44d4-4715-9eaf-4da023a5c7eb'
+    const siteHost = new URL(deployment.baseUrl).host
+    const cspDirectives = (csp: string) =>
+      Object.fromEntries(
+        csp.split('; ').map((directive) => {
+          const [name, ...values] = directive.split(' ')
+          return [name, values.join(' ')]
+        }),
+      )
+    // The collector origin may appear in script-src and connect-src and nowhere else.
+    const expectCollectorOnlyInScriptAndConnect = (
+      directives: Record<string, string>,
+    ) => {
+      expect(directives['script-src']).toContain(collector)
+      expect(directives['connect-src']).toContain(collector)
+      for (const [name, value] of Object.entries(directives)) {
+        if (name === 'script-src' || name === 'connect-src') continue
+        expect(value, name).not.toContain(collector)
+      }
+    }
+    await deployment.deploy('a', {
+      ANALYTICS_ORIGIN: collector,
+      ANALYTICS_WEBSITE_ID: websiteId,
+    })
+    try {
+      const published = await readHttp(deployment.baseUrl, '/de')
+      const directives = cspDirectives(
+        String(published.headers['content-security-policy']),
+      )
+      expect(directives['script-src']).toContain(`'self' 'nonce-`)
+      expect(directives['connect-src']).toBe(`'self' ${collector}`)
+      expectCollectorOnlyInScriptAndConnect(directives)
+      const html = published.body.toString()
+      const trackerTag = /<script\b[^>]*data-website-id[^>]*>/.exec(html)?.[0]
+      expect(trackerTag, html.slice(0, 2000)).toBeTruthy()
+      expect(trackerTag).toContain('defer')
+      expect(trackerTag).toContain(`src="${collector}/script.js"`)
+      expect(trackerTag).toContain(`data-website-id="${websiteId}"`)
+      expect(trackerTag).toContain(`data-domains="${siteHost}"`)
+      expect(html).toContain(`<link rel="preconnect" href="${collector}"`)
+
+      // A foreign-origin request is not published: no tracker tag in its head,
+      // while the env-level CSP carve-out stays limited to script/connect sources.
+      const preview = await readHttp(deployment.baseUrl, '/en', {
+        host: 'preview.example',
+      })
+      expect(preview.headers['x-robots-tag']).toBe('noindex')
+      expect(preview.body.toString()).not.toContain('data-website-id')
+      expectCollectorOnlyInScriptAndConnect(
+        cspDirectives(String(preview.headers['content-security-policy'])),
+      )
+    } finally {
+      await deployment.deploy('a')
+    }
+    // The default unconfigured deployment keeps the byte-strict policy and head.
+    const plain = await readHttp(deployment.baseUrl, '/de')
+    const plainCsp = String(plain.headers['content-security-policy'])
+    expect(plainCsp).toContain("script-src 'self' 'nonce-")
+    expect(plainCsp).not.toContain('https://')
+    expect(plain.body.toString()).not.toContain('data-website-id')
+    expect(plain.body.toString()).not.toContain('rel="preconnect"')
+  })
+
   test('the browser rejects unauthorized inline code, handlers, evaluation and foreign resources', async ({
     browser,
     robotsForPage,

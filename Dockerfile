@@ -8,6 +8,8 @@ ARG VERSION
 ARG ORIGIN
 ARG TRUST_PROXY
 ARG HSTS_STAGE
+ARG ANALYTICS_ORIGIN=
+ARG ANALYTICS_WEBSITE_ID=
 LABEL org.opencontainers.image.source="${SOURCE}" \
       org.opencontainers.image.revision="${COMMIT}" \
       org.opencontainers.image.version="${VERSION}" \
@@ -28,7 +30,9 @@ ENV NODE_ENV=production \
     NITRO_PORT=3000 \
     ORIGIN="${ORIGIN}" \
     TRUST_PROXY="${TRUST_PROXY}" \
-    HSTS_STAGE="${HSTS_STAGE}"
+    HSTS_STAGE="${HSTS_STAGE}" \
+    ANALYTICS_ORIGIN="${ANALYTICS_ORIGIN}" \
+    ANALYTICS_WEBSITE_ID="${ANALYTICS_WEBSITE_ID}"
 USER node
 EXPOSE 3000
 CMD ["node", ".output/server/index.mjs"]
