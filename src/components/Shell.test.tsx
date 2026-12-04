@@ -186,8 +186,12 @@ describe('application shell', () => {
       '/invoice',
     )
     expect(
+      within(menu).getByRole('link', { name: 'Business profile' }),
+    ).toHaveAttribute('href', '/settings/profile')
+    expect(
       within(menu).getByRole('link', { name: 'Settings' }),
     ).toHaveAttribute('href', '/settings')
+    expect(within(menu).getAllByRole('link')).toHaveLength(3)
     await user.click(within(menu).getByRole('button', { name: 'Close menu' }))
     expect(
       screen.queryByRole('dialog', { name: 'Navigation' }),

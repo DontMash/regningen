@@ -67,6 +67,7 @@ export function FormInput({
   onChange,
   error,
   hint,
+  limitNote,
   hideLabel = false,
   required = false,
   'aria-describedby': externalDescription,
@@ -78,6 +79,8 @@ export function FormInput({
   onChange: (value: string) => void
   error?: string
   hint?: string
+  /** Character-limit note announced to screen readers, never shown as an icon. */
+  limitNote?: string
   hideLabel?: boolean
 }) {
   const alternative = useContext(AlternativeErrorContext)
@@ -85,6 +88,7 @@ export function FormInput({
   const describedBy =
     [
       hint ? `${id}-hint` : undefined,
+      limitNote ? `${id}-limit` : undefined,
       error ? `${id}-error` : undefined,
       alternative?.error ? alternative.id : undefined,
       externalDescription,
@@ -114,6 +118,11 @@ export function FormInput({
       {hideLabel && hint && (
         <span id={`${id}-hint`} hidden>
           {hint}
+        </span>
+      )}
+      {limitNote && (
+        <span id={`${id}-limit`} hidden>
+          {limitNote}
         </span>
       )}
       <Input

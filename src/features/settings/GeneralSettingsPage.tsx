@@ -76,7 +76,6 @@ export default function GeneralSettingsPage() {
   }
   return (
     <div className="flex flex-col gap-6">
-      <h2 className="heading-2">{m.settings_general()}</h2>
       <Card>
         <CardHeader>
           <CardTitle>{m.settings_languages()}</CardTitle>
@@ -162,6 +161,7 @@ export default function GeneralSettingsPage() {
             variant="destructive"
             onClick={() => setResetOpen(true)}
             disabled={resetting}
+            className="self-start"
           >
             {m.settings_reset()}
           </Button>

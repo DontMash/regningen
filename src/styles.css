@@ -167,8 +167,6 @@
   }
 }
 
-/* Reserve three lines for the current inline validation messages, including
-   wrapped messages on narrow screens. Never clip longer feedback. */
 @layer components {
   /* An input-like calendar trigger, without changing the Button/Input primitives. */
   .form-input-trigger {
@@ -184,11 +182,6 @@
     svg {
       @apply pointer-events-none size-4 shrink-0;
     }
-  }
-
-  .form-error-slot {
-    @apply min-w-0 wrap-anywhere whitespace-normal;
-    min-block-size: 3.75rem;
   }
 }
 
@@ -211,6 +204,26 @@
 
     @media (min-width: 48rem), print {
       font-size: 1.75rem;
+    }
+  }
+
+  .heading-2 {
+    @apply font-serif font-semibold;
+    font-size: 1.546875rem;
+    line-height: 1.4;
+
+    @media (min-width: 48rem), print {
+      font-size: 1.375rem;
+    }
+  }
+
+  .heading-3 {
+    @apply font-serif font-semibold;
+    font-size: 1.21875rem;
+    line-height: 1.45;
+
+    @media (min-width: 48rem), print {
+      font-size: 1.125rem;
     }
   }
 

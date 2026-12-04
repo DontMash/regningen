@@ -34,7 +34,7 @@ const expectedEmptyDraft = {
   street: '',
   postalCode: '',
   town: '',
-  rate: 7,
+  rate: 19,
   items: [],
 }
 
@@ -82,7 +82,7 @@ afterEach(async () => {
 })
 
 describe('empty invoice drafts', () => {
-  it('starts with empty fields, no positions, and 7% VAT', () => {
+  it('starts with empty fields, no positions, and 19% VAT', () => {
     expect(createEmptyInvoiceDraft()).toStrictEqual(expectedEmptyDraft)
   })
 
@@ -680,7 +680,7 @@ describe('session-autosaved Invoice Drafts', () => {
 })
 
 describe('invoice draft reset', () => {
-  it('clears every entered field and position and restores 7% VAT', () => {
+  it('clears every entered field and position and restores 19% VAT', () => {
     invoiceDraftStore.setState(() => ({
       number: '2026-001',
       date: '2026-04-01',

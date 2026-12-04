@@ -235,9 +235,9 @@ describe('invoice editor', () => {
     await invoice.expectMessage('Invoice details')
     await invoice.expectMessage('Recipient')
     await invoice.expectMessage('VAT rate')
-    await invoice.expectMessage('7% VAT')
+    await invoice.expectMessage('19% VAT')
     await invoice.expectMessage('15/06/2026')
-    invoice.expectMessageAbsent('Rechnung erstellen')
+    invoice.expectMessageAbsent('Rechnung schreiben')
   })
 
   it.each([
@@ -331,6 +331,7 @@ describe('invoice editor', () => {
     await invoice.submitNewPosition()
     await invoice.expectMessage('Positionsbeschreibung fehlt.')
     await invoice.expectMessage('Einen positiven Bruttopreis eingeben.')
+    await invoice.chooseVatRate(7)
     await invoice.addPosition(scenario.input.positions[0])
 
     invoice.expectPositionValues(1, { description: 'Catering' })
@@ -349,6 +350,7 @@ describe('invoice editor', () => {
     await renderAtRoute('/invoice', InvoicePage)
     await invoice.expectReady()
 
+    await invoice.chooseVatRate(7)
     await invoice.addPosition(scenario.input.positions[0])
     invoice.expectTotals(scenario.expected.totals)
     await invoice.chooseVatRate(19)

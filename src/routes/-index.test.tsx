@@ -275,7 +275,7 @@ describe('home route', () => {
     expect(
       within(positions).getByText(/positive Bruttobeträge in Euro/),
     ).toBeVisible()
-    expect(within(positions).getByText(/7 % oder 19 %/)).toBeVisible()
+    expect(within(positions).getByText(/19 % oder 7 %/)).toBeVisible()
 
     const pdf = screen.getByRole('region', { name: 'PDF direkt herunterladen' })
     expect(within(pdf).getByText(/eine A4-Seite/)).toBeVisible()

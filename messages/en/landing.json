@@ -36,7 +36,7 @@
   "landing_profile_caption": "Example of a reusable profile",
   "landing_positions_title": "Enter positions and totals",
   "landing_positions_description": "Enter the recipient and up to {limit} invoice positions with descriptions. Enter positive gross amounts in euros; the net total, VAT and gross total are calculated automatically.",
-  "landing_positions_limits": "Choose one VAT rate for the entire invoice: 7% or 19%. Quantities, unit prices and mixed tax rates are not supported.",
+  "landing_positions_limits": "Choose one VAT rate for the entire invoice: 19% or 7%. Quantities, unit prices and mixed tax rates are not supported.",
   "landing_position_caption": "One position, one gross amount",
   "landing_net": "Net",
   "landing_pdf_title": "Download the PDF directly",

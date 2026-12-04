@@ -74,6 +74,6 @@
   "profile_reset_before_delete": "The application was reset. Reload the page before deleting the profile.",
   "profile_browser_only": "Business Profiles are available only in the browser.",
   "form_maximum_characters": "Maximum {limit} characters.",
-  "form_hint_with_maximum_characters": "{hint} Maximum {limit} characters.",
-  "form_alternative_requirement": "at least one value required"
+  "form_alternative_requirement": "at least one value required",
+  "profile_field_lengths_note": "Text fields have individual maximum lengths."
 }

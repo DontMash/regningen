@@ -84,8 +84,22 @@ import {
 type InvoiceFieldName = keyof InvoiceDraft
 type InvoiceErrors = Record<string, string>
 
-function InvoiceInput(props: ComponentProps<typeof FormInput>) {
-  return <FormInput form="invoice-form" {...props} />
+function InvoiceInput({
+  maxLength,
+  ...props
+}: ComponentProps<typeof FormInput>) {
+  return (
+    <FormInput
+      form="invoice-form"
+      maxLength={maxLength}
+      limitNote={
+        maxLength
+          ? m.invoice_maximum_characters({ limit: maxLength })
+          : undefined
+      }
+      {...props}
+    />
+  )
 }
 
 function InvoiceAmountInput({
@@ -218,12 +232,13 @@ function RemoveCell({ index }: { index: number }) {
   return (
     <Button
       type="button"
-      variant="destructive"
+      variant="ghost"
       size="icon"
       aria-label={m.invoice_remove_position({ position: index + 1 })}
       onClick={() => removeItem(index)}
+      className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
     >
-      <IconTrash aria-hidden="true" data-icon="inline-start" />
+      <IconTrash aria-hidden="true" />
     </Button>
   )
 }
@@ -261,7 +276,7 @@ const invoicePositionColumns: ColumnDef<{}, InvoiceLineDraft>[] = [
   },
   {
     id: 'actions',
-    header: () => m.invoice_action(),
+    header: () => <span className="sr-only">{m.invoice_action()}</span>,
     cell: ({ row }) => <RemoveCell index={row.index} />,
   },
 ]
@@ -603,6 +618,16 @@ function InvoiceEditor({
     columns: invoicePositionColumns,
   })
   const totals = editor.totals
+  // The sidebar and the sticky mobile bar share one form-bound submit action.
+  const submitDisabled =
+    !validInvoice ||
+    isGenerating ||
+    profileChanged ||
+    !profile ||
+    Boolean(storageError)
+  const submitLabel = isGenerating
+    ? m.invoice_generating_pdf()
+    : m.invoice_generate_pdf()
 
   return (
     <div className="mx-auto grid w-full max-w-7xl gap-6 px-4 py-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:py-12">
@@ -952,7 +977,7 @@ function InvoiceEditor({
         </div>
       </div>
 
-      <aside className="lg:sticky lg:top-6 lg:self-start space-y-6">
+      <aside className="hidden space-y-6 lg:sticky lg:top-6 lg:self-start lg:block">
         <Card>
           <CardHeader>
             <CardTitle>{m.invoice_summary()}</CardTitle>
@@ -989,22 +1014,28 @@ function InvoiceEditor({
             void submitInvoice()
           }}
         >
-          <Button
-            type="submit"
-            disabled={
-              !validInvoice ||
-              isGenerating ||
-              profileChanged ||
-              !profile ||
-              Boolean(storageError)
-            }
-          >
-            {isGenerating
-              ? m.invoice_generating_pdf()
-              : m.invoice_generate_pdf()}
+          <Button type="submit" disabled={submitDisabled}>
+            {submitLabel}
           </Button>
         </form>
       </aside>
+
+      <section
+        aria-label={m.invoice_summary()}
+        className="sticky bottom-0 z-10 -mx-4 flex items-center justify-between gap-4 border-t bg-background px-4 py-3 lg:hidden"
+      >
+        <div className="flex min-w-0 items-baseline gap-2">
+          <span className="paragraph-small text-muted-foreground">
+            {m.invoice_gross()}
+          </span>
+          <strong className="truncate">
+            {totals ? formatEuro(totals.gross) : '—'}
+          </strong>
+        </div>
+        <Button type="submit" form="invoice-form" disabled={submitDisabled}>
+          {submitLabel}
+        </Button>
+      </section>
     </div>
   )
 }

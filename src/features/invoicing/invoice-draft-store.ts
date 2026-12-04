@@ -35,7 +35,7 @@ export function createEmptyInvoiceDraft(): InvoiceDraft {
     street: '',
     postalCode: '',
     town: '',
-    rate: 7,
+    rate: 19,
     items: [],
   }
 }

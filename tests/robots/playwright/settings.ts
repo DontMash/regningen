@@ -19,7 +19,7 @@ export class SettingsRobot {
 
   async openProfile() {
     await this.navigation()
-      .getByRole('link', { name: /^(Profil|Profile)$/ })
+      .getByRole('link', { name: /^(Unternehmensprofil|Business profile)$/ })
       .click()
   }
 
@@ -93,7 +93,9 @@ export class SettingsRobot {
     await general.focus()
     await this.page.keyboard.press('Tab')
     await expect(
-      this.navigation().getByRole('link', { name: /^(Profil|Profile)$/ }),
+      this.navigation().getByRole('link', {
+        name: /^(Unternehmensprofil|Business profile)$/,
+      }),
     ).toBeFocused()
     await this.page.keyboard.press('Tab')
     await expect(
@@ -163,12 +165,17 @@ export class SettingsRobot {
     await expect(this.page).toHaveURL(
       locale === 'de' ? /\/de\/einstellungen$/ : /\/en\/settings$/,
     )
+    // The settings index keeps only the layout heading; it does not repeat
+    // its own navigation label as a page heading.
     await expect(
       this.page.getByRole('heading', {
-        name: locale === 'de' ? 'Allgemein' : 'General',
-        exact: true,
+        name: locale === 'de' ? 'Einstellungen' : 'Settings',
+        level: 1,
       }),
     ).toBeVisible()
+    await expect(
+      this.page.getByRole('main').getByRole('heading', { level: 2 }),
+    ).toHaveCount(0)
     await expect(
       this.page.getByText(
         locale === 'de' ? 'Benachrichtigungen' : 'Notifications',
@@ -185,7 +192,12 @@ export class SettingsRobot {
   }
 
   async expectActivePage(
-    name: 'Allgemein' | 'Profil' | 'Lizenz' | 'License',
+    name:
+      | 'Allgemein'
+      | 'Unternehmensprofil'
+      | 'Lizenz'
+      | 'Business profile'
+      | 'License',
     locale: 'de' | 'en' = 'de',
   ) {
     const navigation = this.navigation()
@@ -198,7 +210,7 @@ export class SettingsRobot {
     ).toHaveAttribute('href', base)
     await expect(
       navigation.getByRole('link', {
-        name: locale === 'de' ? 'Profil' : 'Profile',
+        name: locale === 'de' ? 'Unternehmensprofil' : 'Business profile',
         exact: true,
       }),
     ).toHaveAttribute(

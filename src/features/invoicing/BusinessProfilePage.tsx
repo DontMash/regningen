@@ -40,13 +40,15 @@ function ProfileInput({
   maxLength,
   ...props
 }: Omit<ComponentProps<typeof FormInput>, 'id'> & { id: ProfileFieldName }) {
-  const inputHint = maxLength
-    ? hint
-      ? m.form_hint_with_maximum_characters({ hint, limit: maxLength })
-      : m.form_maximum_characters({ limit: maxLength })
-    : hint
   return (
-    <FormInput {...props} maxLength={maxLength} hint={inputHint || undefined} />
+    <FormInput
+      {...props}
+      maxLength={maxLength}
+      hint={hint || undefined}
+      limitNote={
+        maxLength ? m.form_maximum_characters({ limit: maxLength }) : undefined
+      }
+    />
   )
 }
 
@@ -138,7 +140,10 @@ function ProfileEditor({
       <Card>
         <CardHeader>
           <CardTitle>{m.profile_issuer_details()}</CardTitle>
-          <CardDescription>{m.profile_required_guidance()}</CardDescription>
+          <CardDescription>
+            {m.profile_required_guidance()}
+            <span className="block">{m.profile_field_lengths_note()}</span>
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <form
@@ -490,6 +495,7 @@ function ProfileEditor({
               variant="destructive"
               disabled={Boolean(storageError)}
               onClick={() => setDeleteDialogOpen(true)}
+              className="self-start"
             >
               <IconTrash data-icon="inline-start" />
               {m.profile_delete()}

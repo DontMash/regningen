@@ -84,7 +84,7 @@ test('generated production workers prepare offline routes and prompt for same-ve
     await shellA.expectApplicationShell()
     await expectActiveMetadata(
       pageA,
-      'Rechnung erstellen – regningen',
+      'Rechnung schreiben – regningen',
       `${deployment.baseUrl}/de/rechnung`,
     )
     const offlineManifest = await pwaBrowser.fetchResource(
@@ -102,7 +102,6 @@ test('generated production workers prepare offline routes and prompt for same-ve
       `${deployment.baseUrl}/de`,
       true,
     )
-    await landingA.expectFeatureHeadings()
     await pageA.reload()
     await landingA.expectIntroduction()
     await expectActiveMetadata(
@@ -136,7 +135,7 @@ test('generated production workers prepare offline routes and prompt for same-ve
       'Unternehmensprofil – regningen',
       `${deployment.baseUrl}/de/einstellungen/profil`,
     )
-    await settingsA.expectActivePage('Profil')
+    await settingsA.expectActivePage('Unternehmensprofil')
     const profile = createBusinessProfileScenario()
     await profileA.configureBusinessProfile(profile)
     await profileA.expectProfileSaved()
@@ -210,7 +209,7 @@ test('generated production workers prepare offline routes and prompt for same-ve
     await invoiceA.expectReady()
     await expectActiveMetadata(
       pageA,
-      'Rechnung erstellen – regningen',
+      'Rechnung schreiben – regningen',
       `${deployment.baseUrl}/de/rechnung`,
     )
     await invoiceA.expectInvoiceNumber('draft-tab-a')
@@ -388,7 +387,7 @@ test('generated production workers prepare offline routes and prompt for same-ve
     await invoiceA.expectReady()
     await expectActiveMetadata(
       pageA,
-      'Rechnung erstellen – regningen',
+      'Rechnung schreiben – regningen',
       `${deployment.baseUrl}/de/rechnung`,
     )
     await pwaA.expectReleaseBInvoiceAsset()

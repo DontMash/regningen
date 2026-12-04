@@ -66,7 +66,7 @@ test('uses the saved profile only after explicit entry and clears stale head inf
   })
   await invoice.enterInvoice(draft.input)
   await landing.expectVisibility(
-    'Rechnung erstellen – regningen',
+    'Rechnung schreiben – regningen',
     `${deployment.baseUrl}/de/rechnung`,
   )
   await appShell.navigateToSettings()
@@ -141,7 +141,7 @@ test('keeps the public explanation readable when profile storage is unavailable'
   await landing.expectEntryError()
 })
 
-test('shows six readable features in light and dark narrow layouts and honors reduced motion', async ({
+test('keeps the introduction readable in light and dark narrow layouts and honors reduced motion', async ({
   harness,
   releaseNotes,
   landing,
@@ -156,7 +156,7 @@ test('shows six readable features in light and dark narrow layouts and honors re
   for (const appearance of ['light', 'dark'] as const) {
     await harness.useSystemTheme(appearance)
     await theme.expectResolvedTheme(appearance)
-    await landing.expectFeatureHeadings()
+    await landing.expectIntroduction()
     expect(await layout.documentOverflows()).toBe(false)
   }
   await appShell.expectSmoothScrollBehavior('auto')

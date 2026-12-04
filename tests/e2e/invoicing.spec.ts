@@ -363,6 +363,52 @@ test('submits new positions with Enter without downloading or validating the inv
   )
 })
 
+test('defaults a fresh Invoice Draft to the 19% VAT rate', async ({
+  harness,
+  appShell,
+  releaseNotes,
+  businessProfile,
+  invoice,
+}) => {
+  await harness.open('/settings/profile')
+  await releaseNotes.dismissReleaseNotes()
+  await establishBusinessProfile(businessProfile)
+  await appShell.navigateToInvoice()
+  await invoice.expectReady()
+  await invoice.expectVatRate(19)
+})
+
+for (const width of [320, 1280]) {
+  test(`keeps the gross total and the create action reachable at ${width}px`, async ({
+    harness,
+    appShell,
+    releaseNotes,
+    businessProfile,
+    invoice,
+    layout,
+  }) => {
+    await harness.setViewport(width, 900)
+    await harness.open('/settings/profile')
+    await releaseNotes.dismissReleaseNotes()
+    await establishBusinessProfile(businessProfile)
+    if (width < 1024) await appShell.openMenu()
+    await appShell.navigateToInvoice()
+    await invoice.expectReady()
+    await invoice.addPosition({ description: 'Catering', amount: '119,00' })
+    if (width < 1024) {
+      await invoice.expectMobileActionBarVisible('119,00 €')
+      expect(await layout.documentOverflows()).toBe(false)
+    } else {
+      await invoice.expectMobileActionBarHidden()
+      await invoice.expectSummaryTotals({
+        net: '100,00 €',
+        tax: '19,00 €',
+        gross: '119,00 €',
+      })
+    }
+  })
+}
+
 for (const locale of ['de', 'en'] as const) {
   test(`previews only explicitly added positive charges while retaining unfinished and invalid edits in ${locale}`, async ({
     harness,
@@ -379,6 +425,7 @@ for (const locale of ['de', 'en'] as const) {
     await businessProfile.expectProfileSaved()
     await harness.open(locale === 'en' ? '/en/invoice' : '/de/rechnung')
     await invoice.expectReady(locale)
+    await invoice.chooseVatRate(7)
     await invoice.addPosition({ description: 'Completed work', amount: '107' })
     const totals =
       locale === 'de'
@@ -631,6 +678,7 @@ test('creates and downloads a one-page invoice PDF in the browser', async ({
   await invoice.addPosition(scenario.input.positions[0])
   await invoice.appendToPosition(1, 'description', ' & Service')
   await invoice.expectPdfEnabled()
+  await invoice.chooseVatRate(7)
 
   await invoice.expectSummaryTotals({
     net: '100,00 €',
