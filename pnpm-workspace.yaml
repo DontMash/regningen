@@ -3,6 +3,7 @@ overrides:
   '@tanstack/query-core': 5.104.2
 
 allowBuilds:
+  '@sentry/cli': true
   esbuild: true
   lightningcss: true
   unrs-resolver: true

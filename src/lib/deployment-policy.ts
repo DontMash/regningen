@@ -114,13 +114,14 @@ export function resolveAnalyticsPolicy(
 
 /**
  * Parse a Sentry-compatible DSN (`https://<key>@<host>/<project ID>`) into its
- * normalized form and origin. Returns null for anything else: non-HTTPS, a
- * password next to the public key, paths beyond the project ID, queries,
- * fragments, or whitespace. The key is a public identifier, never a secret.
+ * normalized form, origin and numeric project ID. Returns null for anything
+ * else: non-HTTPS, a password next to the public key, paths beyond the project
+ * ID, queries, fragments, or whitespace. The key is a public identifier, never
+ * a secret.
  */
 export function parseErrorTrackingDsn(
   value: string | undefined,
-): { dsn: string; origin: string } | null {
+): { dsn: string; origin: string; projectId: string } | null {
   if (!value || !/^https:\/\/[^@\s/?#]+@[^/\s/?#]+\/\d+$/.test(value))
     return null
   let url: URL
@@ -134,6 +135,7 @@ export function parseErrorTrackingDsn(
   return {
     dsn: `https://${url.username}@${url.host}/${projectId}`,
     origin: url.origin,
+    projectId,
   }
 }
 

@@ -25,6 +25,7 @@ jobs:
       ORIGIN: ${{ vars.PRODUCTION_ORIGIN }}
       TRUST_PROXY: ${{ vars.TRUST_PROXY }}
       HSTS_STAGE: ${{ vars.HSTS_STAGE }}
+      ERROR_TRACKING_DSN: ${{ vars.ERROR_TRACKING_DSN }}
       RELEASE_BUILD: 'true'
       RELEASE_COMMIT: ${{ github.event.pull_request.merge_commit_sha }}
     steps:
@@ -61,13 +62,19 @@ jobs:
       - name: typecheck
         run: pnpm typecheck
       - name: build
-        run: env ORIGIN="${ORIGIN}" TRUST_PROXY="${TRUST_PROXY}" HSTS_STAGE="${HSTS_STAGE}" RELEASE_BUILD=true RELEASE_COMMIT="${RELEASE_COMMIT}" pnpm build
+        run: env ORIGIN="${ORIGIN}" TRUST_PROXY="${TRUST_PROXY}" HSTS_STAGE="${HSTS_STAGE}" ERROR_TRACKING_DSN="${ERROR_TRACKING_DSN}" RELEASE_BUILD=true RELEASE_COMMIT="${RELEASE_COMMIT}" pnpm build
+      - name: Inject sourcemap debug IDs into the client build
+        run: node scripts/upload-sourcemaps.ts inject
       - name: Install release browser dependencies
         run: pnpm exec playwright install --with-deps chromium
       - name: test:coverage
         run: pnpm test:coverage
       - name: test:e2e
         run: pnpm test:e2e
+      - name: Upload sourcemaps to the error tracker and strip them from the output
+        run: node scripts/upload-sourcemaps.ts upload
+        env:
+          ERROR_TRACKING_AUTH_TOKEN: ${{ secrets.ERROR_TRACKING_AUTH_TOKEN }}
       - uses: actions/upload-artifact@v4
         with:
           name: validated-output
@@ -99,6 +106,7 @@ jobs:
       PRODUCTION_ORIGIN: ${{ vars.PRODUCTION_ORIGIN }}
       TRUST_PROXY: ${{ vars.TRUST_PROXY }}
       HSTS_STAGE: ${{ vars.HSTS_STAGE }}
+      ERROR_TRACKING_DSN: ${{ vars.ERROR_TRACKING_DSN }}
     steps:
       - uses: actions/checkout@v4
         with:

@@ -246,7 +246,10 @@ const config = defineConfig(({ command, mode }) => {
     define: { __BUILD_IDENTITY__: JSON.stringify(buildIdentity) },
     resolve: { tsconfigPaths: true },
     // Fonts and artwork remain origin-served resources under the enforced CSP.
-    build: { assetsInlineLimit: 0 },
+    // Visible sourcemaps (not `hidden`): `sentry-cli sourcemaps inject` skips
+    // bundles without a sourceMappingURL comment. Release CI uploads the maps
+    // to the error tracker, then strips them from `.output` before packaging.
+    build: { assetsInlineLimit: 0, sourcemap: true },
     plugins: [
       paraglideVitePlugin(paraglideOptions),
       developmentManifests(),

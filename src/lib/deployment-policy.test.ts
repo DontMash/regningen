@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   analyticsHead,
   errorTrackingOrigin,
+  parseErrorTrackingDsn,
   resolveAnalyticsPolicy,
   resolveDeployment,
   resolveErrorTrackingPolicy,
@@ -130,5 +131,18 @@ describe('error tracking policy', () => {
     )
     expect(errorTrackingOrigin(undefined)).toBeUndefined()
     expect(errorTrackingOrigin('not-a-dsn')).toBeUndefined()
+  })
+
+  it('exposes the numeric project ID for CI sourcemap upload', () => {
+    expect(parseErrorTrackingDsn(dsn)).toEqual({
+      dsn,
+      origin: 'https://bugsink.example.com',
+      projectId: '1',
+    })
+    expect(
+      parseErrorTrackingDsn('https://key@bugsink.example.com:8443/2')
+        ?.projectId,
+    ).toBe('2')
+    expect(parseErrorTrackingDsn('not-a-dsn')).toBeNull()
   })
 })

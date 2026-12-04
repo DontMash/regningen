@@ -20,7 +20,11 @@ export default defineConfig({
     ],
     coverage: {
       provider: 'v8',
-      include: ['src/**/*.{ts,tsx}', 'scripts/release.ts'],
+      include: [
+        'src/**/*.{ts,tsx}',
+        'scripts/release.ts',
+        'scripts/upload-sourcemaps.ts',
+      ],
       exclude: [
         'src/**/*.d.ts',
         'src/**/*.test.{ts,tsx}',
