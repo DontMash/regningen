@@ -459,7 +459,7 @@ export class InvoiceRobot {
       this.page.getByRole('heading', {
         name: /^(PDF wurde erstellt|PDF created)$/,
       }),
-    ).toBeVisible()
+    ).toBeVisible({ timeout: 30_000 })
   }
 
   async expectSummaryTotals(totals: {

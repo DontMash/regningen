@@ -72,6 +72,8 @@ test('fixed Invoice Language persists across UI switches and returning to automa
   invoice,
   artifacts,
 }) => {
+  // Three PDF generations with downloaded-file parsing exceed the default timeout on loaded CI runners.
+  test.setTimeout(120_000)
   const pageErrors = await harness.observePageErrors()
   await harness.open('/de/einstellungen/profil')
   await releaseNotes.acknowledgeReleaseNotes()
