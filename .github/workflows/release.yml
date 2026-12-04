@@ -29,15 +29,15 @@ jobs:
       RELEASE_BUILD: 'true'
       RELEASE_COMMIT: ${{ github.event.pull_request.merge_commit_sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: ${{ github.event.pull_request.merge_commit_sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: 11.25.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 26.8.1
           cache: pnpm
@@ -108,15 +108,15 @@ jobs:
       HSTS_STAGE: ${{ vars.HSTS_STAGE }}
       ERROR_TRACKING_DSN: ${{ vars.ERROR_TRACKING_DSN }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: ${{ needs.validate.outputs.commit }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: 11.25.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 26.8.1
           cache: pnpm

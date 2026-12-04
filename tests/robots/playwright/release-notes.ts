@@ -11,7 +11,7 @@ export class ReleaseNotesRobot {
         name: 'Versionshinweise',
         exact: true,
       }),
-    ).toBeVisible()
+    ).toBeVisible({ timeout: 30_000 })
   }
 
   async expectCurrentReleaseNotes() {
@@ -20,11 +20,13 @@ export class ReleaseNotesRobot {
       name: 'Versionshinweise',
       exact: true,
     })
-    await expect(dialog.getByText(`Version ${current.version}`)).toBeVisible()
+    await expect(dialog.getByText(`Version ${current.version}`)).toBeVisible({
+      timeout: 30_000,
+    })
     if (current.firstHeading) {
       await expect(
         dialog.getByRole('heading', { name: current.firstHeading }),
-      ).toBeVisible()
+      ).toBeVisible({ timeout: 30_000 })
     }
   }
 

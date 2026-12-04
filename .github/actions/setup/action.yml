@@ -4,11 +4,11 @@ description: Install the pinned Node/pnpm toolchain with frozen dependencies (ru
 runs:
   using: composite
   steps:
-    - uses: pnpm/action-setup@v4
+    - uses: pnpm/action-setup@v6
       with:
         version: 11.25.0
         run_install: false
-    - uses: actions/setup-node@v4
+    - uses: actions/setup-node@v6
       with:
         node-version: 26.8.1
         cache: pnpm
