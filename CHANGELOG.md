@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.2.0
+
+[compare changes](https://github.com/DontMash/regningen/compare/v1.1.1...v1.2.0)
+
+### 🚀 Enhancements
+
+- Add optional Umami analytics collector ([133493f](https://github.com/DontMash/regningen/commit/133493f))
+- Add optional Sentry-compatible error tracker ([4aa0af9](https://github.com/DontMash/regningen/commit/4aa0af9))
+- Upload release sourcemaps to the error tracker in CI ([bbe4f2c](https://github.com/DontMash/regningen/commit/bbe4f2c))
+
+### ❤️ Contributors
+
+- Sören Maschmann <soeren@maschmann.online>
+
 ## v1.1.1
 
 [compare changes](https://github.com/DontMash/regningen/compare/v1.1.0...v1.1.1)
