@@ -1,5 +1,22 @@
 # Changelog
 
+## v1.2.1
+
+[compare changes](https://github.com/DontMash/regningen/compare/v1.2.0...v1.2.1)
+
+### 🩹 Fixes
+
+- **ci:** Run GitHub Actions on Node 24 runtimes ([1db97c5](https://github.com/DontMash/regningen/commit/1db97c5))
+- **invoicing:** Rename shadowed taxIdentifiersMissing binding ([30cdf4f](https://github.com/DontMash/regningen/commit/30cdf4f))
+
+### ✅ Tests
+
+- **e2e:** Widen dialog and PDF wait timeouts for loaded CI runners ([2c5acc8](https://github.com/DontMash/regningen/commit/2c5acc8))
+
+### ❤️ Contributors
+
+- Sören Maschmann <soeren@maschmann.online>
+
 ## v1.2.0
 
 [compare changes](https://github.com/DontMash/regningen/compare/v1.1.1...v1.2.0)
