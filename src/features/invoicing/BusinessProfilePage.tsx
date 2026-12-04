@@ -160,7 +160,11 @@ function ProfileEditor({
                   ),
                 })}
               >
-                {({ errors, taxIdentifiersMissing, taxIdentifiersTouched }) => (
+                {({
+                  errors,
+                  taxIdentifiersMissing: missingTaxIdentifiers,
+                  taxIdentifiersTouched,
+                }) => (
                   <FieldGroup className="grid gap-5 md:grid-cols-2">
                     <form.Field name="businessName">
                       {(field) => (
@@ -351,7 +355,7 @@ function ProfileEditor({
                       id="profile-tax-identifiers"
                       label={m.profile_tax_identifiers()}
                       error={
-                        taxIdentifiersMissing && taxIdentifiersTouched
+                        missingTaxIdentifiers && taxIdentifiersTouched
                           ? errors.vatId
                           : undefined
                       }
@@ -366,7 +370,7 @@ function ProfileEditor({
                             autoComplete="off"
                             hint={m.profile_vat_id_hint()}
                             error={
-                              !taxIdentifiersMissing &&
+                              !missingTaxIdentifiers &&
                               field.state.meta.isTouched
                                 ? errors.vatId
                                 : undefined
