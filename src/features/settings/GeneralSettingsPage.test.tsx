@@ -92,7 +92,10 @@ it('reports an incomplete reset without losing the settings page and permits ret
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Anwendung nicht vollständig zurückgesetzt',
   )
-  expect(screen.getByRole('heading', { name: 'Allgemein' })).toBeVisible()
+  // The settings index no longer repeats its navigation label as a page heading.
+  expect(
+    screen.queryByRole('heading', { name: 'Allgemein' }),
+  ).not.toBeInTheDocument()
   fault.mockRestore()
   await user.click(
     screen.getByRole('button', { name: 'Anwendung zurücksetzen' }),
@@ -143,7 +146,9 @@ it('presents General Settings and both language choices in English', async () =>
       <GeneralSettingsPage />
     </PwaProvider>,
   )
-  expect(screen.getByRole('heading', { name: 'General' })).toBeVisible()
+  expect(
+    screen.queryByRole('heading', { name: 'General' }),
+  ).not.toBeInTheDocument()
   expect(
     screen.getByRole('combobox', { name: 'Interface language' }),
   ).toHaveTextContent('English')

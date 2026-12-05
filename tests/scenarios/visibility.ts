@@ -24,7 +24,7 @@ export const applicationVisibilityExamples = [
   {
     path: '/de/rechnung',
     language: 'de',
-    title: 'Rechnung erstellen – regningen',
+    title: 'Rechnung schreiben – regningen',
     description:
       'Empfänger und Rechnungspositionen erfassen und eine Rechnung als PDF herunterladen.',
   },

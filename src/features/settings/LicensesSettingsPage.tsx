@@ -21,9 +21,7 @@ export default function LicensesSettingsPage() {
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
-      <h2 className="font-serif text-2xl font-semibold">
-        {m.licenses_title()}
-      </h2>
+      <h2 className="heading-2">{m.licenses_title()}</h2>
       <p className="paragraph text-muted-foreground">
         {m.licenses_description()}
       </p>
@@ -31,7 +29,7 @@ export default function LicensesSettingsPage() {
         aria-labelledby="project-license"
         className="flex min-w-0 flex-col gap-4"
       >
-        <h3 id="project-license" className="font-serif text-xl font-semibold">
+        <h3 id="project-license" className="heading-3">
           {m.licenses_project()}
         </h3>
         <p className="paragraph">{m.licenses_project_scope()}</p>

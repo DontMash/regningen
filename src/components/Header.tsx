@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { cn } from 'cn'
 import { Link } from '@tanstack/react-router'
-import { IconFile, IconMenu2, IconSettings, IconX } from '@tabler/icons-react'
+import {
+  IconFile,
+  IconMenu2,
+  IconSettings,
+  IconUser,
+  IconX,
+} from '@tabler/icons-react'
 import {
   useBusinessProfile,
   useProfileStorageSync,
@@ -23,6 +29,31 @@ function InvoiceLink({ onClick }: { onClick?: () => void }) {
     <Link to="/invoice" onClick={onClick} className={buttonVariants()}>
       <IconFile data-icon="inline-start" />
       {m.shell_invoice()}
+    </Link>
+  )
+}
+
+function DrawerLink({
+  to,
+  icon,
+  label,
+  onClick,
+  variant = 'outline',
+}: {
+  to: '/invoice' | '/settings' | '/settings/profile'
+  icon: React.ReactNode
+  label: string
+  onClick?: () => void
+  variant?: 'default' | 'outline'
+}) {
+  return (
+    <Link
+      to={to}
+      onClick={onClick}
+      className={cn(buttonVariants({ variant }), 'w-full justify-start')}
+    >
+      {icon}
+      {label}
     </Link>
   )
 }
@@ -82,7 +113,7 @@ export default function Header() {
           </Link>
           {businessName && (
             <span
-              className="paragraph-small hidden max-w-24 truncate text-muted-foreground sm:max-w-48 lg:inline"
+              className="paragraph-small hidden max-w-40 truncate text-muted-foreground sm:max-w-64 lg:inline"
               title={businessName}
             >
               {businessName}
@@ -151,15 +182,37 @@ export default function Header() {
                     {businessName}
                   </p>
                 )}
-                <nav
-                  aria-label={m.shell_menu_navigation()}
-                  className="flex flex-col gap-3"
-                >
-                  <InvoiceLink onClick={closeForNavigation} />
+                <nav aria-label={m.shell_menu_navigation()}>
+                  <ul className="flex flex-col gap-3">
+                    <li>
+                      <DrawerLink
+                        to="/invoice"
+                        variant="default"
+                        icon={<IconFile data-icon="inline-start" />}
+                        label={m.shell_invoice()}
+                        onClick={closeForNavigation}
+                      />
+                    </li>
+                    <li>
+                      <DrawerLink
+                        to="/settings/profile"
+                        icon={<IconUser data-icon="inline-start" />}
+                        label={m.settings_profile()}
+                        onClick={closeForNavigation}
+                      />
+                    </li>
+                    <li>
+                      <DrawerLink
+                        to="/settings"
+                        icon={<IconSettings data-icon="inline-start" />}
+                        label={m.shell_settings()}
+                        onClick={closeForNavigation}
+                      />
+                    </li>
+                  </ul>
                 </nav>
               </div>
               <div className="flex shrink-0 items-center justify-end gap-3 p-4">
-                <SettingsShortcut onClick={closeForNavigation} />
                 <ThemeToggle />
               </div>
             </DrawerContent>

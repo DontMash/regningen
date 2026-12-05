@@ -85,7 +85,7 @@ export async function frameApplication(page: Page, origin: string) {
     childHasApplication: async () =>
       page
         .frameLocator('iframe')
-        .getByRole('heading', { name: 'Rechnung erstellen' })
+        .getByRole('heading', { name: 'Rechnung schreiben' })
         .count(),
   }
 }

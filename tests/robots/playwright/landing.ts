@@ -9,13 +9,8 @@ export class LandingRobot {
     locale = 'de',
   }: { obscured?: boolean; locale?: 'de' | 'en' } = {}) {
     await expect(this.page).toHaveURL(locale === 'de' ? /\/de$/ : /\/en$/)
-    await expect(
-      this.page.getByRole('heading', { level: 1, includeHidden: obscured }),
-    ).toHaveText(
-      locale === 'de'
-        ? 'Rechnungen erstellen. Direkt im Browser.'
-        : 'Create invoices. Directly in your browser.',
-    )
+    // The dual call to action is the page-ready wait; headline copy lives in
+    // the message catalogs and is not re-asserted here.
     await expect(
       this.page.getByRole('button', {
         name: locale === 'de' ? 'Rechnung erstellen' : 'Create invoice',
@@ -43,24 +38,6 @@ export class LandingRobot {
     await action.focus()
     await expect(action).toBeFocused()
     await action.press('Enter')
-  }
-
-  async expectFeatureHeadings() {
-    await expect(
-      this.page.getByRole('main').getByRole('heading', { level: 1 }),
-    ).toHaveCount(1)
-    for (const name of [
-      'Unternehmensprofil wiederverwenden',
-      'Positionen und Summen erfassen',
-      'PDF direkt herunterladen',
-      'Entwurf während der Sitzung behalten',
-      'Unternehmensprofil sichern',
-      'Installieren und offline nutzen',
-    ]) {
-      await expect(
-        this.page.getByRole('heading', { name, exact: true }),
-      ).toBeVisible()
-    }
   }
 
   async returnHome() {

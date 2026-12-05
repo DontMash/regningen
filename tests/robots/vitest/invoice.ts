@@ -12,7 +12,7 @@ export class InvoiceRobot {
 
   async expectReady() {
     expect(
-      await screen.findByRole('heading', { name: 'Rechnung erstellen' }),
+      await screen.findByRole('heading', { name: 'Rechnung schreiben' }),
     ).toBeVisible()
   }
 
@@ -37,11 +37,9 @@ export class InvoiceRobot {
   }
 
   async expectPdfDisabled() {
-    await waitFor(() =>
-      expect(
-        screen.getByRole('button', { name: 'PDF erstellen' }),
-      ).toBeDisabled(),
-    )
+    await waitFor(() => {
+      for (const button of this.submitButtons()) expect(button).toBeDisabled()
+    })
   }
 
   async enterSubject(subject: string) {
@@ -279,11 +277,18 @@ export class InvoiceRobot {
   }
 
   expectPdfEnabled() {
-    expect(screen.getByRole('button', { name: 'PDF erstellen' })).toBeEnabled()
+    for (const button of this.submitButtons()) {
+      expect(button).toBeEnabled()
+    }
   }
 
   async createPdf() {
-    await this.user.click(screen.getByRole('button', { name: 'PDF erstellen' }))
+    await this.user.click(this.submitButtons()[0])
+  }
+
+  /** The sidebar and the sticky mobile bar share the form-bound submit action. */
+  private submitButtons() {
+    return screen.getAllByRole('button', { name: 'Rechnung erstellen' })
   }
 
   private newInvoiceDialog() {
@@ -309,9 +314,12 @@ export class InvoiceRobot {
   expectRecipientIdentityError(message: string) {
     const identity = within(this.recipientIdentityGroup())
     expect(identity.getByText(message)).toBeVisible()
+    const pattern = new RegExp(
+      message.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+    )
     for (const label of ['Unternehmen des Empfängers', 'Name / z. Hd.']) {
       const field = identity.getByRole('textbox', { name: label })
-      expect(field).toHaveAccessibleDescription(message)
+      expect(field).toHaveAccessibleDescription(pattern)
       expect(field).toHaveAttribute('aria-invalid', 'true')
     }
   }

@@ -84,3 +84,23 @@ it('keeps guidance and field, group, and caller feedback associated while openin
   expect(input).toHaveFocus()
   expect(input).toHaveAccessibleDescription(description)
 })
+
+it('announces a character limit through the accessible description without a hint icon', () => {
+  overwriteGetLocale(() => 'en')
+  render(
+    <FormInput
+      id="businessName"
+      label="Business name"
+      value=""
+      onChange={() => {}}
+      maxLength={80}
+      limitNote="Maximum 80 characters."
+    />,
+  )
+  const input = screen.getByRole('textbox', { name: 'Business name' })
+  expect(input).toHaveAttribute('maxlength', '80')
+  expect(input).toHaveAccessibleDescription('Maximum 80 characters.')
+  expect(
+    screen.queryByRole('button', { name: /Hint for/ }),
+  ).not.toBeInTheDocument()
+})

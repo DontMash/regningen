@@ -74,6 +74,6 @@
   "profile_reset_before_delete": "Die Anwendung wurde zurückgesetzt. Laden Sie die Seite neu, bevor Sie das Profil löschen.",
   "profile_browser_only": "Unternehmensprofile sind nur im Browser verfügbar.",
   "form_maximum_characters": "Maximal {limit} Zeichen.",
-  "form_hint_with_maximum_characters": "{hint} Maximal {limit} Zeichen.",
-  "form_alternative_requirement": "mindestens eine Angabe"
+  "form_alternative_requirement": "mindestens eine Angabe",
+  "profile_field_lengths_note": "Die Textfelder haben individuelle Maximallängen."
 }

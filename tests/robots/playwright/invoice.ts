@@ -24,7 +24,7 @@ export class InvoiceRobot {
   async expectReady(locale: 'de' | 'en' = 'de') {
     await expect(
       this.page.getByRole('heading', {
-        name: locale === 'de' ? 'Rechnung erstellen' : 'Create an invoice',
+        name: locale === 'de' ? 'Rechnung schreiben' : 'Create an invoice',
         exact: true,
       }),
     ).toBeVisible()
@@ -221,7 +221,9 @@ export class InvoiceRobot {
   }
 
   async chooseVatRate(rate: 7 | 19) {
-    await this.page.getByRole('button', { name: `${rate} %` }).click()
+    await this.page
+      .getByRole('button', { name: new RegExp(`^${rate} ?%$`) })
+      .click()
   }
 
   async openDatePicker() {
@@ -352,7 +354,7 @@ export class InvoiceRobot {
 
   async expectVatRate(rate: 7 | 19) {
     await expect(
-      this.page.getByRole('button', { name: `${rate} %`, exact: true }),
+      this.page.getByRole('button', { name: new RegExp(`^${rate} ?%$`) }),
     ).toHaveAttribute('aria-pressed', 'true')
   }
 
@@ -468,15 +470,53 @@ export class InvoiceRobot {
     gross: string
   }) {
     const summary = this.page.getByRole('complementary')
+    if (await summary.isVisible()) {
+      await expect(
+        summary.getByText(/^(Netto|Net)$/).locator('..'),
+      ).toContainText(totals.net)
+      await expect(summary.getByText(/MwSt\.|VAT/).locator('..')).toContainText(
+        totals.tax,
+      )
+      await expect(
+        summary.getByText(/^(Brutto|Gross)$/).locator('..'),
+      ).toContainText(totals.gross)
+    } else {
+      // Below the desktop breakpoint the sticky bar carries the gross total.
+      const bar = this.mobileActionBar()
+      await expect(bar).toBeVisible()
+      await expect(bar.getByText(/^(Brutto|Gross)$/)).toBeVisible()
+      await expect(bar).toContainText(totals.gross)
+    }
+  }
+
+  mobileActionBar() {
+    return this.page.getByRole('region', {
+      name: /^(Rechnungsübersicht|Invoice summary)$/,
+    })
+  }
+
+  async expectMobileActionBarVisible(gross?: string) {
+    const bar = this.mobileActionBar()
+    await expect(bar).toBeVisible()
     await expect(
-      summary.getByText(/^(Netto|Net)$/).locator('..'),
-    ).toContainText(totals.net)
-    await expect(summary.getByText(/MwSt\.|VAT/).locator('..')).toContainText(
-      totals.tax,
-    )
+      bar.getByRole('button', {
+        name: /^(Rechnung erstellen|Create invoice)$/,
+      }),
+    ).toBeVisible()
+    if (gross) await expect(bar).toContainText(gross)
+    // The total appears exactly once: the sidebar summary stays hidden.
+    await expect(this.page.getByRole('complementary')).toBeHidden()
     await expect(
-      summary.getByText(/^(Brutto|Gross)$/).locator('..'),
-    ).toContainText(totals.gross)
+      this.page.getByText(/^(Brutto|Gross)$/).filter({ visible: true }),
+    ).toHaveCount(1)
+  }
+
+  async expectMobileActionBarHidden() {
+    await expect(this.mobileActionBar()).toHaveCount(0)
+    await expect(this.page.getByRole('complementary')).toBeVisible()
+    await expect(
+      this.page.getByText(/^(Brutto|Gross)$/).filter({ visible: true }),
+    ).toHaveCount(1)
   }
 
   async expectBusinessName(name: string) {
@@ -552,7 +592,7 @@ export class InvoiceRobot {
         exact: true,
       }),
       'save invoice': this.page.getByRole('button', {
-        name: /^(PDF erstellen|Create PDF)$/,
+        name: /^(Rechnung erstellen|Create invoice)$/,
       }),
     }
     return controls[control]

@@ -27,7 +27,7 @@
   "invoice_amount_hint": "Positive gross amount in euros, e.g. 107.00.",
   "invoice_amount_source_de": "This entry uses German separators (e.g. 1.234,56). To use the current number format, clear the field and re-enter the amount.",
   "invoice_amount_source_en": "This entry uses English separators (e.g. 1,234.56). To use the current number format, clear the field and re-enter the amount.",
-  "invoice_action": "Action",
+  "invoice_action": "Actions",
   "invoice_date": "Date",
   "invoice_required": "Required.",
   "invoice_choose_date": "Select date",
@@ -80,7 +80,7 @@
   "invoice_street": "Street and house number",
   "invoice_postal_code": "Postal code",
   "invoice_town": "Town or city",
-  "invoice_positions": "Goods & services",
+  "invoice_positions": "Positions",
   "invoice_position_count": [
     {
       "declarations": ["input count", "local category = count: plural"],
@@ -102,6 +102,6 @@
   "invoice_tax": "{rate}% VAT",
   "invoice_gross": "Gross",
   "invoice_profile_source": "Business details are taken from the local business profile.",
-  "invoice_generating_pdf": "Creating PDF …",
-  "invoice_generate_pdf": "Create PDF"
+  "invoice_generating_pdf": "Creating invoice …",
+  "invoice_generate_pdf": "Create invoice"
 }

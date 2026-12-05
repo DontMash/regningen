@@ -37,8 +37,12 @@ test('fits compact navigation into a 320px fullscreen menu', async ({
   const menu = await layout.navigationDrawer()
   expect(menu.surface).toEqual({ x: 0, y: 0, width: 320, height: 720 })
   expect(menu.overflows).toBe(false)
-  expect(menu.settings.x + menu.settings.width).toBeLessThan(menu.theme.x)
-  expect(menu.settings.y).toBe(menu.theme.y)
+  // The drawer lists its destinations in order above the lone bottom control.
+  expect(menu.invoice.y).toBeLessThan(menu.profile.y)
+  expect(menu.profile.y).toBeLessThan(menu.settings.y)
+  expect(menu.settings.y + menu.settings.height).toBeLessThanOrEqual(
+    menu.theme.y,
+  )
   expect(menu.theme.y + menu.theme.height).toBeGreaterThan(680)
   await appShell.closeMenu()
   await appShell.expectMenuClosed()
@@ -364,8 +368,9 @@ test('keeps close and bottom controls reachable with an unbroken Business name i
     expect(menu.close.y).toBeGreaterThanOrEqual(0)
     expect(menu.close.y + menu.close.height).toBeLessThan(240)
     expect(menu.theme.y + menu.theme.height).toBe(224)
-    expect(menu.settings.y).toBe(menu.theme.y)
-    expect(menu.settings.x + menu.settings.width).toBeLessThan(menu.theme.x)
+    // The destination list may scroll inside the drawer, but keeps its order.
+    expect(menu.invoice.y).toBeLessThan(menu.profile.y)
+    expect(menu.profile.y).toBeLessThan(menu.settings.y)
   }
   await appShell.closeMenu()
   await appShell.expectMenuClosed()

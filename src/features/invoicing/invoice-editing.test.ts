@@ -51,7 +51,7 @@ describe('Invoice Position editing decisions', () => {
     for (const change of [
       { subject: 'Consulting' },
       { date: '2026-06-14' },
-      { rate: 19 as const },
+      { rate: 7 as const },
     ]) {
       expect(
         invoiceEditingDomain.hasWorkingData(
@@ -166,8 +166,8 @@ describe('Invoice Position editing decisions', () => {
     expect(unfinished.state).toEqual({ description: '', amount: '' })
     expect(editor.derive().totals).toEqual({
       gross: 179200,
-      net: 167477,
-      tax: 11723,
+      net: 150588,
+      tax: 28612,
     })
   })
 })

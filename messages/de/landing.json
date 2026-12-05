@@ -36,7 +36,7 @@
   "landing_profile_caption": "Beispiel für ein wiederverwendbares Profil",
   "landing_positions_title": "Positionen und Summen erfassen",
   "landing_positions_description": "Erfassen Sie den Empfänger und bis zu {limit} Rechnungspositionen mit Beschreibung. Sie geben positive Bruttobeträge in Euro ein; Nettosumme, Umsatzsteuer und Bruttosumme werden automatisch berechnet.",
-  "landing_positions_limits": "Für die gesamte Rechnung wählen Sie einen Umsatzsteuersatz: 7 % oder 19 %. Mengen, Stückpreise und gemischte Steuersätze sind nicht vorgesehen.",
+  "landing_positions_limits": "Für die gesamte Rechnung wählen Sie einen Umsatzsteuersatz: 19 % oder 7 %. Mengen, Stückpreise und gemischte Steuersätze sind nicht vorgesehen.",
   "landing_position_caption": "Eine Position, ein Bruttobetrag",
   "landing_net": "Netto",
   "landing_pdf_title": "PDF direkt herunterladen",

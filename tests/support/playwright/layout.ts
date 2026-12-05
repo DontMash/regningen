@@ -36,6 +36,9 @@ export class LayoutMeasurements {
       invoice: await box(
         menu.getByRole('link', { name: 'Rechnung', exact: true }),
       ),
+      profile: await box(
+        menu.getByRole('link', { name: 'Unternehmensprofil', exact: true }),
+      ),
       settings: await box(
         menu.getByRole('link', { name: 'Einstellungen', exact: true }),
       ),
@@ -93,7 +96,8 @@ export class LayoutMeasurements {
     const [aside, content] = await Promise.all([
       this.page.getByRole('complementary').boundingBox(),
       this.page
-        .getByRole('heading', { name: 'Allgemein', exact: true })
+        .getByRole('main')
+        .getByText('Sprache', { exact: true })
         .boundingBox(),
     ])
     if (!aside || !content)
