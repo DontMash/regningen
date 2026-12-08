@@ -38,6 +38,8 @@ it.each(['storage', 'defect'] as const)(
       },
       deleteProfile: async () => {},
       exportProfile: async () => '',
+      loadProfileVersion: async () => null,
+      currentProfileVersionId: async () => null,
     })
     const hooks = createProfileQueryHooks(operations, () => () => {})
     const client = new QueryClient({
@@ -75,6 +77,8 @@ it('retains an unexpected export defect and reports failure without storage repa
     exportProfile: async () => {
       throw cause
     },
+    loadProfileVersion: async () => null,
+    currentProfileVersionId: async () => null,
   })
   const download = vi.fn()
   const hooks = createProfileQueryHooks(operations, () => () => {})

@@ -54,7 +54,10 @@ export class AppShellRobot {
       navigation.getByRole('button', { name: 'Menü öffnen' }),
     ).toBeVisible()
     await expect(
-      navigation.getByRole('link', { name: 'Rechnung', exact: true }),
+      navigation.getByRole('link', { name: 'Erstellen', exact: true }),
+    ).toBeHidden()
+    await expect(
+      navigation.getByRole('link', { name: 'Rechnungen', exact: true }),
     ).toBeHidden()
     await expect(
       navigation.getByRole('link', { name: 'Einstellungen', exact: true }),
@@ -76,8 +79,14 @@ export class AppShellRobot {
       navigation.getByRole('button', { name: 'Menü öffnen' }),
     ).toBeHidden()
     await expect(
-      navigation.getByRole('link', { name: 'Rechnung', exact: true }),
+      navigation.getByRole('link', { name: 'Erstellen', exact: true }),
     ).toBeVisible()
+    const invoices = navigation.getByRole('link', {
+      name: 'Rechnungen',
+      exact: true,
+    })
+    await expect(invoices).toBeVisible()
+    await expect(invoices).toHaveAttribute('href', '/de/rechnungen')
     await expect(
       navigation.getByRole('button', { name: 'Darstellung umschalten' }),
     ).toBeEnabled()
@@ -128,13 +137,13 @@ export class AppShellRobot {
     await expect(theme).toBeFocused()
     await this.page.keyboard.press('Tab')
     await expect(close).toBeFocused()
-    for (let index = 0; index < 4; index++)
+    for (let index = 0; index < 5; index++)
       await this.page.keyboard.press('Tab')
     await expect(theme).toBeFocused()
   }
 
   async chooseMenuDestinationWithKeyboard(
-    destination: 'Rechnung' | 'Einstellungen',
+    destination: 'Erstellen' | 'Rechnungen' | 'Einstellungen',
   ) {
     await this.menu()
       .getByRole('link', { name: destination, exact: true })
@@ -154,7 +163,7 @@ export class AppShellRobot {
   async expectDesktopNavigationUsable() {
     const invoice = this.page
       .getByRole('navigation', { name: 'Hauptnavigation' })
-      .getByRole('link', { name: 'Rechnung', exact: true })
+      .getByRole('link', { name: 'Erstellen', exact: true })
     await invoice.focus()
     await expect(invoice).toBeFocused()
   }
@@ -166,8 +175,11 @@ export class AppShellRobot {
       menu.getByRole('heading', { name: 'Navigation', exact: true }),
     ).toBeAttached()
     await expect(
-      menu.getByRole('link', { name: 'Rechnung', exact: true }),
+      menu.getByRole('link', { name: 'Erstellen', exact: true }),
     ).toHaveAttribute('href', '/de/rechnung')
+    await expect(
+      menu.getByRole('link', { name: 'Rechnungen', exact: true }),
+    ).toHaveAttribute('href', '/de/rechnungen')
     await expect(
       menu.getByRole('link', { name: 'Unternehmensprofil', exact: true }),
     ).toHaveAttribute('href', '/de/einstellungen/profil')
@@ -181,7 +193,7 @@ export class AppShellRobot {
     await expect(
       menu.getByRole('button', { name: 'Menü schließen' }),
     ).toBeVisible()
-    await expect(menu.getByRole('link')).toHaveCount(3)
+    await expect(menu.getByRole('link')).toHaveCount(4)
     await expect(
       menu.getByRole('link', { name: /Startseite|regningen/ }),
     ).toHaveCount(0)
@@ -219,7 +231,13 @@ export class AppShellRobot {
 
   async navigateToInvoice() {
     await this.navigationSurface()
-      .getByRole('link', { name: 'Rechnung', exact: true })
+      .getByRole('link', { name: 'Erstellen', exact: true })
+      .click()
+  }
+
+  async navigateToInvoices() {
+    await this.navigationSurface()
+      .getByRole('link', { name: 'Rechnungen', exact: true })
       .click()
   }
 

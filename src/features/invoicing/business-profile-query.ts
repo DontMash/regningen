@@ -21,6 +21,10 @@ const persistence: ProfilePersistence = {
   deleteProfile: (generation) =>
     createBrowserBusinessProfileRepository().deleteProfile(generation),
   exportProfile: () => createBrowserBusinessProfileRepository().exportProfile(),
+  loadProfileVersion: (id) =>
+    createBrowserBusinessProfileRepository().loadProfileVersion(id),
+  currentProfileVersionId: () =>
+    createBrowserBusinessProfileRepository().currentProfileVersionId(),
 }
 const backup: ProfileBackup = {
   read: async (file) => {
@@ -60,3 +64,11 @@ export const useProfileEditor = createProfileEditorHook(
   hooks,
 )
 export { BUSINESS_PROFILE_QUERY_KEY } from './profile-query-state'
+
+/** Profile version history access for archived invoices; browser access deferred per call. */
+export function loadProfileVersion(id: string) {
+  return persistence.loadProfileVersion(id)
+}
+export function currentProfileVersionId() {
+  return persistence.currentProfileVersionId()
+}

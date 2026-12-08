@@ -58,8 +58,24 @@ const backupSchema = z
   })
   .strict()
 
+export type ProfileVersion = {
+  id: string
+  createdAt: string
+  profile: BusinessProfileDraft
+}
+
+const profileVersionSchema = z
+  .object({
+    id: z.string(),
+    createdAt: z.string(),
+    profile: businessProfileDraftSchema,
+  })
+  .strict()
+
 const storedProfileSchema = backupSchema.extend({
   resetGeneration: z.string().optional(),
+  profileVersions: z.array(profileVersionSchema).optional(),
+  currentProfileVersionId: z.string().optional(),
 })
 
 function createBackup(profile: BusinessProfileDraft) {
@@ -103,16 +119,24 @@ export function createBusinessProfileRepository(
   storage: BusinessProfileStorage,
   getGeneration: () => string = getApplicationResetGeneration,
 ) {
-  function loadProfile(): BusinessProfileDraft | null {
+  function loadStored(): z.infer<typeof storedProfileSchema> | null {
     const text = browserStorage(() =>
       storage.getItem(BUSINESS_PROFILE_STORAGE_KEY),
     )
     if (text === null) return null
-    const envelope = readBackup(text, true)
+    return readBackup(text, true)
+  }
+
+  function currentGeneration(): string {
+    return getGeneration()
+  }
+
+  function loadProfile(): BusinessProfileDraft | null {
+    const envelope = loadStored()
+    if (envelope === null) return null
     const generation =
-      ('resetGeneration' in envelope ? envelope.resetGeneration : undefined) ??
-      INITIAL_APPLICATION_RESET_GENERATION
-    return generation === getGeneration() ? envelope.profile : null
+      envelope.resetGeneration ?? INITIAL_APPLICATION_RESET_GENERATION
+    return generation === currentGeneration() ? envelope.profile : null
   }
 
   return {
@@ -125,18 +149,33 @@ export function createBusinessProfileRepository(
       generation = getGeneration(),
     ): Promise<void> {
       const normalized = businessProfileDraftSchema.parse(profile)
-      if (generation !== getGeneration())
+      if (generation !== currentGeneration())
         throw new ProfileFailure('reset', m.profile_reset_before_save())
+      // Append-only version history; a stale stored envelope starts a fresh history.
+      const stored = loadStored()
+      const previousVersions =
+        stored !== null &&
+        (stored.resetGeneration ?? INITIAL_APPLICATION_RESET_GENERATION) ===
+          generation
+          ? (stored.profileVersions ?? [])
+          : []
+      const version: ProfileVersion = {
+        id: crypto.randomUUID(),
+        createdAt: new Date().toISOString(),
+        profile: normalized,
+      }
       browserStorage(() =>
         storage.setItem(
           BUSINESS_PROFILE_STORAGE_KEY,
           JSON.stringify({
             ...createBackup(normalized),
             resetGeneration: generation,
+            profileVersions: [...previousVersions, version],
+            currentProfileVersionId: version.id,
           }),
         ),
       )
-      if (generation !== getGeneration())
+      if (generation !== currentGeneration())
         throw new ProfileFailure('reset', m.profile_reset_during_save())
     },
 
@@ -149,9 +188,35 @@ export function createBusinessProfileRepository(
     },
 
     async deleteProfile(generation = getGeneration()): Promise<void> {
-      if (generation !== getGeneration())
+      if (generation !== currentGeneration())
         throw new ProfileFailure('reset', m.profile_reset_before_delete())
       browserStorage(() => storage.removeItem(BUSINESS_PROFILE_STORAGE_KEY))
+    },
+
+    /** A stored profile version of the current generation, or null when missing or stale. */
+    async loadProfileVersion(id: string): Promise<BusinessProfileDraft | null> {
+      const envelope = loadStored()
+      if (
+        envelope === null ||
+        (envelope.resetGeneration ?? INITIAL_APPLICATION_RESET_GENERATION) !==
+          currentGeneration()
+      )
+        return null
+      return (
+        envelope.profileVersions?.find((version) => version.id === id)
+          ?.profile ?? null
+      )
+    },
+
+    async currentProfileVersionId(): Promise<string | null> {
+      const envelope = loadStored()
+      if (
+        envelope === null ||
+        (envelope.resetGeneration ?? INITIAL_APPLICATION_RESET_GENERATION) !==
+          currentGeneration()
+      )
+        return null
+      return envelope.currentProfileVersionId ?? null
     },
   }
 }

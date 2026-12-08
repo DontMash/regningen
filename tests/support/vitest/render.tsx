@@ -11,7 +11,13 @@ import type { RouteComponent } from '@tanstack/react-router'
 import { render } from '@testing-library/react'
 import { Toaster } from '@/components/ui/toast'
 
-type TestPath = '/' | '/settings/profile' | '/settings' | '/invoice'
+type TestPath =
+  | '/'
+  | '/settings/profile'
+  | '/settings'
+  | '/invoice'
+  | '/invoices'
+  | `/invoices/${string}`
 
 const disposeHistories: Array<() => void> = []
 
@@ -67,12 +73,27 @@ export async function renderAtRoute(path: TestPath, page: RouteComponent) {
         ? page
         : destinationPage('Allgemeine Einstellungen geöffnet'),
   })
+  const invoicesRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/invoices',
+    component:
+      path === '/invoices' ? page : destinationPage('Archivseite geöffnet'),
+  })
+  const invoiceDetailRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/invoices/$number',
+    component: path.startsWith('/invoices/')
+      ? page
+      : destinationPage('Rechnungsdetail geöffnet'),
+  })
   const router = createRouter({
     routeTree: rootRoute.addChildren([
       homeRoute,
       profileRoute,
       settingsRoute,
       invoiceRoute,
+      invoicesRoute,
+      invoiceDetailRoute,
     ]),
     history: createMemoryHistory({ initialEntries: [path] }),
   })

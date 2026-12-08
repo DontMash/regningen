@@ -34,7 +34,10 @@ export class LayoutMeasurements {
       surface: await box(menu),
       close: await box(menu.getByRole('button', { name: 'Menü schließen' })),
       invoice: await box(
-        menu.getByRole('link', { name: 'Rechnung', exact: true }),
+        menu.getByRole('link', { name: 'Erstellen', exact: true }),
+      ),
+      invoices: await box(
+        menu.getByRole('link', { name: 'Rechnungen', exact: true }),
       ),
       profile: await box(
         menu.getByRole('link', { name: 'Unternehmensprofil', exact: true }),

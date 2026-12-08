@@ -45,8 +45,16 @@ export function createInvoiceEditorState({
         invoice.setState((current) => ({ ...current, rate }))
     },
     getExportGeneration: () => exportGeneration,
-    applyFreshDate() {
-      invoice.setState((current) => ({ ...current, date: freshInvoice().date }))
+    /** Applies fresh defaults (date, next number) only to fields still empty. */
+    applyFreshDefaults() {
+      invoice.setState((current) => {
+        const fresh = freshInvoice()
+        return {
+          ...current,
+          date: current.date || fresh.date,
+          number: current.number || fresh.number,
+        }
+      })
     },
     hasInvoiceData() {
       return editing.hasWorkingData(
@@ -60,6 +68,17 @@ export function createInvoiceEditorState({
         invoice.state,
         unfinished.state,
         freshInvoice(),
+      )
+    },
+    /** Like requiresResetConfirmation, but an unset date alone is not working data;
+     * used when loading an archived Invoice from outside the editor.
+     */
+    requiresLoadConfirmation() {
+      const fresh = freshInvoice()
+      return editing.hasWorkingData(
+        { ...invoice.state, date: invoice.state.date || fresh.date },
+        unfinished.state,
+        fresh,
       )
     },
     async reset() {

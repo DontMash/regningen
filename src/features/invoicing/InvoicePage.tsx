@@ -1,4 +1,11 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import type { ComponentProps } from 'react'
 import { cn } from 'cn'
 import { useTable } from '@tanstack/react-table'
@@ -74,9 +81,12 @@ import type {
   InvoicePdfDownload,
 } from './generation-contract'
 import { useInvoiceGeneration } from './invoice-generation-state'
+import type { InvoiceIssuance } from './invoice-generation-state'
+import type { InvoiceArchive, InvoiceRecord } from './invoice-archive-contract'
+import type { createInvoiceArchiveHooks } from './invoice-archive-query'
 import {
+  IconArchive,
   IconCalendar,
-  IconEdit,
   IconPlus,
   IconTrash,
 } from '@tabler/icons-react'
@@ -392,10 +402,19 @@ type InvoiceGenerationDependencies = {
   downloadPdf: InvoicePdfDownload
 }
 
+type InvoiceArchiveDependencies = {
+  archive: InvoiceArchive
+  archiveHooks: ReturnType<typeof createInvoiceArchiveHooks>
+  currentProfileVersionId: () => Promise<string | null>
+}
+
 function InvoicePage({
   generation,
   downloadPdf,
-}: InvoiceGenerationDependencies) {
+  archive,
+  archiveHooks,
+  currentProfileVersionId,
+}: InvoiceGenerationDependencies & InvoiceArchiveDependencies) {
   const [mounted, setMounted] = useState(false)
   useEffect(() => setMounted(true), [])
   const { initialized: draftInitialized } = useSelector(
@@ -403,6 +422,7 @@ function InvoicePage({
     (state) => state,
   )
   const profileQuery = useBusinessProfile()
+  const nextNumberQuery = archiveHooks.useNextInvoiceNumber()
   useSelector(invoiceDraftStore, (state) => state)
   const storageError = useSelector(
     businessProfileStorageStatus,
@@ -418,7 +438,12 @@ function InvoicePage({
     if (!profileQuery.isFetching && profileChanged) setProfileChanged(false)
   }, [profileChanged, profileQuery.data, profileQuery.isFetching])
 
-  if (!mounted || !draftInitialized || profileQuery.isPending) {
+  if (
+    !mounted ||
+    !draftInitialized ||
+    profileQuery.isPending ||
+    nextNumberQuery.isPending
+  ) {
     return (
       <div className="mx-auto max-w-4xl px-4 py-12">
         <p className="text-center" aria-live="polite">
@@ -472,6 +497,9 @@ function InvoicePage({
       storageError={storageError}
       generation={generation}
       downloadPdf={downloadPdf}
+      archive={archive}
+      archiveHooks={archiveHooks}
+      currentProfileVersionId={currentProfileVersionId}
     />
   )
 }
@@ -482,31 +510,107 @@ function InvoiceEditor({
   storageError,
   generation,
   downloadPdf,
+  archive,
+  archiveHooks,
+  currentProfileVersionId,
 }: {
   profile: BusinessProfileDraft | null
   profileChanged: boolean
   storageError: string | null
-} & InvoiceGenerationDependencies) {
+} & InvoiceGenerationDependencies &
+  InvoiceArchiveDependencies) {
   const draft = useSelector(invoiceDraftStore, (state) => state)
   const draftPersistence = useSelector(
     invoiceDraftPersistenceStore,
     (state) => state,
   )
-  const { generate, isGenerating } = useInvoiceGeneration(
+  const archiveOperations = archiveHooks.useArchiveOperations()
+  const issuance = useMemo<InvoiceIssuance>(
+    () => ({
+      recordCreation: (document, profileVersionId) =>
+        archiveOperations.recordCreation(document, profileVersionId),
+      currentProfileVersionId,
+    }),
+    [archiveOperations, currentProfileVersionId],
+  )
+  const { generate, save, isGenerating, isSaving } = useInvoiceGeneration(
     generation,
     downloadPdf,
     invoiceEditorState.getExportGeneration,
+    issuance,
   )
   const [touched, setTouched] = useState<Set<string>>(() => new Set())
   const newItem = useSelector(invoicePositionDraftStore, (state) => state)
   const [newItemSubmitted, setNewItemSubmitted] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
+  const [trashedCollision, setTrashedCollision] =
+    useState<InvoiceRecord | null>(null)
+  const existingRecordQuery = archiveHooks.useInvoiceRecord(draft.number.trim())
+  const existingRecord =
+    existingRecordQuery.data && !existingRecordQuery.data.deletedAt
+      ? existingRecordQuery.data
+      : null
   const [blocker, setBlocker] = useState<
     'profile' | 'storage' | 'changed' | null
   >(!profile ? 'profile' : storageError ? 'storage' : null)
+  async function trashedCollisionFor(number: string) {
+    const existing = await archive.get(number)
+    return existing?.deletedAt ? existing : null
+  }
+
   async function submitInvoice() {
     if (!profile || storageError || profileChanged) return
-    await generate(profile, invoiceDraftStore.state, getInvoiceLanguage())
+    const trashed = await trashedCollisionFor(
+      invoiceDraftStore.state.number.trim(),
+    )
+    if (trashed) {
+      setTrashedCollision(trashed)
+      return
+    }
+    const created = await generate(
+      profile,
+      invoiceDraftStore.state,
+      getInvoiceLanguage(),
+    )
+    // The content is archived, so a successful create resets without a
+    // discard confirmation and prefills the next number.
+    if (created === true) await resetInvoice()
+  }
+
+  /** Archives the validated invoice without rendering or downloading a PDF;
+   * the draft stays in the editor so a PDF can still be created afterwards. */
+  async function saveInvoice() {
+    if (!profile || storageError || profileChanged) return
+    const trashed = await trashedCollisionFor(
+      invoiceDraftStore.state.number.trim(),
+    )
+    if (trashed) {
+      setTrashedCollision(trashed)
+      return
+    }
+    await save(profile, invoiceDraftStore.state, getInvoiceLanguage())
+  }
+
+  async function confirmTrashedCollision() {
+    const record = trashedCollision
+    if (!record) return
+    try {
+      await archiveOperations.restore(record.number)
+    } catch (error) {
+      toast.add({
+        title: m.archive_operation_failed(),
+        description:
+          error instanceof Error ? error.message : m.archive_operation_failed(),
+        type: 'error',
+      })
+      return
+    }
+    setTrashedCollision(null)
+    toast.add({
+      title: m.archive_restored({ number: record.number }),
+      type: 'success',
+    })
+    await submitInvoice()
   }
 
   useEffect(() => {
@@ -516,14 +620,15 @@ function InvoiceEditor({
   }, [profile, profileChanged, storageError])
 
   useEffect(() => {
-    // The editor mounts only after hydration. Apply a fresh default once, not
-    // again when application-reset invalidation clears a previously restored draft.
+    // The editor mounts only after hydration. Apply fresh defaults once, never
+    // over a restored session draft or manual edits, and not again when
+    // application-reset invalidation clears a previously restored draft.
     if (
       invoiceDraftPersistenceStore.state.restored ||
       invoiceDraftStore.state.date
     )
       return
-    invoiceEditorState.applyFreshDate()
+    invoiceEditorState.applyFreshDefaults()
   }, [])
 
   const touch = (name: string) =>
@@ -622,12 +727,15 @@ function InvoiceEditor({
   const submitDisabled =
     !validInvoice ||
     isGenerating ||
+    isSaving ||
     profileChanged ||
     !profile ||
     Boolean(storageError)
+  const saveDisabled = submitDisabled
   const submitLabel = isGenerating
     ? m.invoice_generating_pdf()
     : m.invoice_generate_pdf()
+  const saveLabel = isSaving ? m.invoice_saving() : m.invoice_save()
 
   return (
     <div className="mx-auto grid w-full max-w-7xl gap-6 px-4 py-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:py-12">
@@ -639,10 +747,19 @@ function InvoiceEditor({
               {m.invoice_intro()}
             </p>
           </div>
-          <Button type="button" variant="outline" onClick={startNewInvoice}>
-            <IconEdit data-icon="inline-start" />
-            {m.invoice_new()}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              to="/invoices"
+              className={buttonVariants({ variant: 'outline' })}
+            >
+              <IconArchive data-icon="inline-start" />
+              {m.archive_link()}
+            </Link>
+            <Button type="button" variant="outline" onClick={startNewInvoice}>
+              <IconPlus data-icon="inline-start" />
+              {m.invoice_new()}
+            </Button>
+          </div>
         </div>
 
         <AlertDialog
@@ -700,6 +817,31 @@ function InvoiceEditor({
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+        <AlertDialog
+          open={trashedCollision !== null}
+          onOpenChange={(open) => {
+            if (!open) setTrashedCollision(null)
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                {m.invoice_number_trashed_title({
+                  number: trashedCollision?.number ?? '',
+                })}
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                {m.invoice_number_trashed_description()}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{m.invoice_cancel()}</AlertDialogCancel>
+              <AlertDialogAction onClick={confirmTrashedCollision}>
+                {m.invoice_number_trashed_restore()}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
         {draftPersistence.error ? (
           <p role="alert" className="paragraph-small text-destructive">
@@ -715,16 +857,31 @@ function InvoiceEditor({
             </CardHeader>
             <CardContent>
               <FieldGroup className="grid gap-5 md:grid-cols-2">
-                <InvoiceInput
-                  id="invoice-number"
-                  label={m.invoice_number()}
-                  value={currentValues.number}
-                  onChange={(value) => updateField('number', value)}
-                  error={errors.number}
-                  onBlur={() => touch('number')}
-                  required
-                  maxLength={invoiceEditorState.fieldLimits.number}
-                />
+                <div className="flex min-w-0 flex-col gap-1">
+                  <InvoiceInput
+                    id="invoice-number"
+                    label={m.invoice_number()}
+                    value={currentValues.number}
+                    onChange={(value) => updateField('number', value)}
+                    error={errors.number}
+                    onBlur={() => touch('number')}
+                    required
+                    maxLength={invoiceEditorState.fieldLimits.number}
+                    aria-describedby={
+                      existingRecord ? 'invoice-number-exists-hint' : undefined
+                    }
+                  />
+                  {existingRecord ? (
+                    <p
+                      id="invoice-number-exists-hint"
+                      className="paragraph-small text-muted-foreground"
+                    >
+                      {m.invoice_number_exists_hint({
+                        version: existingRecord.versions.at(-1)?.version ?? 1,
+                      })}
+                    </p>
+                  ) : null}
+                </div>
                 <InvoiceDateField
                   value={currentValues.date}
                   onChange={(value) => updateField('date', value)}
@@ -1017,12 +1174,20 @@ function InvoiceEditor({
           <Button type="submit" disabled={submitDisabled}>
             {submitLabel}
           </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={saveDisabled}
+            onClick={() => void saveInvoice()}
+          >
+            {saveLabel}
+          </Button>
         </form>
       </aside>
 
       <section
         aria-label={m.invoice_summary()}
-        className="sticky bottom-0 z-10 -mx-4 flex items-center justify-between gap-4 border-t bg-background px-4 py-3 lg:hidden"
+        className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-between gap-4 border-t bg-background px-4 py-3 lg:hidden"
       >
         <div className="flex min-w-0 items-baseline gap-2">
           <span className="paragraph-small text-muted-foreground">
@@ -1032,9 +1197,19 @@ function InvoiceEditor({
             {totals ? formatEuro(totals.gross) : '—'}
           </strong>
         </div>
-        <Button type="submit" form="invoice-form" disabled={submitDisabled}>
-          {submitLabel}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="submit" form="invoice-form" disabled={submitDisabled}>
+            {submitLabel}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={saveDisabled}
+            onClick={() => void saveInvoice()}
+          >
+            {saveLabel}
+          </Button>
+        </div>
       </section>
     </div>
   )

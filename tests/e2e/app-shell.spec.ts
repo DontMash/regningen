@@ -38,7 +38,8 @@ test('fits compact navigation into a 320px fullscreen menu', async ({
   expect(menu.surface).toEqual({ x: 0, y: 0, width: 320, height: 720 })
   expect(menu.overflows).toBe(false)
   // The drawer lists its destinations in order above the lone bottom control.
-  expect(menu.invoice.y).toBeLessThan(menu.profile.y)
+  expect(menu.invoice.y).toBeLessThan(menu.invoices.y)
+  expect(menu.invoices.y).toBeLessThan(menu.profile.y)
   expect(menu.profile.y).toBeLessThan(menu.settings.y)
   expect(menu.settings.y + menu.settings.height).toBeLessThanOrEqual(
     menu.theme.y,
@@ -86,6 +87,25 @@ test('adapts the same open menu at 639, 640 and 1023px, then releases the deskto
   await appShell.expectMenuOpen()
 })
 
+test('navigates to the invoice list from the desktop header and the mobile menu', async ({
+  appShell,
+  harness,
+  releaseNotes,
+  archive,
+}) => {
+  await harness.setViewport(1024, 800)
+  await harness.open('/de')
+  await releaseNotes.dismissReleaseNotes()
+  await appShell.expectDesktopHeader()
+  await appShell.navigateToInvoices()
+  await archive.expectArchivePage()
+
+  await harness.setViewport(375, 800)
+  await appShell.openMenu()
+  await appShell.navigateToInvoices()
+  await archive.expectArchivePage()
+})
+
 for (const width of [375, 768]) {
   test(`navigates and retains an Invoice Draft using the menu at ${width}px, including current destinations`, async ({
     appShell,
@@ -103,7 +123,7 @@ for (const width of [375, 768]) {
       createBusinessProfileScenario(),
     )
     await appShell.openMenuWithKeyboard()
-    await appShell.chooseMenuDestinationWithKeyboard('Rechnung')
+    await appShell.chooseMenuDestinationWithKeyboard('Erstellen')
     await appShell.expectMenuClosed()
     await invoice.expectReady()
     await appShell.expectDestinationFocused()
@@ -116,7 +136,7 @@ for (const width of [375, 768]) {
     await invoice.enterInvoiceNumber('compact-draft')
     await invoice.enterNewPosition({ description: 'Unsubmitted', amount: '0,' })
     await appShell.openMenuWithKeyboard()
-    await appShell.chooseMenuDestinationWithKeyboard('Rechnung')
+    await appShell.chooseMenuDestinationWithKeyboard('Erstellen')
     await appShell.expectMenuClosed()
     await invoice.expectInvoiceNumber('compact-draft')
     await appShell.expectDestinationFocused()

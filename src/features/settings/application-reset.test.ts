@@ -341,6 +341,7 @@ describe('browser-local application reset', () => {
   it('removes only app-owned user data, clears Invoice working inputs and announces the successful reset', async () => {
     for (const key of [
       'regningen.business-profile',
+      'regningen.invoice-archive',
       'theme',
       'regningen.pwa.pdf-notifications',
       'regningen.release-notes.acknowledged-versions',
@@ -366,6 +367,7 @@ describe('browser-local application reset', () => {
     unsubscribe()
 
     expect(localStorage.getItem('regningen.business-profile')).toBeNull()
+    expect(localStorage.getItem('regningen.invoice-archive')).toBeNull()
     expect(localStorage.getItem('theme')).toBeNull()
     expect(localStorage.getItem('regningen.pwa.pdf-notifications')).toBeNull()
     expect(
@@ -381,5 +383,69 @@ describe('browser-local application reset', () => {
     expect(sessionStorage.getItem('other.application')).toBe('keep session')
     expect(getApplicationResetGeneration()).not.toBe(previousGeneration)
     expect(observedGenerations).toEqual([getApplicationResetGeneration()])
+  })
+})
+
+describe('application reset wipes the invoice archive and profile versions', () => {
+  it('makes archived invoices and profile version history unreadable after a reset', async () => {
+    const { createBusinessProfileRepository } =
+      await import('../invoicing/business-profile-repository')
+    const { createInvoiceArchiveRepository } =
+      await import('../invoicing/invoice-archive-repository')
+    const profileRepository = createBusinessProfileRepository(localStorage)
+    await profileRepository.saveProfile({
+      businessName: 'Beispielbetrieb',
+      serviceDescription: '',
+      ownerName: 'Erika Beispiel',
+      street: 'Hauptstraße 12',
+      postalCode: '20095',
+      town: 'Hamburg',
+      phone: '',
+      mobile: '',
+      iban: 'DE89370400440532013000',
+      vatId: 'DE123456789',
+      taxNumber: '',
+    })
+    const profileVersionId = await profileRepository.currentProfileVersionId()
+    const archiveRepository = createInvoiceArchiveRepository(localStorage)
+    await archiveRepository.saveArchive([
+      {
+        number: '2026-001',
+        versions: [
+          {
+            version: 1,
+            createdAt: '2026-06-15T10:00:00.000Z',
+            contentHash: 'abc',
+            language: 'de',
+            profileVersionId: profileVersionId!,
+            invoice: {
+              draft: {
+                number: '2026-001',
+                date: '2026-06-15',
+                subject: 'Speisen',
+                company: '',
+                name: 'Max Mustermann',
+                street: 'Musterstraße 1',
+                postalCode: '20095',
+                town: 'Hamburg',
+                rate: 7,
+                items: [{ description: 'Catering', amount: '107,00' }],
+              },
+              positions: [{ description: 'Catering', grossAmount: 10700 }],
+            },
+            totals: { gross: 10700, net: 10000, tax: 700 },
+          },
+        ],
+      },
+    ])
+
+    await resetApplication()
+
+    expect(await archiveRepository.loadArchive()).toBeNull()
+    expect(await profileRepository.loadProfile()).toBeNull()
+    expect(await profileRepository.currentProfileVersionId()).toBeNull()
+    expect(
+      await profileRepository.loadProfileVersion(profileVersionId!),
+    ).toBeNull()
   })
 })

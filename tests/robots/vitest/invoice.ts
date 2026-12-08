@@ -286,9 +286,28 @@ export class InvoiceRobot {
     await this.user.click(this.submitButtons()[0])
   }
 
+  async saveInvoice() {
+    await this.user.click(this.saveButtons()[0])
+  }
+
+  expectSaveEnabled() {
+    for (const button of this.saveButtons()) expect(button).toBeEnabled()
+  }
+
+  async expectSaveDisabled() {
+    await waitFor(() => {
+      for (const button of this.saveButtons()) expect(button).toBeDisabled()
+    })
+  }
+
   /** The sidebar and the sticky mobile bar share the form-bound submit action. */
   private submitButtons() {
     return screen.getAllByRole('button', { name: 'Rechnung erstellen' })
+  }
+
+  /** The sidebar and the sticky mobile bar both offer the save-only action. */
+  private saveButtons() {
+    return screen.getAllByRole('button', { name: 'Rechnung speichern' })
   }
 
   private newInvoiceDialog() {

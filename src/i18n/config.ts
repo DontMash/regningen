@@ -4,6 +4,12 @@ import type { CompilerOptions } from '@inlang/paraglide-js'
 export const localizedPages = [
   { internal: '/', de: '/de', en: '/en' },
   { internal: '/invoice', de: '/de/rechnung', en: '/en/invoice' },
+  { internal: '/invoices', de: '/de/rechnungen', en: '/en/invoices' },
+  {
+    internal: '/invoices/:number',
+    de: '/de/rechnungen/:number',
+    en: '/en/invoices/:number',
+  },
   { internal: '/settings', de: '/de/einstellungen', en: '/en/settings' },
   {
     internal: '/settings/profile',

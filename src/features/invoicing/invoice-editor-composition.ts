@@ -7,6 +7,7 @@ import {
 } from './invoice-draft-store'
 import { invoiceEditingDomain } from './validation-domain'
 import { businessValidation } from './validation-composition'
+import { nextInvoiceNumberStore } from './invoice-archive-query'
 
 export function localInvoiceDate() {
   const now = new Date()
@@ -23,6 +24,8 @@ export const invoiceEditorState = createInvoiceEditorState({
   freshInvoice: () => ({
     ...createEmptyInvoiceDraft(),
     date: localInvoiceDate(),
+    // Default suggestion from the archive; empty when no numeric number exists.
+    number: nextInvoiceNumberStore.state,
   }),
   clearPersisted: clearStoredInvoiceDraft,
 })

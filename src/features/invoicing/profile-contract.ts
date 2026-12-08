@@ -36,6 +36,9 @@ export interface ProfilePersistence {
   ) => Promise<void>
   deleteProfile: (generation?: string) => Promise<void>
   exportProfile: () => Promise<string>
+  /** Append-only profile version history referenced by archived invoices. */
+  loadProfileVersion: (id: string) => Promise<BusinessProfileDraft | null>
+  currentProfileVersionId: () => Promise<string | null>
 }
 
 export type ProfileReadiness =
@@ -57,6 +60,8 @@ export interface ProfileOperations {
   load: () => Promise<BusinessProfileDraft | null>
   delete: (generation?: string) => Promise<void>
   export: () => Promise<string>
+  loadProfileVersion: (id: string) => Promise<BusinessProfileDraft | null>
+  currentProfileVersionId: () => Promise<string | null>
 }
 export interface ProfileBackup {
   read: (file: File) => Promise<BusinessProfileDraft>

@@ -291,3 +291,88 @@ describe('local business profile repository', () => {
     await expect(repository.deleteProfile()).rejects.toThrow('delete failed')
   })
 })
+
+describe('business profile version history', () => {
+  it('appends a version on every successful save and keeps the current pointer', async () => {
+    const repository = createBusinessProfileRepository(createStorage())
+    expect(await repository.currentProfileVersionId()).toBeNull()
+    await repository.saveProfile(partialProfile)
+    const firstId = await repository.currentProfileVersionId()
+    expect(firstId).toMatch(/^[0-9a-f-]{36}$/)
+    await repository.saveProfile({ ...partialProfile, businessName: 'Neu' })
+    const secondId = await repository.currentProfileVersionId()
+    expect(secondId).not.toBe(firstId)
+    expect(await repository.loadProfileVersion(firstId!)).toEqual(
+      partialProfile,
+    )
+    expect(await repository.loadProfileVersion(secondId!)).toEqual({
+      ...partialProfile,
+      businessName: 'Neu',
+    })
+    expect(await repository.loadProfileVersion('missing')).toBeNull()
+    expect(await repository.loadProfile()).toEqual({
+      ...partialProfile,
+      businessName: 'Neu',
+    })
+  })
+
+  it('excludes profile versions from the backup export', async () => {
+    const repository = createBusinessProfileRepository(createStorage())
+    await repository.saveProfile(partialProfile)
+    await repository.saveProfile(partialProfile)
+    expect(JSON.parse(await repository.exportProfile())).toEqual({
+      format: 'regningen-business-profile',
+      version: 1,
+      profile: partialProfile,
+    })
+  })
+
+  it('starts a fresh history after a reset and hides old versions', async () => {
+    let generation = 'before-reset'
+    const repository = createBusinessProfileRepository(
+      createStorage(),
+      () => generation,
+    )
+    await repository.saveProfile(partialProfile, generation)
+    const oldId = await repository.currentProfileVersionId()
+    generation = 'after-reset'
+    expect(await repository.currentProfileVersionId()).toBeNull()
+    expect(await repository.loadProfileVersion(oldId!)).toBeNull()
+    await repository.saveProfile(partialProfile, generation)
+    const newId = await repository.currentProfileVersionId()
+    expect(newId).not.toBe(oldId)
+    expect(await repository.loadProfileVersion(oldId!)).toBeNull()
+    expect(await repository.loadProfileVersion(newId!)).toEqual(partialProfile)
+  })
+
+  it('wipes the version history together with the profile on delete', async () => {
+    const storage = createStorage()
+    const repository = createBusinessProfileRepository(storage)
+    await repository.saveProfile(partialProfile)
+    const id = await repository.currentProfileVersionId()
+    await repository.deleteProfile()
+    expect(await repository.loadProfile()).toBeNull()
+    expect(await repository.currentProfileVersionId()).toBeNull()
+    expect(await repository.loadProfileVersion(id!)).toBeNull()
+    expect(storage.getItem('regningen.business-profile')).toBeNull()
+  })
+
+  it('accepts stored envelopes written before version history existed', async () => {
+    const storage = createStorage()
+    storage.setItem(
+      'regningen.business-profile',
+      JSON.stringify({
+        format: 'regningen-business-profile',
+        version: 1,
+        profile: partialProfile,
+        resetGeneration: 'initial',
+      }),
+    )
+    const repository = createBusinessProfileRepository(storage)
+    expect(await repository.loadProfile()).toEqual(partialProfile)
+    expect(await repository.currentProfileVersionId()).toBeNull()
+    expect(await repository.loadProfileVersion('any')).toBeNull()
+    await repository.saveProfile(partialProfile)
+    expect(await repository.currentProfileVersionId()).not.toBeNull()
+  })
+})

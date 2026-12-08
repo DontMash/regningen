@@ -3,6 +3,7 @@ import { cn } from 'cn'
 import { Link } from '@tanstack/react-router'
 import {
   IconFile,
+  IconFiles,
   IconMenu2,
   IconSettings,
   IconUser,
@@ -40,7 +41,7 @@ function DrawerLink({
   onClick,
   variant = 'outline',
 }: {
-  to: '/invoice' | '/settings' | '/settings/profile'
+  to: '/invoice' | '/invoices' | '/settings' | '/settings/profile'
   icon: React.ReactNode
   label: string
   onClick?: () => void
@@ -122,6 +123,13 @@ export default function Header() {
         </div>
         <div className="flex items-center gap-3">
           <div className="hidden items-center gap-3 lg:flex">
+            <Link
+              to="/invoices"
+              className={buttonVariants({ variant: 'outline' })}
+            >
+              <IconFiles data-icon="inline-start" />
+              {m.shell_invoices()}
+            </Link>
             <InvoiceLink />
             <SettingsShortcut />
             <ThemeToggle />
@@ -190,6 +198,14 @@ export default function Header() {
                         variant="default"
                         icon={<IconFile data-icon="inline-start" />}
                         label={m.shell_invoice()}
+                        onClick={closeForNavigation}
+                      />
+                    </li>
+                    <li>
+                      <DrawerLink
+                        to="/invoices"
+                        icon={<IconFiles data-icon="inline-start" />}
+                        label={m.shell_invoices()}
                         onClick={closeForNavigation}
                       />
                     </li>

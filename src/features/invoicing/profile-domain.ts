@@ -24,5 +24,7 @@ export function createProfileOperations(
     load: () => persistence.loadProfile(),
     delete: (generation) => persistence.deleteProfile(generation),
     export: () => persistence.exportProfile(),
+    loadProfileVersion: (id) => persistence.loadProfileVersion(id),
+    currentProfileVersionId: () => persistence.currentProfileVersionId(),
   }
 }

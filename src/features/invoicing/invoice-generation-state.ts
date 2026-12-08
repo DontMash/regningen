@@ -7,10 +7,14 @@ import type {
   InvoiceValidationInput,
 } from './validation-contract'
 import type {
+  InvalidInvoiceOutcome,
+  InvoiceDocument,
   InvoiceGeneration,
   InvoicePdfDownload,
 } from './generation-contract'
 import { InvoicePdfFailure } from './generation-contract'
+import { InvoiceArchiveFailure } from './invoice-archive-contract'
+import type { RecordCreation } from './invoice-archive-contract'
 import { validationMessage } from './validation-feedback'
 import { toast } from '@/components/ui/toast'
 import * as m from '@/paraglide/messages'
@@ -43,13 +47,44 @@ export function pdfFailureMessage(error: unknown): string {
   }
 }
 
+/** Archiving side of creation: validated documents are recorded before PDF rendering. */
+export type InvoiceIssuance = {
+  recordCreation: (
+    document: InvoiceDocument,
+    profileVersionId: string,
+  ) => Promise<RecordCreation>
+  currentProfileVersionId: () => Promise<string | null>
+}
+
+function validationFailureMessages(result: InvalidInvoiceOutcome): string {
+  const messages = [
+    ...result.profileFailures.map((issue) =>
+      validationMessage('profile', issue),
+    ),
+    ...result.invoiceFailures.map((issue) =>
+      validationMessage('invoice', issue),
+    ),
+  ]
+  return [...new Set(messages)].join(' ')
+}
+
+function archivedDescription(creation: RecordCreation): string {
+  return creation.status === 'unchanged'
+    ? m.invoice_archived_unchanged({ version: creation.version.version })
+    : creation.kind === 'new'
+      ? m.invoice_archived_new()
+      : m.invoice_archived_version({ version: creation.version.version })
+}
+
 /** UI-facing operation; supplied domain and download capabilities remain selected at composition. */
 export function useInvoiceGeneration(
   generation: InvoiceGeneration,
   download: InvoicePdfDownload,
   getExportGeneration: () => number = unchangedExportGeneration,
+  issuance?: InvoiceIssuance,
 ) {
   const [isGenerating, setIsGenerating] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
   const [failure, setFailure] = useState<unknown>(null)
   const pwa = useOptionalPwa()
   const owner = useRef({ active: true, request: 0 })
@@ -78,38 +113,52 @@ export function useInvoiceGeneration(
       exportGeneration === getExportGeneration()
     setIsGenerating(true)
     setFailure(null)
+    let creation: RecordCreation | null = null
     try {
       return await runPwaCriticalOperation(async () => {
-        const result = await generation.generate(profile, invoice, language)
+        const result = await generation.generate(
+          profile,
+          invoice,
+          language,
+          issuance
+            ? {
+                onValidated: async (document) => {
+                  const profileVersionId =
+                    (await issuance.currentProfileVersionId()) ?? ''
+                  creation = await issuance.recordCreation(
+                    document,
+                    profileVersionId,
+                  )
+                },
+              }
+            : undefined,
+        )
         if (!current()) return 'canceled' as const
         if (result.status === 'invalid') {
           setFailure(result)
-          const messages = [
-            ...result.profileFailures.map((issue) =>
-              validationMessage('profile', issue),
-            ),
-            ...result.invoiceFailures.map((issue) =>
-              validationMessage('invoice', issue),
-            ),
-          ]
           toast.add({
             title: m.invoice_pdf_failed(),
-            description: [...new Set(messages)].join(' '),
+            description: validationFailureMessages(result),
             type: 'error',
           })
           return false
         }
-        const filename = m.pdf_filename(
+        const version = creation?.version.version ?? 1
+        let filename: string = m.pdf_filename(
           {
             number: result.number.replace(/[^a-zA-Z0-9_-]/g, '_'),
             date: result.date,
           },
           { locale: language },
         )
+        if (version > 1)
+          filename = filename.replace(/\.pdf$/i, `-v${version}.pdf`)
         download(result.bytes, filename)
         toast.add({
           title: m.invoice_pdf_created(),
-          description: m.invoice_pdf_downloaded(),
+          description: creation
+            ? `${archivedDescription(creation)} ${m.invoice_pdf_downloaded()}`
+            : m.invoice_pdf_downloaded(),
           type: 'success',
         })
         void pwa?.reportPdfExport(filename)
@@ -121,8 +170,14 @@ export function useInvoiceGeneration(
       // defects remain failed operations, never a successful fallback document.
       setFailure(error)
       toast.add({
-        title: m.invoice_pdf_failed(),
-        description: pdfFailureMessage(error),
+        title:
+          error instanceof InvoiceArchiveFailure
+            ? m.invoice_archive_failed()
+            : m.invoice_pdf_failed(),
+        description:
+          error instanceof InvoiceArchiveFailure
+            ? error.message
+            : pdfFailureMessage(error),
         type: 'error',
       })
       return false
@@ -132,5 +187,71 @@ export function useInvoiceGeneration(
     }
   }
 
-  return { generate, isGenerating, failure }
+  /** Validates and archives the invoice without rendering or downloading a PDF. */
+  async function save(
+    profile: BusinessProfileDraft,
+    invoice: InvoiceValidationInput,
+    language: EntryLanguage,
+  ) {
+    if (!issuance)
+      throw new Error('useInvoiceGeneration: save requires an issuance')
+    const request = ++owner.current.request
+    const reset = getApplicationResetGeneration()
+    const exportGeneration = getExportGeneration()
+    const current = () =>
+      owner.current.active &&
+      owner.current.request === request &&
+      reset === getApplicationResetGeneration() &&
+      exportGeneration === getExportGeneration()
+    setIsSaving(true)
+    setFailure(null)
+    try {
+      return await runPwaCriticalOperation(async () => {
+        const result = await generation.validate(profile, invoice, language)
+        if (!current()) return 'canceled' as const
+        if (result.status === 'invalid') {
+          setFailure(result)
+          toast.add({
+            title: m.invoice_save_failed(),
+            description: validationFailureMessages(result),
+            type: 'error',
+          })
+          return false
+        }
+        const profileVersionId =
+          (await issuance.currentProfileVersionId()) ?? ''
+        const creation = await issuance.recordCreation(
+          result.document,
+          profileVersionId,
+        )
+        if (!current()) return 'canceled' as const
+        toast.add({
+          title: m.invoice_saved(),
+          description: archivedDescription(creation),
+          type: 'success',
+        })
+        return true
+      })
+    } catch (error) {
+      if (!current()) return 'canceled' as const
+      setFailure(error)
+      toast.add({
+        title:
+          error instanceof InvoiceArchiveFailure
+            ? m.invoice_archive_failed()
+            : m.invoice_save_failed(),
+        description:
+          error instanceof InvoiceArchiveFailure
+            ? error.message
+            : pdfFailureMessage(error),
+        type: 'error',
+      })
+      return false
+    } finally {
+      if (owner.current.active && owner.current.request === request)
+        setIsSaving(false)
+    }
+  }
+
+  return { generate, save, isGenerating, isSaving, failure }
 }

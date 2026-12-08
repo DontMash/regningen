@@ -31,6 +31,14 @@ The language of an Invoice's standard wording, distinct from the language used t
 A charge for a good or service on one invoice, with a description and gross amount. It is not a reusable catalogue entry.
 _Avoid_: Product (when referring to a charge on an invoice)
 
+**Invoice Version**:
+One archived state of an issued Invoice, identified by its version number, creation time, and content hash within the Invoice's archive record. Re-creating the same invoice number with changed content appends a new Invoice Version; identical content adds none.
+_Avoid_: Invoice Draft (the editable working inputs), revision (when referring to the archived state)
+
+**Trash**:
+The soft-deleted state of an archived Invoice, kept separately from the active archive and restorable until it is deleted permanently. A soft-deleted Invoice keeps its number reserved.
+_Avoid_: Deletion (permanent removal), recycle bin (a different platform concept)
+
 **Recipient**:
 The person or organization to whom an invoice is addressed.
 _Avoid_: Business (when referring to the issuer)

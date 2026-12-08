@@ -34,9 +34,12 @@ export class FooterRobot {
     const features = footer.getByRole('navigation', {
       name: 'Funktionsnavigation',
     })
-    await expect(features.locator('a[href^="/"]')).toHaveCount(1)
+    await expect(features.locator('a[href^="/"]')).toHaveCount(2)
     await expect(
-      features.getByRole('link', { name: 'Rechnung' }),
+      features.getByRole('link', { name: 'Rechnungen' }),
+    ).toHaveAttribute('href', '/de/rechnungen')
+    await expect(
+      features.getByRole('link', { name: 'Erstellen' }),
     ).toHaveAttribute('href', '/de/rechnung')
     for (const [name, href] of [
       ['Impressum', 'https://www.soren.codes/de/impressum'],

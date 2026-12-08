@@ -456,11 +456,30 @@ export class InvoiceRobot {
     await this.control('save invoice').click()
   }
 
+  async saveInvoice() {
+    await this.page
+      .getByRole('button', { name: /^(Rechnung speichern|Save invoice)$/ })
+      .first()
+      .click()
+  }
+
+  async expectInvoiceSaved() {
+    await expect(
+      this.page
+        .getByRole('heading', {
+          name: /^(Rechnung gespeichert|Invoice saved)$/,
+        })
+        .last(),
+    ).toBeVisible({ timeout: 30_000 })
+  }
+
   async expectPdfCreated() {
     await expect(
-      this.page.getByRole('heading', {
-        name: /^(PDF wurde erstellt|PDF created)$/,
-      }),
+      this.page
+        .getByRole('heading', {
+          name: /^(PDF wurde erstellt|PDF created)$/,
+        })
+        .last(),
     ).toBeVisible({ timeout: 30_000 })
   }
 
@@ -549,8 +568,8 @@ export class InvoiceRobot {
       .click()
   }
 
-  async expectNewInvoiceDraft() {
-    await this.expectInvoiceNumber('')
+  async expectNewInvoiceDraft(number = '') {
+    await this.expectInvoiceNumber(number)
     await expect(this.page.getByLabel('Beschreibung Position 1')).toHaveCount(0)
     await this.expectEmptyPositions()
     await this.expectDateLabelMatches(/\d{2}\.\d{2}\.\d{4}/)

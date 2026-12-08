@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PDFDocument } from 'pdf-lib'
 import InvoicePage from './invoice-page-composition'
+import { invoiceArchive } from './invoice-archive-composition'
 import { beginApplicationReset } from '@/lib/application-reset-generation'
 import {
   resetInvoiceLanguage,
@@ -24,6 +25,7 @@ import {
   INVOICE_DRAFT_STORAGE_KEY,
 } from './invoice-draft-store'
 import { initializeInvoiceDraftPersistence } from './invoice-draft'
+import { nextInvoiceNumberStore } from './invoice-archive-query'
 import { createBusinessProfileRepository } from './business-profile-repository'
 import { businessProfileStorageStatus } from './business-profile-storage-status'
 import { saveBusinessProfile } from '../../../tests/support/vitest/business-profile'
@@ -40,6 +42,7 @@ beforeEach(async () => {
   setLocale('de', { reload: false })
   invoiceDraftStore.setState(() => createEmptyInvoiceDraft())
   invoicePositionDraftStore.setState(() => ({ description: '', amount: '' }))
+  nextInvoiceNumberStore.setState(() => '')
   businessProfileStorageStatus.setState(() => ({ error: null }))
   await initializeInvoiceDraftPersistence()
 })
@@ -192,6 +195,43 @@ describe('invoice editor', () => {
     await invoice.touchRecipient('street')
     await invoice.expectMessage('Straße und Hausnummer fehlen.')
     await invoice.expectPdfDisabled()
+  })
+
+  it('saves the invoice to the archive without a PDF and keeps the draft for a later export', async () => {
+    const invoice = new InvoiceRobot(userEvent.setup())
+    saveBusinessProfile(createBusinessProfileScenario())
+    await renderAtRoute('/invoice', InvoicePage)
+    await invoice.expectReady()
+    await invoice.enterInvoiceNumber('2026-100')
+    await invoice.enterSubject('Gespeicherte Rechnung')
+    await invoice.enterRecipient({
+      name: 'Max Mustermann',
+      street: 'Musterstraße 1',
+      postalCode: '20095',
+      town: 'Hamburg',
+    })
+    await invoice.addPosition({ description: 'Catering', amount: '107,00' })
+    await invoice.chooseVatRate(7)
+    invoice.expectSaveEnabled()
+    const downloads: Blob[] = []
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, {
+        createObjectURL: (blob: Blob) => {
+          downloads.push(blob)
+          return 'blob:invoice'
+        },
+        revokeObjectURL: vi.fn(),
+      }),
+    )
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    await invoice.saveInvoice()
+    await invoice.expectMessage('Rechnung gespeichert')
+    await invoice.expectMessage('Rechnung wurde als Version 1 archiviert.')
+    expect(downloads).toEqual([])
+    // the draft stays in the editor, so a PDF can still be created afterwards
+    invoice.expectInvoiceNumber('2026-100')
+    expect((await invoiceArchive.get('2026-100'))?.versions).toHaveLength(1)
   })
 
   it('cannot resurrect pre-reset working values through a subsequent edit', async () => {
@@ -560,7 +600,8 @@ describe('invoice editor', () => {
         },
       ])
       expect(createObjectURL).toHaveBeenCalledWith(expect.any(Blob))
-      expect(invoiceDraftStore.state.number).toBe(input.number)
+      // A successful create archives the invoice and resets to the next number.
+      expect(invoiceDraftStore.state.number).toBe('2026/002')
       invoice.expectMessageAbsent('PDF konnte nicht erstellt werden')
     },
   )

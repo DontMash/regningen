@@ -122,11 +122,15 @@ test('fixed Invoice Language persists across UI switches and returning to automa
   await harness.reload()
   await language.expectPreferences('de', 'en')
   await harness.open('/de/rechnung')
+  // The first create archived 2026-001 and reset the editor, so re-enter the draft.
+  await invoice.expectReady()
+  await invoice.enterInvoice(scenario.input)
   const englishDownload = await artifacts.captureDownload(() =>
     invoice.createPdf(),
   )
+  // The English re-creation appended version 2 to the archived invoice.
   expect(englishDownload.suggestedFilename()).toBe(
-    'Invoice_2026-001_2026-06-15.pdf',
+    'Invoice_2026-001_2026-06-15-v2.pdf',
   )
   const englishPdf = await artifacts.readPdf(englishDownload)
   expect(englishPdf.pageCount).toBe(1)
@@ -153,11 +157,14 @@ test('fixed Invoice Language persists across UI switches and returning to automa
   await language.chooseInvoiceLanguage('auto')
   await language.expectPreferences('de', 'auto')
   await appShell.navigateToInvoice()
+  await invoice.expectReady()
+  await invoice.enterInvoice(scenario.input)
   const automaticDownload = await artifacts.captureDownload(() =>
     invoice.createPdf(),
   )
+  // Automatic resolves to German again, which appended version 3.
   expect(automaticDownload.suggestedFilename()).toBe(
-    'Rechnung_2026-001_2026-06-15.pdf',
+    'Rechnung_2026-001_2026-06-15-v3.pdf',
   )
   const automaticPdf = await artifacts.readPdf(automaticDownload)
   for (const text of scenario.expected.pdfText)

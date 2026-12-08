@@ -729,6 +729,7 @@ test('one prepared worker opens both languages offline and exports a real Englis
     appShell,
     settings,
     landing,
+    archive,
   } = robotsForPage(page)
   const requests = new RequestObserver(page).observeRequests()
   try {
@@ -745,8 +746,10 @@ test('one prepared worker opens both languages offline and exports a real Englis
       ['/de', 'de'],
       ['/de/einstellungen', 'de'],
       ['/de/einstellungen/profil', 'de'],
+      ['/de/rechnungen', 'de'],
       ['/en', 'en'],
       ['/en/invoice', 'en'],
+      ['/en/invoices', 'en'],
       ['/en/settings', 'en'],
       ['/en/settings/profile', 'en'],
     ] as const) {
@@ -760,7 +763,13 @@ test('one prepared worker opens both languages offline and exports a real Englis
       const expected = [
         ...landingVisibilityExamples,
         ...applicationVisibilityExamples,
-      ].find((entry) => entry.path === path)!
+      ].find((entry) => entry.path === path) ?? {
+        title: 'regningen',
+        description:
+          locale === 'de'
+            ? 'Rechnungen erstellen und als PDF herunterladen. Direkt im Browser.'
+            : 'Create invoices and download PDFs. Directly in your browser.',
+      }
       expect(document.title).toBe(expected.title)
       expect(document.metas.description).toEqual([expected.description])
       expect(document.metas.robots).toEqual([
@@ -772,6 +781,8 @@ test('one prepared worker opens both languages offline and exports a real Englis
       if (path.endsWith('/profile'))
         await businessProfile.expectEditorReady('en')
       if (path === '/en/settings') await settings.expectGeneralPage('en')
+      if (path === '/de/rechnungen' || path === '/en/invoices')
+        await archive.expectArchiveHeading(locale)
     }
     await page.goto(`${deployment.baseUrl}/de/einstellungen/profil`)
     await businessProfile.configureBusinessProfile(

@@ -165,9 +165,13 @@ describe('application shell', () => {
     expect(
       screen.getByRole('navigation', { name: 'Main navigation' }),
     ).toBeVisible()
-    expect(screen.getByRole('link', { name: 'Invoice' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Create' })).toHaveAttribute(
       'href',
       '/invoice',
+    )
+    expect(screen.getByRole('link', { name: 'Invoices' })).toHaveAttribute(
+      'href',
+      '/invoices',
     )
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute(
       'href',
@@ -181,17 +185,20 @@ describe('application shell', () => {
     expect(
       within(menu).getByRole('navigation', { name: 'Menu navigation' }),
     ).toBeVisible()
-    expect(within(menu).getByRole('link', { name: 'Invoice' })).toHaveAttribute(
+    expect(within(menu).getByRole('link', { name: 'Create' })).toHaveAttribute(
       'href',
       '/invoice',
     )
+    expect(
+      within(menu).getByRole('link', { name: 'Invoices' }),
+    ).toHaveAttribute('href', '/invoices')
     expect(
       within(menu).getByRole('link', { name: 'Business profile' }),
     ).toHaveAttribute('href', '/settings/profile')
     expect(
       within(menu).getByRole('link', { name: 'Settings' }),
     ).toHaveAttribute('href', '/settings')
-    expect(within(menu).getAllByRole('link')).toHaveLength(3)
+    expect(within(menu).getAllByRole('link')).toHaveLength(4)
     await user.click(within(menu).getByRole('button', { name: 'Close menu' }))
     expect(
       screen.queryByRole('dialog', { name: 'Navigation' }),
@@ -336,9 +343,13 @@ describe('application shell', () => {
     expect(
       await screen.findByRole('navigation', { name: 'Hauptnavigation' }),
     ).toBeVisible()
-    expect(screen.getByRole('link', { name: 'Rechnung' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Erstellen' })).toHaveAttribute(
       'href',
       '/invoice',
+    )
+    expect(screen.getByRole('link', { name: 'Rechnungen' })).toHaveAttribute(
+      'href',
+      '/invoices',
     )
     expect(screen.getByRole('link', { name: 'Einstellungen' })).toHaveAttribute(
       'href',
@@ -379,7 +390,7 @@ describe('application shell', () => {
     await user.click(theme)
     expect(theme).toHaveAttribute('title', 'Darstellung: Hell')
     expect(menu).toBeVisible()
-    await user.click(within(menu).getByRole('link', { name: 'Rechnung' }))
+    await user.click(within(menu).getByRole('link', { name: 'Erstellen' }))
     expect(
       await screen.findByRole('heading', { name: 'Rechnungsseite geöffnet' }),
     ).toBeVisible()
