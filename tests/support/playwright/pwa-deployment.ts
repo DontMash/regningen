@@ -345,6 +345,9 @@ async function createReleaseSource(directory: string, failedPage = false) {
   // Dev requests resolve symlinked packages outside the isolated source. Use
   // Vite's public configuration interface to permit just these dependencies;
   // do not rewrite application config source or weaken the real dev sandbox.
+  // Vite's default cacheDir, node_modules/.vite, would resolve through the
+  // node_modules symlink into the checkout, so every isolated dev server would
+  // rewrite the optimized dependencies that the shared E2E dev server serves.
   await writeFile(
     join(directory, 'vite.environment.config.ts'),
     `import { defineConfig, mergeConfig } from 'vite'
@@ -354,6 +357,7 @@ export default defineConfig(async (environment) => {
     ? applicationConfig(environment)
     : applicationConfig)
   return mergeConfig(config, {
+    cacheDir: ${JSON.stringify(join(directory, '.vite'))},
     server: { fs: { allow: ${JSON.stringify([directory, join(projectRoot, 'node_modules')])} } },
   })
 })
