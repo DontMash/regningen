@@ -130,13 +130,13 @@ function applicationBuildOutputRevision(
   return hash.digest('hex').slice(0, 20)
 }
 
+const hasNoRouteParameter = (path: string) => !path.includes(':')
 const ssrDocumentPaths = [
   '/',
   ...localizedPages.flatMap((page) =>
     [page.de, page.en].flatMap((path) => [path, `${path}/`]),
   ),
-  // Parameterized routes have no prerenderable document of their own.
-].filter((path) => !path.includes(':'))
+].filter(hasNoRouteParameter)
 const baseManifest = {
   id: '/',
   name: 'regningen',
