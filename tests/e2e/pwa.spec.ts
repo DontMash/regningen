@@ -226,6 +226,7 @@ test('generated production workers prepare offline routes and prompt for same-ve
     // Capability controls are document-local; inject the failure only after
     // the last full navigation, so this really exercises notification failure.
     await capabilities.failNotificationDelivery(pageA)
+    await invoiceA.expectSummaryTotals(offlineInvoice.expected.totals)
     const download = await new ArtifactSupport(pageA).captureDownload(() =>
       invoiceA.createPdf(),
     )
@@ -237,9 +238,9 @@ test('generated production workers prepare offline routes and prompt for same-ve
     for (const text of offlineInvoice.expected.pdfText) {
       expect(pdf.text).toContain(text)
     }
-    await invoiceA.expectSummaryTotals(offlineInvoice.expected.totals)
     await invoiceA.expectPdfCreated()
-    await invoiceA.expectInvoiceNumber('draft-tab-a')
+    await invoiceA.expectInvoiceNumber('')
+    await invoiceA.expectEmptyPositions()
     await expect
       .poll(
         async () =>
@@ -256,6 +257,8 @@ test('generated production workers prepare offline routes and prompt for same-ve
     expect(notification.body).toContain(
       'Sie finden die Datei in den Downloads.',
     )
+    await invoiceA.enterInvoice(offlineInvoice.input)
+    await invoiceA.enterNewPosition(unfinishedPosition)
     await shellA.navigateToSettings()
     await pwaA.expectNotificationsEnabled()
     await settingsA.openProfile()
@@ -821,12 +824,15 @@ test('one prepared worker opens both languages offline and exports a real Englis
     await language.chooseInvoiceLanguage('de')
     await page.reload()
     await language.expectPreferences('en', 'de')
-    await page.goto(`${deployment.baseUrl}/en/invoice`)
+    await page.goto(`${deployment.baseUrl}/en/invoices`)
+    await archive.loadIntoEditor('2026-001')
+    await invoice.expectReady('en')
+    await invoice.expectInvoiceNumber('2026-001')
     const germanDownload = await artifacts.captureDownload(() =>
       invoice.createPdf(),
     )
     expect(germanDownload.suggestedFilename()).toBe(
-      'Rechnung_2026-001_2026-06-15.pdf',
+      'Rechnung_2026-001_2026-06-15-v2.pdf',
     )
     const germanPdf = await artifacts.readPdf(germanDownload)
     for (const text of scenario.expected.pdfText)
