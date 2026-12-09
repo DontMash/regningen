@@ -50,6 +50,7 @@ describe('Invoice Position editing decisions', () => {
       invoiceEditingDomain.hasWorkingData(defaults, unfinished, defaults),
     ).toBe(false)
     for (const change of [
+      { number: '2026-001' },
       { subject: 'Consulting' },
       { date: '2026-06-14' },
       { rate: 7 as const },
@@ -67,6 +68,24 @@ describe('Invoice Position editing decisions', () => {
         defaults,
         { description: '', amount: '1.' },
         defaults,
+      ),
+    ).toBe(true)
+    const suggested = { ...defaults, number: '2026-008' }
+    expect(
+      invoiceEditingDomain.hasWorkingData(suggested, unfinished, suggested),
+    ).toBe(false)
+    expect(
+      invoiceEditingDomain.hasWorkingData(
+        { ...suggested, number: '' },
+        unfinished,
+        suggested,
+      ),
+    ).toBe(false)
+    expect(
+      invoiceEditingDomain.hasWorkingData(
+        { ...suggested, number: '2026-009' },
+        unfinished,
+        suggested,
       ),
     ).toBe(true)
   })

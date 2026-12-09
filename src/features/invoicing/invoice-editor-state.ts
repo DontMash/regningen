@@ -62,7 +62,7 @@ export function createInvoiceEditorState({
       return editing.hasWorkingData(
         invoice.state,
         { description: '', amount: '' },
-        invoice.state,
+        { ...invoice.state, number: '' },
       )
     },
     requiresResetConfirmation() {

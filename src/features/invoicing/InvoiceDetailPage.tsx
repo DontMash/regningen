@@ -230,6 +230,7 @@ export default function InvoiceDetailPage({
 }: { number: string } & InvoiceDetailPageDependencies) {
   const navigate = useNavigate()
   const query = archiveHooks.useInvoiceRecord(number)
+  archiveHooks.useSyncNextInvoiceNumber()
   const [pendingLoad, setPendingLoad] = useState<InvoiceVersion | null>(null)
   const record: InvoiceRecord | null = query.data ?? null
 

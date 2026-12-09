@@ -154,6 +154,9 @@ test.describe('invoice archive', () => {
       createBusinessProfileScenario({ businessName: 'Nordlicht Catering Neu' }),
     )
 
+    await appShell.navigateToInvoice()
+    await invoice.expectReady()
+    await invoice.enterSubject('Unfinished work')
     await archive.openArchive()
     await archive.loadIntoEditor('2026-030')
     await archive.confirmLoadIntoEditor('2026-030')

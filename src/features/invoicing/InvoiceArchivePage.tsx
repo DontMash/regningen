@@ -90,6 +90,7 @@ export default function InvoiceArchivePage({
   } | null>(null)
   const navigate = useNavigate()
   const query = archiveHooks.useInvoiceArchive(view)
+  archiveHooks.useSyncNextInvoiceNumber()
   const operations = archiveHooks.useArchiveOperations()
   const records = query.data ?? []
 

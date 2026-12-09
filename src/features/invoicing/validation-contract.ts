@@ -90,7 +90,9 @@ export type InvoiceTotals = { gross: number; net: number; tax: number }
  * Amount interpretation always uses captured entry language (legacy default: German).
  */
 export type InvoiceEditing = {
-  /** Protect every editable field, including unfinished input, relative to fresh defaults. */
+  /** Protect every editable field, including unfinished input, relative to fresh defaults.
+   * A suggested next number in the defaults is not working data on its own.
+   */
   hasWorkingData: (
     draft: InvoiceDraft,
     unfinished: InvoiceLineDraft,
