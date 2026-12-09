@@ -131,12 +131,22 @@ export function createBusinessProfileRepository(
     return getGeneration()
   }
 
+  function isOfGeneration(
+    envelope: z.infer<typeof storedProfileSchema> | null,
+    generation: string,
+  ): envelope is z.infer<typeof storedProfileSchema> {
+    return (
+      envelope !== null &&
+      (envelope.resetGeneration ?? INITIAL_APPLICATION_RESET_GENERATION) ===
+        generation
+    )
+  }
+
   function loadProfile(): BusinessProfileDraft | null {
     const envelope = loadStored()
-    if (envelope === null) return null
-    const generation =
-      envelope.resetGeneration ?? INITIAL_APPLICATION_RESET_GENERATION
-    return generation === currentGeneration() ? envelope.profile : null
+    return isOfGeneration(envelope, currentGeneration())
+      ? envelope.profile
+      : null
   }
 
   return {
@@ -152,12 +162,9 @@ export function createBusinessProfileRepository(
       if (generation !== currentGeneration())
         throw new ProfileFailure('reset', m.profile_reset_before_save())
       const stored = loadStored()
-      const previousVersions =
-        stored !== null &&
-        (stored.resetGeneration ?? INITIAL_APPLICATION_RESET_GENERATION) ===
-          generation
-          ? (stored.profileVersions ?? [])
-          : []
+      const previousVersions = isOfGeneration(stored, generation)
+        ? (stored.profileVersions ?? [])
+        : []
       const version: ProfileVersion = {
         id: crypto.randomUUID(),
         createdAt: new Date().toISOString(),
@@ -194,12 +201,7 @@ export function createBusinessProfileRepository(
 
     async loadProfileVersion(id: string): Promise<BusinessProfileDraft | null> {
       const envelope = loadStored()
-      if (
-        envelope === null ||
-        (envelope.resetGeneration ?? INITIAL_APPLICATION_RESET_GENERATION) !==
-          currentGeneration()
-      )
-        return null
+      if (!isOfGeneration(envelope, currentGeneration())) return null
       return (
         envelope.profileVersions?.find((version) => version.id === id)
           ?.profile ?? null
@@ -208,12 +210,7 @@ export function createBusinessProfileRepository(
 
     async currentProfileVersionId(): Promise<string | null> {
       const envelope = loadStored()
-      if (
-        envelope === null ||
-        (envelope.resetGeneration ?? INITIAL_APPLICATION_RESET_GENERATION) !==
-          currentGeneration()
-      )
-        return null
+      if (!isOfGeneration(envelope, currentGeneration())) return null
       return envelope.currentProfileVersionId ?? null
     },
   }
