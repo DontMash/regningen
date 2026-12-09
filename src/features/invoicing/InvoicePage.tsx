@@ -621,15 +621,7 @@ function InvoiceEditor({
   }, [profile, profileChanged, storageError])
 
   useEffect(() => {
-    // The editor mounts only after hydration. Apply fresh defaults once, never
-    // over a restored session draft or manual edits, and not again when
-    // application-reset invalidation clears a previously restored draft.
-    if (
-      invoiceDraftPersistenceStore.state.restored ||
-      invoiceDraftStore.state.date
-    )
-      return
-    invoiceEditorState.applyFreshDefaults()
+    invoiceEditorState.startUntouchedDraftWithFreshDefaults()
   }, [])
 
   const touch = (name: string) =>

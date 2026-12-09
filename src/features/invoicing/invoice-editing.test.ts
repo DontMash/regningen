@@ -29,6 +29,7 @@ describe('Invoice Position editing decisions', () => {
       editing: invoiceEditingDomain,
       validation,
       freshInvoice: createEmptyInvoiceDraft,
+      isRestored: () => false,
       clearPersisted: async () => {},
     })
 
@@ -154,6 +155,7 @@ describe('Invoice Position editing decisions', () => {
       editing: invoiceEditingDomain,
       validation: businessValidation,
       freshInvoice: createEmptyInvoiceDraft,
+      isRestored: () => false,
       clearPersisted: async () => {},
     })
     expect(editor.derive().canAddPosition).toBe(false)

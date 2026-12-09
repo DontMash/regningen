@@ -2,6 +2,7 @@ import { createInvoiceEditorState } from './invoice-editor-state'
 import {
   clearStoredInvoiceDraft,
   createEmptyInvoiceDraft,
+  invoiceDraftPersistenceStore,
   invoiceDraftStore,
   invoicePositionDraftStore,
 } from './invoice-draft-store'
@@ -26,5 +27,6 @@ export const invoiceEditorState = createInvoiceEditorState({
     date: localInvoiceDate(),
     number: nextInvoiceNumberStore.state,
   }),
+  isRestored: () => invoiceDraftPersistenceStore.state.restored,
   clearPersisted: clearStoredInvoiceDraft,
 })

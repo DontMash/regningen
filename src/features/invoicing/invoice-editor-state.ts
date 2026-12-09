@@ -24,6 +24,7 @@ export function createInvoiceEditorState({
   editing,
   validation,
   freshInvoice,
+  isRestored,
   clearPersisted,
 }: {
   invoice: Store<InvoiceDraft>
@@ -31,6 +32,7 @@ export function createInvoiceEditorState({
   editing: InvoiceEditing
   validation: BusinessValidation
   freshInvoice: () => InvoiceDraft
+  isRestored: () => boolean
   clearPersisted: () => Promise<void>
 }) {
   let exportGeneration = 0
@@ -45,8 +47,8 @@ export function createInvoiceEditorState({
         invoice.setState((current) => ({ ...current, rate }))
     },
     getExportGeneration: () => exportGeneration,
-    /** Applies fresh defaults (date, next number) only to fields still empty. */
-    applyFreshDefaults() {
+    startUntouchedDraftWithFreshDefaults() {
+      if (isRestored() || invoice.state.date) return
       invoice.setState((current) => {
         const fresh = freshInvoice()
         return {
@@ -72,8 +74,12 @@ export function createInvoiceEditorState({
     },
     requiresLoadConfirmation() {
       const fresh = freshInvoice()
+      const unsetDateTreatedAsFresh = {
+        ...invoice.state,
+        date: invoice.state.date || fresh.date,
+      }
       return editing.hasWorkingData(
-        { ...invoice.state, date: invoice.state.date || fresh.date },
+        unsetDateTreatedAsFresh,
         unfinished.state,
         fresh,
       )
