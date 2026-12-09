@@ -51,7 +51,7 @@ describe('UI-facing Invoice generation', () => {
           { ...draft(), items: [] },
           'de',
         ),
-      ).toBe(false)
+      ).toBe('failed')
     })
     expect(download).not.toHaveBeenCalled()
     expect(result.current.failure).toMatchObject({
@@ -81,7 +81,7 @@ describe('UI-facing Invoice generation', () => {
           draft(),
           'en',
         ),
-      ).toBe(false)
+      ).toBe('failed')
     })
     expect(download).not.toHaveBeenCalled()
     expect(result.current.failure).toBe(failure)
@@ -132,7 +132,7 @@ describe('UI-facing Invoice generation', () => {
       await act(async () => {
         if (rejected) reject(new TypeError('obsolete renderer'))
         else resolve(new Uint8Array([1]))
-        expect(await pending).toBe(action === 'edit' ? true : 'canceled')
+        expect(await pending).toBe(action === 'edit' ? 'created' : 'canceled')
       })
       expect(download).toHaveBeenCalledTimes(action === 'edit' ? 1 : 0)
       expect(notify).toHaveBeenCalledTimes(action === 'edit' ? 1 : 0)
@@ -245,7 +245,7 @@ describe('UI-facing generation with archiving', () => {
           working,
           'de',
         ),
-      ).toBe(true)
+      ).toBe('created')
     })
     expect(creations).toEqual([
       { number: '2026-001', profileVersionId: 'profile-v9' },
@@ -289,7 +289,7 @@ describe('UI-facing generation with archiving', () => {
           working,
           'de',
         ),
-      ).toBe(false)
+      ).toBe('failed')
     })
     expect(creations).toEqual([
       { number: '2026-001', profileVersionId: 'profile-v9' },
@@ -317,12 +317,12 @@ describe('UI-facing generation with archiving', () => {
     }
     await act(async () => {
       expect(
-        await result.current.save(
+        await result.current.archiveWithoutPdf(
           createBusinessProfileScenario(),
           working,
           'de',
         ),
-      ).toBe(true)
+      ).toBe('archived')
     })
     expect(creations).toEqual([
       { number: '2026-002', profileVersionId: 'profile-v9' },
@@ -351,12 +351,12 @@ describe('UI-facing generation with archiving', () => {
     )
     await act(async () => {
       expect(
-        await result.current.save(
+        await result.current.archiveWithoutPdf(
           createBusinessProfileScenario(),
           { ...draft(), items: [] },
           'de',
         ),
-      ).toBe(false)
+      ).toBe('failed')
     })
     expect(creations).toEqual([])
     expect(render).not.toHaveBeenCalled()

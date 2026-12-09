@@ -533,12 +533,13 @@ function InvoiceEditor({
     }),
     [archiveOperations, currentProfileVersionId],
   )
-  const { generate, save, isGenerating, isSaving } = useInvoiceGeneration(
-    generation,
-    downloadPdf,
-    invoiceEditorState.getExportGeneration,
-    issuance,
-  )
+  const { generate, archiveWithoutPdf, isGenerating, isSaving } =
+    useInvoiceGeneration(
+      generation,
+      downloadPdf,
+      invoiceEditorState.getExportGeneration,
+      issuance,
+    )
   const [touched, setTouched] = useState<Set<string>>(() => new Set())
   const newItem = useSelector(invoicePositionDraftStore, (state) => state)
   const [newItemSubmitted, setNewItemSubmitted] = useState(false)
@@ -567,19 +568,15 @@ function InvoiceEditor({
       setTrashedCollision(trashed)
       return
     }
-    const created = await generate(
+    const outcome = await generate(
       profile,
       invoiceDraftStore.state,
       getInvoiceLanguage(),
     )
-    // The content is archived, so a successful create resets without a
-    // discard confirmation and prefills the next number.
-    if (created === true) await resetInvoice()
+    if (outcome === 'created') await resetInvoice()
   }
 
-  /** Archives the validated invoice without rendering or downloading a PDF;
-   * the draft stays in the editor so a PDF can still be created afterwards. */
-  async function saveInvoice() {
+  async function archiveInvoiceWithoutPdf() {
     if (!profile || storageError || profileChanged) return
     const trashed = await trashedCollisionFor(
       invoiceDraftStore.state.number.trim(),
@@ -588,7 +585,11 @@ function InvoiceEditor({
       setTrashedCollision(trashed)
       return
     }
-    await save(profile, invoiceDraftStore.state, getInvoiceLanguage())
+    await archiveWithoutPdf(
+      profile,
+      invoiceDraftStore.state,
+      getInvoiceLanguage(),
+    )
   }
 
   async function confirmTrashedCollision() {
@@ -1178,7 +1179,7 @@ function InvoiceEditor({
             type="button"
             variant="outline"
             disabled={saveDisabled}
-            onClick={() => void saveInvoice()}
+            onClick={() => void archiveInvoiceWithoutPdf()}
           >
             {saveLabel}
           </Button>
@@ -1205,7 +1206,7 @@ function InvoiceEditor({
             type="button"
             variant="outline"
             disabled={saveDisabled}
-            onClick={() => void saveInvoice()}
+            onClick={() => void archiveInvoiceWithoutPdf()}
           >
             {saveLabel}
           </Button>

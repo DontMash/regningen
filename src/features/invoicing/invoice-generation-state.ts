@@ -140,7 +140,7 @@ export function useInvoiceGeneration(
             description: validationFailureMessages(result),
             type: 'error',
           })
-          return false
+          return 'failed' as const
         }
         const version = creation?.version.version ?? 1
         let filename: string = m.pdf_filename(
@@ -161,7 +161,7 @@ export function useInvoiceGeneration(
           type: 'success',
         })
         void pwa?.reportPdfExport(filename)
-        return true
+        return 'created' as const
       })
     } catch (error) {
       if (!current()) return 'canceled' as const
@@ -179,21 +179,22 @@ export function useInvoiceGeneration(
             : pdfFailureMessage(error),
         type: 'error',
       })
-      return false
+      return 'failed' as const
     } finally {
       if (owner.current.active && owner.current.request === request)
         setIsGenerating(false)
     }
   }
 
-  /** Validates and archives the invoice without rendering or downloading a PDF. */
-  async function save(
+  async function archiveWithoutPdf(
     profile: BusinessProfileDraft,
     invoice: InvoiceValidationInput,
     language: EntryLanguage,
   ) {
     if (!issuance)
-      throw new Error('useInvoiceGeneration: save requires an issuance')
+      throw new Error(
+        'useInvoiceGeneration: archiveWithoutPdf requires an issuance',
+      )
     const request = ++owner.current.request
     const reset = getApplicationResetGeneration()
     const exportGeneration = getExportGeneration()
@@ -215,7 +216,7 @@ export function useInvoiceGeneration(
             description: validationFailureMessages(result),
             type: 'error',
           })
-          return false
+          return 'failed' as const
         }
         const profileVersionId =
           (await issuance.currentProfileVersionId()) ?? ''
@@ -229,7 +230,7 @@ export function useInvoiceGeneration(
           description: archivedDescription(creation),
           type: 'success',
         })
-        return true
+        return 'archived' as const
       })
     } catch (error) {
       if (!current()) return 'canceled' as const
@@ -245,12 +246,12 @@ export function useInvoiceGeneration(
             : pdfFailureMessage(error),
         type: 'error',
       })
-      return false
+      return 'failed' as const
     } finally {
       if (owner.current.active && owner.current.request === request)
         setIsSaving(false)
     }
   }
 
-  return { generate, save, isGenerating, isSaving, failure }
+  return { generate, archiveWithoutPdf, isGenerating, isSaving, failure }
 }
