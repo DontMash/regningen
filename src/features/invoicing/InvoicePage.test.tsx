@@ -229,7 +229,6 @@ describe('invoice editor', () => {
     await invoice.expectMessage('Rechnung gespeichert')
     await invoice.expectMessage('Rechnung wurde als Version 1 archiviert.')
     expect(downloads).toEqual([])
-    // the draft stays in the editor, so a PDF can still be created afterwards
     invoice.expectInvoiceNumber('2026-100')
     expect((await invoiceArchive.get('2026-100'))?.versions).toHaveLength(1)
   })
@@ -600,7 +599,6 @@ describe('invoice editor', () => {
         },
       ])
       expect(createObjectURL).toHaveBeenCalledWith(expect.any(Blob))
-      // A successful create archives the invoice and resets to the next number.
       expect(invoiceDraftStore.state.number).toBe('2026/002')
       invoice.expectMessageAbsent('PDF konnte nicht erstellt werden')
     },

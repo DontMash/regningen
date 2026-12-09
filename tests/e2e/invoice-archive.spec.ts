@@ -38,14 +38,12 @@ test.describe('invoice archive', () => {
     await invoice.expectReady()
 
     await createInvoice(invoice, { number: '2026-001' })
-    // after a successful create the editor resets and prefills the next number
     await invoice.expectInvoiceNumber('2026-002')
 
     await archive.openArchive()
     await archive.expectArchiveHeading()
     await archive.expectListed('2026-001')
 
-    // re-create the same number with changed content -> version 2
     await appShell.navigateToInvoice()
     await invoice.enterInvoiceNumber('2026-001')
     await createInvoice(invoice, {
@@ -57,7 +55,6 @@ test.describe('invoice archive', () => {
     await archive.expectDetail('2026-001')
     await archive.expectVersions(2, 1)
 
-    // v1 is still downloadable with the version suffix only on v2
     const v1 = await artifacts.captureDownload(() => archive.downloadVersion(1))
     expect(v1.suggestedFilename()).toBe('Rechnung_2026-001_2026-06-15.pdf')
     const v2 = await artifacts.captureDownload(() => archive.downloadVersion(2))
@@ -67,7 +64,6 @@ test.describe('invoice archive', () => {
       'Catering für die Firmenfeier',
     )
 
-    // identical re-creation is a no-op with a toast
     await appShell.navigateToInvoice()
     await createInvoice(invoice, {
       number: '2026-001',
@@ -111,7 +107,6 @@ test.describe('invoice archive', () => {
     await archive.switchToTrash()
     await archive.deletePermanently('2026-010')
     await archive.expectEmptyTrash()
-    // the trashed number is never re-suggested
     await appShell.navigateToInvoice()
     await invoice.expectReady()
     await invoice.expectInvoiceNumber('2026-012')
@@ -154,7 +149,6 @@ test.describe('invoice archive', () => {
     await appShell.navigateToInvoice()
     await createInvoice(invoice, { number: '2026-030' })
 
-    // change the profile: the next archived version references the new profile version
     await appShell.navigateToBusinessProfile()
     await businessProfile.configureBusinessProfile(
       createBusinessProfileScenario({ businessName: 'Nordlicht Catering Neu' }),
@@ -192,7 +186,6 @@ test.describe('invoice archive', () => {
     await invoice.expectInvoiceSaved()
     await archive.expectArchivedToast('new', 1)
     expect(downloads.snapshot()).toEqual([])
-    // the draft is kept, so the PDF can still be created without a new version
     await invoice.expectInvoiceNumber('2026-050')
 
     await invoice.createPdf()
@@ -249,7 +242,6 @@ test.describe('invoice archive', () => {
     await invoice.enterInvoiceNumber('2026-040')
     await archive.expectNumberHint(1)
 
-    // a character the PDF font cannot encode fails rendering but keeps the archive entry
     const downloads = artifacts.trackDownloads()
     await invoice.enterInvoice(
       createInvoiceScenario({
@@ -260,7 +252,6 @@ test.describe('invoice archive', () => {
     await invoice.createPdf()
     await archive.expectErrorToast('PDF konnte nicht erstellt werden')
     expect(downloads.snapshot()).toEqual([])
-    // the draft is retained
     await invoice.expectInvoiceNumber('2026-041')
 
     await archive.openArchive()

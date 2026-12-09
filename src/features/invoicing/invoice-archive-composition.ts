@@ -1,4 +1,3 @@
-/** Supported composition: consumers receive the archive domain and hooks, never concrete storage. */
 import { createInvoiceArchive } from './invoice-archive-domain'
 import {
   createBrowserInvoiceArchiveRepository,

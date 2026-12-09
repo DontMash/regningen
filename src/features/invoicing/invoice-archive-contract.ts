@@ -5,7 +5,6 @@ import type {
 } from './validation-contract'
 import type { InvoiceDocument } from './generation-contract'
 
-/** One archived state of an issued Invoice, referenced by the profile version it was created with. */
 export type InvoiceVersion = {
   version: number
   createdAt: string
@@ -16,7 +15,6 @@ export type InvoiceVersion = {
   totals: InvoiceTotals
 }
 
-/** Archive entry keyed by invoice number; soft-deleted records stay in the trash view. */
 export type InvoiceRecord = {
   number: string
   versions: InvoiceVersion[]
@@ -46,7 +44,6 @@ export class InvoiceArchiveFailure extends Error {
   }
 }
 
-/** Content hash over canonical JSON; injected so tests can substitute a deterministic hash. */
 export type ContentHash = (value: unknown) => Promise<string>
 
 /** Whole-archive storage adapter; the caller sequences reads and writes. */
@@ -61,7 +58,6 @@ export interface InvoiceArchive {
     document: InvoiceDocument,
     profileVersionId: string,
   ) => Promise<RecordCreation>
-  /** Latest version per record, sorted by last activity descending. */
   list: (filter: ArchiveFilter) => Promise<InvoiceRecord[]>
   get: (number: string) => Promise<InvoiceRecord | null>
   softDelete: (number: string) => Promise<InvoiceRecord | null>

@@ -81,7 +81,6 @@ const invoiceRecordSchema = z
   })
   .strict()
 
-/** Structural decoding accepts archived records, not business validity. */
 const archiveSchema = z
   .object({
     schemaVersion: z.literal(1),
@@ -138,7 +137,6 @@ export function createInvoiceArchiveRepository(
   }
 
   return {
-    /** Archived records of the current generation; null when empty or stale. */
     async loadArchive(): Promise<InvoiceRecord[] | null> {
       const stored = loadStored()
       if (stored === null || stored.generation !== getGeneration()) return null
@@ -188,7 +186,6 @@ export function createBrowserInvoiceArchiveRepository() {
   )
 }
 
-/** Bridge between the persistence repository and the domain storage adapter. */
 export function createRepositoryArchiveStorage(
   repository: ReturnType<typeof createInvoiceArchiveRepository>,
 ): InvoiceArchiveStorage {

@@ -291,7 +291,6 @@ describe('UI-facing generation with archiving', () => {
         ),
       ).toBe(false)
     })
-    // The validated invoice was archived before rendering; nothing is rolled back.
     expect(creations).toEqual([
       { number: '2026-001', profileVersionId: 'profile-v9' },
     ])

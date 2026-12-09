@@ -47,7 +47,6 @@ export function pdfFailureMessage(error: unknown): string {
   }
 }
 
-/** Archiving side of creation: validated documents are recorded before PDF rendering. */
 export type InvoiceIssuance = {
   recordCreation: (
     document: InvoiceDocument,

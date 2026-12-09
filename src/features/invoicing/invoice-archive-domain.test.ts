@@ -21,7 +21,6 @@ function createMemoryStorage(initial: InvoiceRecord[] | null = null) {
   } satisfies InvoiceArchiveStorage & { dump: () => InvoiceRecord[] | null }
 }
 
-/** Deterministic fake hash: stable per distinct content. */
 function createFakeHash() {
   const seen = new Map<string, number>()
   return async (value: unknown) => {

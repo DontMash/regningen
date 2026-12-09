@@ -24,7 +24,6 @@ export const invoiceEditorState = createInvoiceEditorState({
   freshInvoice: () => ({
     ...createEmptyInvoiceDraft(),
     date: localInvoiceDate(),
-    // Default suggestion from the archive; empty when no numeric number exists.
     number: nextInvoiceNumberStore.state,
   }),
   clearPersisted: clearStoredInvoiceDraft,

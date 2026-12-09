@@ -94,14 +94,12 @@ describe('invoice archive list', () => {
       await screen.findByRole('heading', { name: 'Rechnungsarchiv' }),
     ).toBeInTheDocument()
     const rows = await screen.findAllByRole('row')
-    // header + 2 records; 2026-002 was created last
     expect(rows).toHaveLength(3)
     expect(rows[1]).toHaveTextContent('2026-002')
     expect(rows[2]).toHaveTextContent('2026-001')
     expect(rows[2]).toHaveTextContent('Max Mustermann')
     expect(rows[2]).toHaveTextContent('107,00 €')
-    expect(rows[2]).toHaveTextContent('2') // version count
-    // each row offers an explicit view action next to download/load/delete
+    expect(rows[2]).toHaveTextContent('2')
     const viewActions = screen.getAllByRole('link', { name: 'Ansehen' })
     expect(viewActions).toHaveLength(2)
     expect(viewActions[1]).toHaveAttribute('href', '/invoices/2026-001')
@@ -114,7 +112,6 @@ describe('invoice archive list', () => {
     await screen.findByRole('heading', { name: 'Rechnungsarchiv' })
     await screen.findByText('2026-002')
 
-    // soft-delete asks for confirmation first
     await user.click(
       screen.getAllByRole('button', {
         name: 'In den Papierkorb verschieben',
@@ -139,12 +136,10 @@ describe('invoice archive list', () => {
 
     await user.click(screen.getByRole('button', { name: 'Papierkorb' }))
     expect(await screen.findByText('2026-002')).toBeInTheDocument()
-    // the trash view is visually set apart from the normal list
     expect(
       await screen.findByText(/^Papierkorb: Gelöschte Rechnungen/),
     ).toBeInTheDocument()
 
-    // restore asks for confirmation first
     await user.click(screen.getByRole('button', { name: 'Wiederherstellen' }))
     dialog = await screen.findByRole('alertdialog')
     expect(
@@ -159,7 +154,6 @@ describe('invoice archive list', () => {
     await user.click(screen.getByRole('button', { name: 'Rechnungen' }))
     expect(await screen.findByText('2026-002')).toBeInTheDocument()
 
-    // permanent delete requires confirmation and removes the record
     await user.click(
       screen.getAllByRole('button', {
         name: 'In den Papierkorb verschieben',
@@ -212,7 +206,6 @@ describe('invoice archive list', () => {
     await user.click(
       screen.getAllByRole('button', { name: 'In Editor laden' })[1],
     )
-    // no working draft yet: loads immediately and navigates to the editor
     expect(
       await screen.findByRole('heading', { name: 'Rechnungsseite geöffnet' }),
     ).toBeInTheDocument()
@@ -258,7 +251,6 @@ describe('invoice detail', () => {
     expect(
       await screen.findByRole('heading', { name: 'Rechnung 2026-001' }),
     ).toBeInTheDocument()
-    // the back control is a single icon button at the start of the headline
     const back = screen.getByRole('link', { name: 'Zurück zum Archiv' })
     expect(back).toHaveAttribute('href', '/invoices')
     expect(back).toHaveTextContent('')

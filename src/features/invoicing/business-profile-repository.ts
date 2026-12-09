@@ -151,7 +151,6 @@ export function createBusinessProfileRepository(
       const normalized = businessProfileDraftSchema.parse(profile)
       if (generation !== currentGeneration())
         throw new ProfileFailure('reset', m.profile_reset_before_save())
-      // Append-only version history; a stale stored envelope starts a fresh history.
       const stored = loadStored()
       const previousVersions =
         stored !== null &&
@@ -193,7 +192,6 @@ export function createBusinessProfileRepository(
       browserStorage(() => storage.removeItem(BUSINESS_PROFILE_STORAGE_KEY))
     },
 
-    /** A stored profile version of the current generation, or null when missing or stale. */
     async loadProfileVersion(id: string): Promise<BusinessProfileDraft | null> {
       const envelope = loadStored()
       if (

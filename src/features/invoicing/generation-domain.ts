@@ -17,8 +17,6 @@ export function createInvoiceGeneration(
   validation: BusinessValidation,
   pdf: InvoicePdfCapability,
 ): InvoiceGeneration {
-  // Synchronous core shared by generate and validate: generate must reach
-  // pdf.render in the same tick so callers can observe a started render.
   function validateSync(
     profile: BusinessProfileDraft,
     invoice: InvoiceValidationInput,
@@ -51,8 +49,6 @@ export function createInvoiceGeneration(
       const outcome = validateSync(profile, invoice, language)
       if (outcome.status === 'invalid') return outcome
       const document = outcome.document
-      // A validated invoice is reported before rendering, so archiving never
-      // depends on PDF capability success and is never rolled back on failure.
       if (hooks?.onValidated) await hooks.onValidated(document)
       const bytes = await pdf.render(document)
       return {

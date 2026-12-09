@@ -13,7 +13,6 @@ import { subscribeToApplicationReset } from '@/lib/application-reset-generation'
 export const INVOICE_ARCHIVE_QUERY_KEY = ['invoice-archive'] as const
 const subscribeToHydration = () => () => {}
 
-/** Default number for a fresh Invoice Draft; '' when no numeric number exists yet. */
 export const nextInvoiceNumberStore = new Store<string>('')
 
 export function createInvoiceArchiveHooks(

@@ -305,7 +305,6 @@ export class InvoiceRobot {
     return screen.getAllByRole('button', { name: 'Rechnung erstellen' })
   }
 
-  /** The sidebar and the sticky mobile bar both offer the save-only action. */
   private saveButtons() {
     return screen.getAllByRole('button', { name: 'Rechnung speichern' })
   }

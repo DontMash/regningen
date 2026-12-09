@@ -1,6 +1,5 @@
 import type { ContentHash } from './invoice-archive-contract'
 
-/** Deterministic JSON with sorted object keys, independent of key insertion order. */
 export function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) {
     return `[${value.map((item) => canonicalJson(item)).join(',')}]`
@@ -17,7 +16,6 @@ export function canonicalJson(value: unknown): string {
   return JSON.stringify(value)
 }
 
-/** SHA-256 hex over canonical JSON; the archive content identity. */
 export const sha256ContentHash: ContentHash = async (value) => {
   const bytes = new TextEncoder().encode(canonicalJson(value))
   const digest = await crypto.subtle.digest('SHA-256', bytes)

@@ -51,15 +51,12 @@ export type InvoiceGenerationOutcome =
       bytes: Uint8Array
       number: string
       date: string
-      /** Normalized document, also exposed so validated invoices can be archived. */
       document: InvoiceDocument
     }
 export type InvoiceValidationOutcome =
   | InvalidInvoiceOutcome
   | {
       status: 'valid'
-      /** Normalized document, exposed so a validated invoice can be archived
-       * without rendering or downloading a PDF. */
       document: InvoiceDocument
     }
 export type InvoiceGenerationHooks = {

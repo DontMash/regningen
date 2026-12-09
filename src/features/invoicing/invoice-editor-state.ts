@@ -70,9 +70,6 @@ export function createInvoiceEditorState({
         freshInvoice(),
       )
     },
-    /** Like requiresResetConfirmation, but an unset date alone is not working data;
-     * used when loading an archived Invoice from outside the editor.
-     */
     requiresLoadConfirmation() {
       const fresh = freshInvoice()
       return editing.hasWorkingData(

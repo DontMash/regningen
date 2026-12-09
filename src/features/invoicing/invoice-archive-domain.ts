@@ -11,7 +11,6 @@ import type {
 
 const TRAILING_DIGITS = /^(.*?)(\d+)$/
 
-/** Latest record = highest trailing-digit-run numeric suffix; ties break by full string. */
 export function computeNextNumber(
   records: InvoiceRecord[],
   maxLength: number,

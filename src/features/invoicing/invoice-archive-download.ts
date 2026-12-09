@@ -10,7 +10,6 @@ import type {
 } from './generation-contract'
 import type { InvoiceVersion } from './invoice-archive-contract'
 
-/** Re-renders a stored version; a missing profile version falls back to the current profile. */
 export function createArchiveVersionDownload({
   pdf,
   download,
@@ -55,7 +54,6 @@ export function createArchiveVersionDownload({
   }
 }
 
-/** Latest version's editable fields become the working Invoice Draft (original date kept). */
 export function invoiceVersionToDraft(version: InvoiceVersion) {
   return { ...version.invoice.draft }
 }
