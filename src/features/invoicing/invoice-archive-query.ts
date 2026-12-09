@@ -69,7 +69,7 @@ export function createInvoiceArchiveHooks(
     })
   }
 
-  function useNextInvoiceNumber() {
+  function useSyncNextInvoiceNumber() {
     useArchiveEvents()
     const hydrated = useSyncExternalStore(
       subscribeToHydration,
@@ -135,7 +135,7 @@ export function createInvoiceArchiveHooks(
   return {
     useInvoiceArchive,
     useInvoiceRecord,
-    useNextInvoiceNumber,
+    useSyncNextInvoiceNumber,
     useArchiveOperations,
   }
 }

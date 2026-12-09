@@ -422,7 +422,7 @@ function InvoicePage({
     (state) => state,
   )
   const profileQuery = useBusinessProfile()
-  const nextNumberQuery = archiveHooks.useNextInvoiceNumber()
+  const nextNumberQuery = archiveHooks.useSyncNextInvoiceNumber()
   useSelector(invoiceDraftStore, (state) => state)
   const storageError = useSelector(
     businessProfileStorageStatus,
