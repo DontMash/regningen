@@ -24,3 +24,12 @@ export function formatDate(value: string, locale: Locale = getLocale()) {
     timeZone: 'UTC',
   }).format(new Date(Date.UTC(year, month - 1, day)))
 }
+
+export function formatDateTime(value: string, locale: Locale = getLocale()) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  return new Intl.DateTimeFormat(formattingLocale(locale), {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(date)
+}

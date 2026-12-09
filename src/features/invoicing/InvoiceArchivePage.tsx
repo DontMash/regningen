@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { cn } from 'cn'
 import { Link, useNavigate } from '@tanstack/react-router'
 import {
   AlertDialog,
@@ -11,6 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Table,
@@ -23,8 +23,7 @@ import {
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { toast } from '@/components/ui/toast'
 import * as m from '@/paraglide/messages'
-import { getLocale } from '@/paraglide/runtime'
-import { formatDate, formatEuro, formattingLocale } from '@/lib/i18n'
+import { formatDate, formatDateTime, formatEuro } from '@/lib/i18n'
 import type {
   ArchiveFilter,
   InvoiceRecord,
@@ -56,15 +55,6 @@ function lastActivity(record: InvoiceRecord): string {
   return record.deletedAt && record.deletedAt > latest
     ? record.deletedAt
     : latest
-}
-
-function formatTimestamp(value: string): string {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  return new Intl.DateTimeFormat(formattingLocale(getLocale()), {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(date)
 }
 
 function recipientOf(version: InvoiceVersion): string {
@@ -247,19 +237,12 @@ export default function InvoiceArchivePage({
       ) : (
         <>
           {view === 'trash' ? (
-            <p className="paragraph-small flex items-center gap-2 text-destructive">
-              <IconTrash aria-hidden="true" className="size-4 shrink-0" />
-              {m.archive_trash_notice()}
-            </p>
+            <Alert role="note">
+              <IconTrash aria-hidden="true" />
+              <AlertDescription>{m.archive_trash_notice()}</AlertDescription>
+            </Alert>
           ) : null}
-          <Table
-            aria-label={m.archive_title()}
-            className={cn(
-              'table-stacked',
-              view === 'trash' &&
-                'rounded-xl border border-destructive/40 bg-destructive/5',
-            )}
-          >
+          <Table aria-label={m.archive_title()}>
             <TableHeader>
               <TableRow>
                 <TableHead>{m.invoice_number()}</TableHead>
@@ -280,7 +263,7 @@ export default function InvoiceArchivePage({
                 if (!latest) return null
                 return (
                   <TableRow key={record.number}>
-                    <TableCell data-label={m.invoice_number()}>
+                    <TableCell>
                       <Link
                         to="/invoices/$number"
                         params={{ number: record.number }}
@@ -292,25 +275,17 @@ export default function InvoiceArchivePage({
                         {record.number}
                       </Link>
                     </TableCell>
-                    <TableCell data-label={m.invoice_date()}>
+                    <TableCell>
                       {formatDate(latest.invoice.draft.date)}
                     </TableCell>
-                    <TableCell data-label={m.invoice_recipient()}>
-                      {recipientOf(latest)}
+                    <TableCell>{recipientOf(latest)}</TableCell>
+                    <TableCell>{latest.invoice.draft.subject}</TableCell>
+                    <TableCell>{formatEuro(latest.totals.gross)}</TableCell>
+                    <TableCell>{record.versions.length}</TableCell>
+                    <TableCell>
+                      {formatDateTime(lastActivity(record))}
                     </TableCell>
-                    <TableCell data-label={m.invoice_subject()}>
-                      {latest.invoice.draft.subject}
-                    </TableCell>
-                    <TableCell data-label={m.invoice_gross()}>
-                      {formatEuro(latest.totals.gross)}
-                    </TableCell>
-                    <TableCell data-label={m.archive_column_versions()}>
-                      {record.versions.length}
-                    </TableCell>
-                    <TableCell data-label={m.archive_column_last_activity()}>
-                      {formatTimestamp(lastActivity(record))}
-                    </TableCell>
-                    <TableCell data-label={m.invoice_action()}>
+                    <TableCell>
                       <div className="flex flex-wrap gap-1">
                         <Link
                           to="/invoices/$number"
@@ -352,7 +327,6 @@ export default function InvoiceArchivePage({
                             aria-label={m.archive_soft_delete()}
                             title={m.archive_soft_delete()}
                             onClick={() => setPendingSoftDelete(record)}
-                            className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                           >
                             <IconTrash aria-hidden="true" />
                           </Button>
@@ -370,12 +344,11 @@ export default function InvoiceArchivePage({
                             </Button>
                             <Button
                               type="button"
-                              variant="ghost"
+                              variant="destructive"
                               size="icon"
                               aria-label={m.archive_delete_permanently()}
                               title={m.archive_delete_permanently()}
                               onClick={() => setPendingDelete(record)}
-                              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                             >
                               <IconTrash aria-hidden="true" />
                             </Button>

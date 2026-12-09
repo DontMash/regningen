@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { ReactNode } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -29,8 +30,7 @@ import {
 } from '@/components/ui/table'
 import { toast } from '@/components/ui/toast'
 import * as m from '@/paraglide/messages'
-import { getLocale } from '@/paraglide/runtime'
-import { formatDate, formatEuro, formattingLocale } from '@/lib/i18n'
+import { formatDate, formatDateTime, formatEuro } from '@/lib/i18n'
 import type { InvoiceRecord, InvoiceVersion } from './invoice-archive-contract'
 import type { createInvoiceArchiveHooks } from './invoice-archive-query'
 import type { BusinessProfileDraft } from './validation-contract'
@@ -48,15 +48,6 @@ export type InvoiceDetailPageDependencies = {
   loadProfileVersion: (id: string) => Promise<BusinessProfileDraft | null>
 }
 
-function formatTimestamp(value: string): string {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  return new Intl.DateTimeFormat(formattingLocale(getLocale()), {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(date)
-}
-
 function useProfileVersion(
   loadProfileVersion: (id: string) => Promise<BusinessProfileDraft | null>,
   id: string,
@@ -68,6 +59,23 @@ function useProfileVersion(
     staleTime: Infinity,
     retry: false,
   })
+}
+
+function Fact({
+  label,
+  wide = false,
+  children,
+}: {
+  label: string
+  wide?: boolean
+  children: ReactNode
+}) {
+  return (
+    <div className={wide ? 'sm:col-span-2' : undefined}>
+      <dt className="paragraph-small text-muted-foreground">{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  )
 }
 
 function VersionCard({
@@ -95,7 +103,7 @@ function VersionCard({
         </CardTitle>
         <CardDescription className="flex flex-col gap-1">
           <span>
-            {m.archive_created_at({ date: formatTimestamp(version.createdAt) })}
+            {m.archive_created_at({ date: formatDateTime(version.createdAt) })}
           </span>
           <span>
             {m.archive_hash_label()}: {version.contentHash.slice(0, 12)}
@@ -113,40 +121,22 @@ function VersionCard({
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <dl className="grid gap-2 sm:grid-cols-2">
-          <div>
-            <dt className="paragraph-small text-muted-foreground">
-              {m.invoice_number()}
-            </dt>
-            <dd>{draft.number}</dd>
-          </div>
-          <div>
-            <dt className="paragraph-small text-muted-foreground">
-              {m.invoice_date()}
-            </dt>
-            <dd>{formatDate(draft.date)}</dd>
-          </div>
-          <div className="sm:col-span-2">
-            <dt className="paragraph-small text-muted-foreground">
-              {m.invoice_subject()}
-            </dt>
-            <dd>{draft.subject}</dd>
-          </div>
-          <div className="sm:col-span-2">
-            <dt className="paragraph-small text-muted-foreground">
-              {m.invoice_recipient()}
-            </dt>
-            <dd>
-              {[draft.company, draft.name]
-                .filter((value) => value.trim())
-                .join(', ')}
-              <br />
-              {draft.street}
-              <br />
-              {draft.postalCode} {draft.town}
-            </dd>
-          </div>
+          <Fact label={m.invoice_number()}>{draft.number}</Fact>
+          <Fact label={m.invoice_date()}>{formatDate(draft.date)}</Fact>
+          <Fact wide label={m.invoice_subject()}>
+            {draft.subject}
+          </Fact>
+          <Fact wide label={m.invoice_recipient()}>
+            {[draft.company, draft.name]
+              .filter((value) => value.trim())
+              .join(', ')}
+            <br />
+            {draft.street}
+            <br />
+            {draft.postalCode} {draft.town}
+          </Fact>
         </dl>
-        <Table aria-label={m.invoice_positions()} className="table-stacked">
+        <Table aria-label={m.invoice_positions()}>
           <TableHeader>
             <TableRow>
               <TableHead>{m.invoice_description()}</TableHead>
@@ -156,35 +146,20 @@ function VersionCard({
           <TableBody>
             {version.invoice.positions.map((position, index) => (
               <TableRow key={index}>
-                <TableCell data-label={m.invoice_description()}>
-                  {position.description}
-                </TableCell>
-                <TableCell data-label={m.invoice_amount()}>
-                  {formatEuro(position.grossAmount)}
-                </TableCell>
+                <TableCell>{position.description}</TableCell>
+                <TableCell>{formatEuro(position.grossAmount)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
         <dl className="grid gap-2 sm:grid-cols-3">
-          <div>
-            <dt className="paragraph-small text-muted-foreground">
-              {m.invoice_net()}
-            </dt>
-            <dd>{formatEuro(version.totals.net)}</dd>
-          </div>
-          <div>
-            <dt className="paragraph-small text-muted-foreground">
-              {m.invoice_tax({ rate: draft.rate })}
-            </dt>
-            <dd>{formatEuro(version.totals.tax)}</dd>
-          </div>
-          <div>
-            <dt className="paragraph-small text-muted-foreground">
-              {m.invoice_gross()}
-            </dt>
-            <dd>{formatEuro(version.totals.gross)}</dd>
-          </div>
+          <Fact label={m.invoice_net()}>{formatEuro(version.totals.net)}</Fact>
+          <Fact label={m.invoice_tax({ rate: draft.rate })}>
+            {formatEuro(version.totals.tax)}
+          </Fact>
+          <Fact label={m.invoice_gross()}>
+            {formatEuro(version.totals.gross)}
+          </Fact>
         </dl>
         <div className="flex flex-wrap gap-2">
           <Button
