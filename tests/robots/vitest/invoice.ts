@@ -290,6 +290,21 @@ export class InvoiceRobot {
     await this.user.click(this.saveButtons()[0])
   }
 
+  /** Confirms the dialog shown when the entered number belongs to a trashed Invoice. */
+  async confirmTrashedNumberRestore(number: string, action: 'create' | 'save') {
+    const dialog = await screen.findByRole('alertdialog', {
+      name: `Nummer ${number} liegt im Papierkorb`,
+    })
+    await this.user.click(
+      within(dialog).getByRole('button', {
+        name:
+          action === 'save'
+            ? 'Wiederherstellen und speichern'
+            : 'Wiederherstellen und erstellen',
+      }),
+    )
+  }
+
   expectSaveEnabled() {
     for (const button of this.saveButtons()) expect(button).toBeEnabled()
   }

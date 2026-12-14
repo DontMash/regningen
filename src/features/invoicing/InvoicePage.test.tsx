@@ -233,6 +233,48 @@ describe('invoice editor', () => {
     expect((await invoiceArchive.get('2026-100'))?.versions).toHaveLength(1)
   })
 
+  it('restores a trashed number and then saves, not creates, when Save opened the dialog', async () => {
+    const invoice = new InvoiceRobot(userEvent.setup())
+    saveBusinessProfile(createBusinessProfileScenario())
+    await renderAtRoute('/invoice', InvoicePage)
+    await invoice.expectReady()
+    await invoice.enterInvoiceNumber('2026-200')
+    await invoice.enterSubject('Erste Fassung')
+    await invoice.enterRecipient({
+      name: 'Max Mustermann',
+      street: 'Musterstraße 1',
+      postalCode: '20095',
+      town: 'Hamburg',
+    })
+    await invoice.addPosition({ description: 'Catering', amount: '107,00' })
+    await invoice.saveInvoice()
+    await invoice.expectMessage('Rechnung wurde als Version 1 archiviert.')
+    await act(() => invoiceArchive.softDelete('2026-200'))
+    await invoice.enterSubject('Korrigierte Fassung')
+    const downloads: Blob[] = []
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, {
+        createObjectURL: (blob: Blob) => {
+          downloads.push(blob)
+          return 'blob:invoice'
+        },
+        revokeObjectURL: vi.fn(),
+      }),
+    )
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+
+    await invoice.saveInvoice()
+    await invoice.confirmTrashedNumberRestore('2026-200', 'save')
+
+    await invoice.expectMessage('Rechnung wurde als neue Version 2 archiviert.')
+    expect(downloads).toEqual([])
+    invoice.expectInvoiceNumber('2026-200')
+    const record = await invoiceArchive.get('2026-200')
+    expect(record?.deletedAt).toBeUndefined()
+    expect(record?.versions.map((version) => version.version)).toEqual([1, 2])
+  })
+
   it('cannot resurrect pre-reset working values through a subsequent edit', async () => {
     const invoice = new InvoiceRobot(userEvent.setup())
     saveBusinessProfile(createBusinessProfileScenario())

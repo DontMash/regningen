@@ -92,6 +92,7 @@ import {
 } from '@tabler/icons-react'
 
 type InvoiceFieldName = keyof InvoiceDraft
+type IssueAction = 'create' | 'save'
 type InvoiceErrors = Record<string, string>
 
 function InvoiceInput({
@@ -544,8 +545,10 @@ function InvoiceEditor({
   const newItem = useSelector(invoicePositionDraftStore, (state) => state)
   const [newItemSubmitted, setNewItemSubmitted] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
-  const [trashedCollision, setTrashedCollision] =
-    useState<InvoiceRecord | null>(null)
+  const [trashedCollision, setTrashedCollision] = useState<{
+    record: InvoiceRecord
+    action: IssueAction
+  } | null>(null)
   const existingRecordQuery = archiveHooks.useInvoiceRecord(draft.number.trim())
   const existingRecord =
     existingRecordQuery.data && !existingRecordQuery.data.deletedAt
@@ -559,42 +562,33 @@ function InvoiceEditor({
     return existing?.deletedAt ? existing : null
   }
 
-  async function submitInvoice() {
+  /** Create renders and downloads a PDF, then resets; Save only archives and keeps the draft. */
+  async function issue(action: IssueAction) {
     if (!profile || storageError || profileChanged) return
     const trashed = await trashedCollisionFor(
       invoiceDraftStore.state.number.trim(),
     )
     if (trashed) {
-      setTrashedCollision(trashed)
+      setTrashedCollision({ record: trashed, action })
       return
     }
-    const outcome = await generate(
-      profile,
-      invoiceDraftStore.state,
-      getInvoiceLanguage(),
-    )
+    await perform(action)
+  }
+
+  async function perform(action: IssueAction) {
+    if (!profile) return
+    const working = invoiceDraftStore.state
+    if (action === 'save') {
+      await archiveWithoutPdf(profile, working, getInvoiceLanguage())
+      return
+    }
+    const outcome = await generate(profile, working, getInvoiceLanguage())
     if (outcome === 'created') await resetInvoice()
   }
 
-  async function archiveInvoiceWithoutPdf() {
-    if (!profile || storageError || profileChanged) return
-    const trashed = await trashedCollisionFor(
-      invoiceDraftStore.state.number.trim(),
-    )
-    if (trashed) {
-      setTrashedCollision(trashed)
-      return
-    }
-    await archiveWithoutPdf(
-      profile,
-      invoiceDraftStore.state,
-      getInvoiceLanguage(),
-    )
-  }
-
   async function confirmTrashedCollision() {
-    const record = trashedCollision
-    if (!record) return
+    if (!trashedCollision) return
+    const { record, action } = trashedCollision
     try {
       await archiveOperations.restore(record.number)
     } catch (error) {
@@ -611,7 +605,7 @@ function InvoiceEditor({
       title: m.archive_restored({ number: record.number }),
       type: 'success',
     })
-    await submitInvoice()
+    await perform(action)
   }
 
   useEffect(() => {
@@ -820,7 +814,7 @@ function InvoiceEditor({
             <AlertDialogHeader>
               <AlertDialogTitle>
                 {m.invoice_number_trashed_title({
-                  number: trashedCollision?.number ?? '',
+                  number: trashedCollision?.record.number ?? '',
                 })}
               </AlertDialogTitle>
               <AlertDialogDescription>
@@ -830,7 +824,9 @@ function InvoiceEditor({
             <AlertDialogFooter>
               <AlertDialogCancel>{m.invoice_cancel()}</AlertDialogCancel>
               <AlertDialogAction onClick={confirmTrashedCollision}>
-                {m.invoice_number_trashed_restore()}
+                {trashedCollision?.action === 'save'
+                  ? m.invoice_number_trashed_restore_save()
+                  : m.invoice_number_trashed_restore()}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
@@ -1161,7 +1157,7 @@ function InvoiceEditor({
           onSubmit={(event) => {
             event.preventDefault()
             event.stopPropagation()
-            void submitInvoice()
+            void issue('create')
           }}
         >
           <Button type="submit" disabled={submitDisabled}>
@@ -1171,7 +1167,7 @@ function InvoiceEditor({
             type="button"
             variant="outline"
             disabled={saveDisabled}
-            onClick={() => void archiveInvoiceWithoutPdf()}
+            onClick={() => void issue('save')}
           >
             {saveLabel}
           </Button>
@@ -1198,7 +1194,7 @@ function InvoiceEditor({
             type="button"
             variant="outline"
             disabled={saveDisabled}
-            onClick={() => void archiveInvoiceWithoutPdf()}
+            onClick={() => void issue('save')}
           >
             {saveLabel}
           </Button>
