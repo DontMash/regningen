@@ -2,8 +2,8 @@
 
 After any code-related changes, run these package scripts and require each to pass before considering the work complete:
 
-- `pnpm format`
-- `pnpm lint`
+- `pnpm format:fix`
+- `pnpm lint:fix`
 - `pnpm typecheck`
 - `pnpm build`
 - `pnpm test:coverage`
