@@ -8,6 +8,8 @@ import type { InvoiceDocument } from './generation-contract'
 export type InvoiceVersion = {
   version: number
   createdAt: string
+  /** Time of the first PDF produced from this version; set once, never part of the content hash. */
+  issuedAt?: string
   contentHash: string
   language: EntryLanguage
   profileVersionId: string
@@ -63,6 +65,8 @@ export interface InvoiceArchive {
   softDelete: (number: string) => Promise<InvoiceRecord | null>
   restore: (number: string) => Promise<InvoiceRecord | null>
   deletePermanently: (number: string) => Promise<boolean>
+  /** Records the first PDF of a version; later calls and unknown versions change nothing. */
+  markIssued: (number: string, version: number) => Promise<InvoiceRecord | null>
   /** Next free number derived from the highest numeric suffix across active and trashed records. */
   nextNumber: (maxLength: number) => Promise<string | null>
 }

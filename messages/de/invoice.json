@@ -167,5 +167,9 @@
   "archive_restored": "Rechnung {number} wurde wiederhergestellt.",
   "archive_deleted": "Rechnung {number} wurde endgültig gelöscht.",
   "archive_operation_failed": "Archiv-Aktion fehlgeschlagen",
-  "archive_record_missing": "Diese Rechnung existiert nicht (mehr)."
+  "archive_record_missing": "Diese Rechnung existiert nicht (mehr).",
+  "archive_issue_marker_failed": "Ausstellung konnte nicht gespeichert werden",
+  "archive_column_issued": "Ausgestellt",
+  "archive_issued_at": "Ausgestellt am {date}",
+  "archive_not_issued": "Nicht ausgestellt"
 }

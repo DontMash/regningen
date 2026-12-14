@@ -126,6 +126,14 @@ export function createInvoiceArchiveHooks(
         await refreshNextNumber()
         return deleted
       },
+      async markIssued(
+        number: string,
+        version: number,
+      ): Promise<InvoiceRecord | null> {
+        const record = await archive.markIssued(number, version)
+        await invalidate()
+        return record
+      },
       async refreshNextNumber() {
         await refreshNextNumber()
       },

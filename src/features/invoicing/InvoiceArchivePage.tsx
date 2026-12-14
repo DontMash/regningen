@@ -96,6 +96,21 @@ export default function InvoiceArchivePage({
           error instanceof Error ? error.message : m.archive_render_failed(),
         type: 'error',
       })
+      return
+    }
+    await markIssued(record.number, version.version)
+  }
+
+  async function markIssued(number: string, version: number) {
+    try {
+      await operations.markIssued(number, version)
+    } catch (error) {
+      toast.add({
+        title: m.archive_issue_marker_failed(),
+        description:
+          error instanceof Error ? error.message : m.archive_operation_failed(),
+        type: 'error',
+      })
     }
   }
 
@@ -251,6 +266,7 @@ export default function InvoiceArchivePage({
                 <TableHead>{m.invoice_subject()}</TableHead>
                 <TableHead>{m.invoice_gross()}</TableHead>
                 <TableHead>{m.archive_column_versions()}</TableHead>
+                <TableHead>{m.archive_column_issued()}</TableHead>
                 <TableHead>{m.archive_column_last_activity()}</TableHead>
                 <TableHead>
                   <span className="sr-only">{m.invoice_action()}</span>
@@ -282,6 +298,11 @@ export default function InvoiceArchivePage({
                     <TableCell>{latest.invoice.draft.subject}</TableCell>
                     <TableCell>{formatEuro(latest.totals.gross)}</TableCell>
                     <TableCell>{record.versions.length}</TableCell>
+                    <TableCell>
+                      {latest.issuedAt
+                        ? formatDateTime(latest.issuedAt)
+                        : m.archive_not_issued()}
+                    </TableCell>
                     <TableCell>
                       {formatDateTime(lastActivity(record))}
                     </TableCell>

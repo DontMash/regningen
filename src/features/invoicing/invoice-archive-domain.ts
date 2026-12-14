@@ -166,6 +166,30 @@ export function createInvoiceArchive(
       return true
     },
 
+    async markIssued(
+      number: string,
+      version: number,
+    ): Promise<InvoiceRecord | null> {
+      const records = await readAll()
+      const existing = records.find((record) => record.number === number)
+      if (!existing) return null
+      const target = existing.versions.find(
+        (entry) => entry.version === version,
+      )
+      if (!target || target.issuedAt != null) return existing
+      const issuedAt = now()
+      const record: InvoiceRecord = {
+        ...existing,
+        versions: existing.versions.map((entry) =>
+          entry === target ? { ...entry, issuedAt } : entry,
+        ),
+      }
+      await storage.save(
+        records.map((entry) => (entry.number === number ? record : entry)),
+      )
+      return record
+    },
+
     async nextNumber(maxLength: number): Promise<string | null> {
       return computeNextNumber(await readAll(), maxLength)
     },

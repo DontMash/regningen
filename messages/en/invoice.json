@@ -167,5 +167,9 @@
   "archive_restored": "Invoice {number} restored.",
   "archive_deleted": "Invoice {number} deleted permanently.",
   "archive_operation_failed": "Archive action failed",
-  "archive_record_missing": "This invoice does not exist (anymore)."
+  "archive_record_missing": "This invoice does not exist (anymore).",
+  "archive_issue_marker_failed": "Could not record that the invoice was issued",
+  "archive_column_issued": "Issued",
+  "archive_issued_at": "Issued on {date}",
+  "archive_not_issued": "Not issued"
 }

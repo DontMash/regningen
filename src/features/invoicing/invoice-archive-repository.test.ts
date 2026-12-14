@@ -65,6 +65,20 @@ describe('local invoice archive repository', () => {
     expect(await repository.loadArchive()).toEqual([createRecord()])
   })
 
+  it('keeps the issued marker of a version', async () => {
+    const repository = createInvoiceArchiveRepository(createStorage())
+    const record = createRecord()
+    const issued: InvoiceRecord = {
+      ...record,
+      versions: record.versions.map((version) => ({
+        ...version,
+        issuedAt: '2026-06-16T09:00:00.000Z',
+      })),
+    }
+    await repository.saveArchive([issued])
+    expect(await repository.loadArchive()).toEqual([issued])
+  })
+
   it('classifies browser storage denial but preserves programming defects', async () => {
     const cause = new DOMException('denied', 'SecurityError')
     const repository = createInvoiceArchiveRepository({

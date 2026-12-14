@@ -530,6 +530,8 @@ function InvoiceEditor({
     () => ({
       recordCreation: (document, profileVersionId) =>
         archiveOperations.recordCreation(document, profileVersionId),
+      markIssued: (number, version) =>
+        archiveOperations.markIssued(number, version),
       currentProfileVersionId,
     }),
     [archiveOperations, currentProfileVersionId],

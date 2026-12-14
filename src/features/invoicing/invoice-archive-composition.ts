@@ -27,6 +27,8 @@ export const invoiceArchive: InvoiceArchive = {
   softDelete: (number) => openBrowserArchive().softDelete(number),
   restore: (number) => openBrowserArchive().restore(number),
   deletePermanently: (number) => openBrowserArchive().deletePermanently(number),
+  markIssued: (number, version) =>
+    openBrowserArchive().markIssued(number, version),
   nextNumber: (maxLength) => openBrowserArchive().nextNumber(maxLength),
 }
 

@@ -14,7 +14,7 @@ import type {
 } from './generation-contract'
 import { InvoicePdfFailure } from './generation-contract'
 import { InvoiceArchiveFailure } from './invoice-archive-contract'
-import type { RecordCreation } from './invoice-archive-contract'
+import type { InvoiceRecord, RecordCreation } from './invoice-archive-contract'
 import { validationMessage } from './validation-feedback'
 import { toast } from '@/components/ui/toast'
 import * as m from '@/paraglide/messages'
@@ -53,6 +53,7 @@ export type InvoiceIssuance = {
     profileVersionId: string,
   ) => Promise<RecordCreation>
   currentProfileVersionId: () => Promise<string | null>
+  markIssued: (number: string, version: number) => Promise<InvoiceRecord | null>
 }
 
 function validationFailureMessages(result: InvalidInvoiceOutcome): string {
@@ -95,6 +96,24 @@ export function useInvoiceGeneration(
       current.request++
     }
   }, [])
+
+  /** A delivered PDF stays delivered; a failure to record that is reported, never hidden. */
+  async function markIssued(creation: RecordCreation) {
+    if (!issuance) return
+    try {
+      await issuance.markIssued(
+        creation.record.number,
+        creation.version.version,
+      )
+    } catch (error) {
+      if (!(error instanceof InvoiceArchiveFailure)) throw error
+      toast.add({
+        title: m.archive_issue_marker_failed(),
+        description: error.message,
+        type: 'error',
+      })
+    }
+  }
 
   async function generate(
     profile: BusinessProfileDraft,
@@ -161,6 +180,7 @@ export function useInvoiceGeneration(
           type: 'success',
         })
         void pwa?.reportPdfExport(filename)
+        if (creation) await markIssued(creation)
         return 'created' as const
       })
     } catch (error) {

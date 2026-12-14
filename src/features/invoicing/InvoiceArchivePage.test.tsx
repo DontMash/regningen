@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest'
-import { cleanup, screen, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import InvoiceArchivePage from './invoice-archive-page-composition'
@@ -65,6 +65,10 @@ async function seedArchive() {
   await archive.recordCreation(documentFor('2026-001', 'Geändert'), 'p1')
   await archive.recordCreation(documentFor('2026-002'), 'p1')
   return archive
+}
+
+function tableRows(view: typeof screen) {
+  return view.getAllByRole('row')
 }
 
 beforeEach(() => {
@@ -180,8 +184,8 @@ describe('invoice archive list', () => {
     ).toBeInTheDocument()
   })
 
-  it('downloads the latest version PDF and loads a record into the editor', async () => {
-    await seedArchive()
+  it('downloads the latest version PDF, marks it issued and loads a record into the editor', async () => {
+    const archive = await seedArchive()
     const user = userEvent.setup()
     const createObjectURL = vi.fn(() => 'blob:archive')
     vi.stubGlobal(
@@ -198,10 +202,18 @@ describe('invoice archive list', () => {
     await screen.findByRole('heading', { name: 'Rechnungsarchiv' })
     await screen.findByText('2026-001')
 
+    expect(tableRows(screen)[2]).toHaveTextContent('Nicht ausgestellt')
     await user.click(
       screen.getAllByRole('button', { name: 'PDF herunterladen' })[1],
     )
     expect(downloads).toEqual(['Rechnung_2026-001_2026-06-15-v2.pdf'])
+    await waitFor(() =>
+      expect(tableRows(screen)[2]).not.toHaveTextContent('Nicht ausgestellt'),
+    )
+    expect(tableRows(screen)[2]).toHaveTextContent('2026-001')
+    expect(
+      (await archive.get('2026-001'))?.versions.map((v) => v.issuedAt != null),
+    ).toEqual([false, true])
 
     await user.click(
       screen.getAllByRole('button', { name: 'In Editor laden' })[1],
@@ -260,12 +272,15 @@ describe('invoice detail', () => {
       'Version 1',
     ])
     expect(screen.getAllByText(/SHA-256: [0-9a-f]{12}/)).toHaveLength(2)
+    expect(screen.getAllByText('Nicht ausgestellt')).toHaveLength(2)
     expect(await screen.findAllByText(/Profil: /)).toHaveLength(2)
 
     await user.click(
       screen.getAllByRole('button', { name: 'PDF Version 1 herunterladen' })[0],
     )
     expect(downloads).toEqual(['Rechnung_2026-001_2026-06-15.pdf'])
+    expect(await screen.findByText(/^Ausgestellt am /)).toBeInTheDocument()
+    expect(screen.getAllByText('Nicht ausgestellt')).toHaveLength(1)
     expect((await archive.get('2026-001'))?.versions).toHaveLength(2)
   })
 

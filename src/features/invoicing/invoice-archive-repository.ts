@@ -63,6 +63,7 @@ const invoiceVersionSchema = z
   .object({
     version: z.number().int().positive(),
     createdAt: z.string(),
+    issuedAt: z.string().optional(),
     contentHash: z.string(),
     language: z.enum(['de', 'en']),
     profileVersionId: z.string(),

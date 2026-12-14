@@ -83,11 +83,13 @@ function VersionCard({
   downloadVersion,
   loadProfileVersion,
   onLoad,
+  onDownloaded,
 }: {
   version: InvoiceVersion
   downloadVersion: (version: InvoiceVersion) => Promise<string>
   loadProfileVersion: (id: string) => Promise<BusinessProfileDraft | null>
   onLoad: (version: InvoiceVersion) => void
+  onDownloaded: (version: InvoiceVersion) => Promise<void>
 }) {
   const profileQuery = useProfileVersion(
     loadProfileVersion,
@@ -104,6 +106,11 @@ function VersionCard({
         <CardDescription className="flex flex-col gap-1">
           <span>
             {m.archive_created_at({ date: formatDateTime(version.createdAt) })}
+          </span>
+          <span>
+            {version.issuedAt
+              ? m.archive_issued_at({ date: formatDateTime(version.issuedAt) })
+              : m.archive_not_issued()}
           </span>
           <span>
             {m.archive_hash_label()}: {version.contentHash.slice(0, 12)}
@@ -177,7 +184,9 @@ function VersionCard({
                       : m.archive_render_failed(),
                   type: 'error',
                 })
+                return
               }
+              await onDownloaded(version)
             }}
           >
             <IconDownload data-icon="inline-start" />
@@ -207,7 +216,21 @@ export default function InvoiceDetailPage({
   const query = archiveHooks.useInvoiceRecord(number)
   archiveHooks.useSyncNextInvoiceNumber()
   const [pendingLoad, setPendingLoad] = useState<InvoiceVersion | null>(null)
+  const operations = archiveHooks.useArchiveOperations()
   const record: InvoiceRecord | null = query.data ?? null
+
+  async function markIssued(version: InvoiceVersion) {
+    try {
+      await operations.markIssued(number, version.version)
+    } catch (error) {
+      toast.add({
+        title: m.archive_issue_marker_failed(),
+        description:
+          error instanceof Error ? error.message : m.archive_operation_failed(),
+        type: 'error',
+      })
+    }
+  }
 
   function applyLoad(version: InvoiceVersion) {
     setPendingLoad(null)
@@ -260,6 +283,7 @@ export default function InvoiceDetailPage({
               downloadVersion={downloadVersion}
               loadProfileVersion={loadProfileVersion}
               onLoad={requestLoad}
+              onDownloaded={markIssued}
             />
           ))}
         </div>

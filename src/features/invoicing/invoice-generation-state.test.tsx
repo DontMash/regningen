@@ -15,6 +15,8 @@ import {
   pdfFailureMessage,
   useInvoiceGeneration,
 } from './invoice-generation-state'
+import type { InvoiceIssuance } from './invoice-generation-state'
+import { InvoiceArchiveFailure } from './invoice-archive-contract'
 
 const originalLocale = getLocale
 // Hook tests observe the UI-facing operation; real PDF content has separate
@@ -191,12 +193,20 @@ describe('UI-facing Invoice generation', () => {
 })
 
 describe('UI-facing generation with archiving', () => {
-  function createIssuance() {
+  function createIssuance(
+    markIssued: InvoiceIssuance['markIssued'] = async () => null,
+  ) {
     const creations: Array<{ number: string; profileVersionId: string }> = []
+    const issued: Array<{ number: string; version: number }> = []
     let version = 0
     return {
       creations,
+      issued,
       issuance: {
+        markIssued: async (number: string, issuedVersion: number) => {
+          issued.push({ number, version: issuedVersion })
+          return markIssued(number, issuedVersion)
+        },
         currentProfileVersionId: async () => 'profile-v9',
         recordCreation: async (document: InvoiceDocument) => {
           version += 1
@@ -263,6 +273,73 @@ describe('UI-facing generation with archiving', () => {
     )
   })
 
+  it('marks the archived version issued once its PDF is downloaded', async () => {
+    const { issuance, issued } = createIssuance()
+    const generation = createInvoiceGeneration(businessValidation, {
+      render: async () => new Uint8Array([1]),
+    })
+    const download = vi.fn()
+    const { result } = renderHook(() =>
+      useInvoiceGeneration(generation, download, () => 0, issuance),
+    )
+    const { input } = createInvoiceScenario({ number: '2026-001' })
+    await act(async () => {
+      await result.current.generate(
+        createBusinessProfileScenario(),
+        {
+          ...input,
+          ...input.recipient,
+          rate: input.vatRate,
+          items: input.positions,
+        },
+        'de',
+      )
+    })
+    expect(download).toHaveBeenCalledOnce()
+    expect(issued).toEqual([{ number: '2026-001', version: 1 }])
+  })
+
+  it('still delivers the PDF and reports it when storing the issued marker fails', async () => {
+    overwriteGetLocale(() => 'de')
+    const notify = vi.spyOn(toast, 'add')
+    const { issuance } = createIssuance(async () => {
+      throw new InvoiceArchiveFailure('storage', 'Speicher voll')
+    })
+    const generation = createInvoiceGeneration(businessValidation, {
+      render: async () => new Uint8Array([1]),
+    })
+    const download = vi.fn()
+    const { result } = renderHook(() =>
+      useInvoiceGeneration(generation, download, () => 0, issuance),
+    )
+    const { input } = createInvoiceScenario({ number: '2026-001' })
+    await act(async () => {
+      expect(
+        await result.current.generate(
+          createBusinessProfileScenario(),
+          {
+            ...input,
+            ...input.recipient,
+            rate: input.vatRate,
+            items: input.positions,
+          },
+          'de',
+        ),
+      ).toBe('created')
+    })
+    expect(download).toHaveBeenCalledOnce()
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'PDF wurde erstellt', type: 'success' }),
+    )
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Ausstellung konnte nicht gespeichert werden',
+        description: 'Speicher voll',
+        type: 'error',
+      }),
+    )
+  })
+
   it('keeps the archived invoice when PDF rendering fails and reports the PDF failure', async () => {
     const { issuance, creations } = createIssuance()
     const failure = new InvoicePdfFailure('characters')
@@ -298,9 +375,9 @@ describe('UI-facing generation with archiving', () => {
     expect(result.current.failure).toBe(failure)
   })
 
-  it('saves a valid invoice to the archive without rendering or downloading a PDF', async () => {
+  it('saves a valid invoice to the archive without rendering, downloading or issuing a PDF', async () => {
     overwriteGetLocale(() => 'de')
-    const { issuance, creations } = createIssuance()
+    const { issuance, creations, issued } = createIssuance()
     const render = vi.fn(async () => new Uint8Array([1]))
     const generation = createInvoiceGeneration(businessValidation, { render })
     const download = vi.fn()
@@ -328,6 +405,7 @@ describe('UI-facing generation with archiving', () => {
       { number: '2026-002', profileVersionId: 'profile-v9' },
     ])
     expect(render).not.toHaveBeenCalled()
+    expect(issued).toEqual([])
     expect(download).not.toHaveBeenCalled()
     expect(result.current.isSaving).toBe(false)
     expect(notify).toHaveBeenCalledWith(

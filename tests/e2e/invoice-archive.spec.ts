@@ -172,7 +172,7 @@ test.describe('invoice archive', () => {
     await archive.expectText('Profil: Nordlicht Catering Neu')
   })
 
-  test('saves an invoice to the archive without creating a PDF, then creates it unchanged', async ({
+  test('saves an invoice without issuing it, then issues the same version by creating it unchanged', async ({
     appShell,
     invoice,
     archive,
@@ -191,6 +191,12 @@ test.describe('invoice archive', () => {
     expect(downloads.snapshot()).toEqual([])
     await invoice.expectInvoiceNumber('2026-050')
 
+    await archive.openArchive()
+    await archive.expectListed('2026-050')
+    await archive.expectIssued('2026-050', false)
+
+    await appShell.navigateToInvoice()
+    await invoice.expectInvoiceNumber('2026-050')
     await invoice.createPdf()
     await invoice.expectPdfCreated()
     await archive.expectArchivedToast('unchanged', 1)
@@ -198,10 +204,12 @@ test.describe('invoice archive', () => {
 
     await archive.openArchive()
     await archive.expectListed('2026-050')
+    await archive.expectIssued('2026-050', true)
     await archive.expectViewAction('2026-050')
     await archive.openDetail('2026-050')
     await archive.expectDetail('2026-050')
     await archive.expectVersions(1)
+    await archive.expectVersionIssued(true)
   })
 
   test('keeps the archive list, trash view and detail free of horizontal overflow at 320px', async ({

@@ -149,6 +149,79 @@ describe('invoice archive domain', () => {
     )
   })
 
+  it('marks a version issued once and keeps the first issue time', async () => {
+    const storage = createMemoryStorage()
+    let tick = 0
+    const archive = createInvoiceArchive(
+      storage,
+      createFakeHash(),
+      () => `2026-06-15T10:00:0${tick++}.000Z`,
+    )
+    await archive.recordCreation(createDocument('2026-001'), 'p1')
+    await archive.recordCreation(
+      createDocument('2026-001', { subject: 'Neu' }),
+      'p1',
+    )
+
+    const first = await archive.markIssued('2026-001', 1)
+    expect(first?.versions.map((version) => version.issuedAt)).toEqual([
+      '2026-06-15T10:00:02.000Z',
+      undefined,
+    ])
+    const again = await archive.markIssued('2026-001', 1)
+    expect(again?.versions[0].issuedAt).toBe('2026-06-15T10:00:02.000Z')
+    expect(storage.dump()?.[0].versions[0].issuedAt).toBe(
+      '2026-06-15T10:00:02.000Z',
+    )
+  })
+
+  it('issues the existing version when identical content is created after saving', async () => {
+    const archive = createInvoiceArchive(
+      createMemoryStorage(),
+      createFakeHash(),
+      () => '2026-06-15T10:00:00.000Z',
+    )
+    await archive.recordCreation(createDocument('2026-001'), 'p1')
+    const creation = await archive.recordCreation(
+      createDocument('2026-001'),
+      'p1',
+    )
+    expect(creation.status).toBe('unchanged')
+    const record = await archive.markIssued(
+      '2026-001',
+      creation.version.version,
+    )
+    expect(record?.versions).toHaveLength(1)
+    expect(record?.versions[0].issuedAt).toBe('2026-06-15T10:00:00.000Z')
+  })
+
+  it('does not count the issued marker as content', async () => {
+    const archive = createInvoiceArchive(
+      createMemoryStorage(),
+      createFakeHash(),
+      () => '2026-06-15T10:00:00.000Z',
+    )
+    await archive.recordCreation(createDocument('2026-001'), 'p1')
+    await archive.markIssued('2026-001', 1)
+    const creation = await archive.recordCreation(
+      createDocument('2026-001'),
+      'p1',
+    )
+    expect(creation.status).toBe('unchanged')
+  })
+
+  it('ignores marking an unknown number or version', async () => {
+    const storage = createMemoryStorage()
+    const archive = createInvoiceArchive(storage, createFakeHash())
+    expect(await archive.markIssued('missing', 1)).toBeNull()
+    await archive.recordCreation(createDocument('2026-001'), 'p1')
+    const before = storage.dump()
+    expect(
+      (await archive.markIssued('2026-001', 7))?.versions[0].issuedAt,
+    ).toBeUndefined()
+    expect(storage.dump()).toBe(before)
+  })
+
   it('lists active and trash records sorted by last activity descending', async () => {
     let tick = 0
     const storage = createMemoryStorage()

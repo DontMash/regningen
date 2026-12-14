@@ -32,6 +32,23 @@ export class InvoiceArchiveRobot {
     for (const number of numbers) await expect(this.row(number)).toBeVisible()
   }
 
+  async expectIssued(number: string, issued: boolean) {
+    const notIssued = this.row(number).getByText(
+      /^(Nicht ausgestellt|Not issued)$/,
+    )
+    await expect(notIssued).toHaveCount(issued ? 0 : 1)
+  }
+
+  async expectVersionIssued(issued: boolean) {
+    await expect(
+      this.page.getByText(
+        issued
+          ? /^(Ausgestellt am|Issued on) /
+          : /^(Nicht ausgestellt|Not issued)$/,
+      ),
+    ).toBeVisible()
+  }
+
   async expectNotListed(number: string) {
     await expect(this.row(number)).toHaveCount(0)
   }
