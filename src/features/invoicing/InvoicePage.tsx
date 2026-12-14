@@ -528,8 +528,8 @@ function InvoiceEditor({
     useInvoiceGeneration(
       generation,
       downloadPdf,
-      invoiceEditorState.getExportGeneration,
       issuance,
+      invoiceEditorState.getExportGeneration,
     )
   const [touched, setTouched] = useState<Set<string>>(() => new Set())
   const newItem = useSelector(invoicePositionDraftStore, (state) => state)
@@ -703,7 +703,6 @@ function InvoiceEditor({
     profileChanged ||
     !profile ||
     Boolean(storageError)
-  const saveDisabled = submitDisabled
   const submitLabel = isGenerating
     ? m.invoice_generating_pdf()
     : m.invoice_generate_pdf()
@@ -1151,7 +1150,7 @@ function InvoiceEditor({
           <Button
             type="button"
             variant="outline"
-            disabled={saveDisabled}
+            disabled={submitDisabled}
             onClick={() => void issue('save')}
           >
             {saveLabel}
@@ -1178,7 +1177,7 @@ function InvoiceEditor({
           <Button
             type="button"
             variant="outline"
-            disabled={saveDisabled}
+            disabled={submitDisabled}
             onClick={() => void issue('save')}
           >
             {saveLabel}

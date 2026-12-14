@@ -407,7 +407,7 @@ describe('application reset wipes the invoice archive and profile versions', () 
       taxNumber: '',
     })
     const archiveRepository = createInvoiceArchiveRepository(localStorage)
-    await archiveRepository.saveArchive([
+    await archiveRepository.save([
       {
         number: '2026-001',
         versions: [
@@ -440,7 +440,7 @@ describe('application reset wipes the invoice archive and profile versions', () 
 
     await resetApplication()
 
-    expect(await archiveRepository.loadArchive()).toBeNull()
+    expect(await archiveRepository.load()).toBeNull()
     expect(await profileRepository.loadProfile()).toBeNull()
     expect(
       await profileRepository.loadProfileVersion(savedProfile.id),

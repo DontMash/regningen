@@ -1,10 +1,7 @@
 import { z } from '@/lib/validation'
 import * as m from '@/paraglide/messages'
 import { InvoiceArchiveFailure } from './invoice-archive-contract'
-import type {
-  InvoiceArchiveStorage,
-  InvoiceRecord,
-} from './invoice-archive-contract'
+import type { InvoiceRecord } from './invoice-archive-contract'
 import { SUPPORTED_VAT_RATES } from './validation-contract'
 import {
   getApplicationResetGeneration,
@@ -138,13 +135,13 @@ export function createInvoiceArchiveRepository(
   }
 
   return {
-    async loadArchive(): Promise<InvoiceRecord[] | null> {
+    async load(): Promise<InvoiceRecord[] | null> {
       const stored = loadStored()
       if (stored === null || stored.generation !== getGeneration()) return null
       return stored.records
     },
 
-    async saveArchive(
+    async save(
       records: InvoiceRecord[],
       generation = getGeneration(),
     ): Promise<void> {
@@ -185,13 +182,4 @@ export function createBrowserInvoiceArchiveRepository() {
   return createInvoiceArchiveRepository(
     browserStorage(() => window.localStorage),
   )
-}
-
-export function createRepositoryArchiveStorage(
-  repository: ReturnType<typeof createInvoiceArchiveRepository>,
-): InvoiceArchiveStorage {
-  return {
-    load: () => repository.loadArchive(),
-    save: (records) => repository.saveArchive(records),
-  }
 }

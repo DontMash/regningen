@@ -1,7 +1,6 @@
 import { createInvoiceArchive } from './invoice-archive-domain'
 import {
   createBrowserInvoiceArchiveRepository,
-  createRepositoryArchiveStorage,
   INVOICE_ARCHIVE_STORAGE_KEY,
 } from './invoice-archive-repository'
 import { sha256ContentHash } from './invoice-archive-hash'
@@ -17,7 +16,7 @@ import type { InvoiceArchive } from './invoice-archive-contract'
 let archive: InvoiceArchive | null = null
 function openBrowserArchive(): InvoiceArchive {
   archive ??= createInvoiceArchive(
-    createRepositoryArchiveStorage(createBrowserInvoiceArchiveRepository()),
+    createBrowserInvoiceArchiveRepository(),
     sha256ContentHash,
   )
   return archive

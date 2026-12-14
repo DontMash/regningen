@@ -6,10 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import InvoiceArchivePage from './invoice-archive-page-composition'
 import InvoiceDetailPageComposition from './invoice-detail-page-composition'
-import {
-  createInvoiceArchiveRepository,
-  createRepositoryArchiveStorage,
-} from './invoice-archive-repository'
+import { createInvoiceArchiveRepository } from './invoice-archive-repository'
 import { createBusinessProfileRepository } from './business-profile-repository'
 import { createInvoiceArchive } from './invoice-archive-domain'
 import { sha256ContentHash } from './invoice-archive-hash'
@@ -54,9 +51,7 @@ function documentFor(number: string, subject = 'Speisen'): InvoiceDocument {
 async function seedArchive() {
   let tick = 0
   const archive = createInvoiceArchive(
-    createRepositoryArchiveStorage(
-      createInvoiceArchiveRepository(localStorage),
-    ),
+    createInvoiceArchiveRepository(localStorage),
     sha256ContentHash,
     () => `2026-06-15T10:00:${String(tick++).padStart(2, '0')}.000Z`,
   )
@@ -232,9 +227,7 @@ describe('invoice archive list', () => {
   })
   it('explains in the interface language why a version cannot be downloaded', async () => {
     const archive = createInvoiceArchive(
-      createRepositoryArchiveStorage(
-        createInvoiceArchiveRepository(localStorage),
-      ),
+      createInvoiceArchiveRepository(localStorage),
       sha256ContentHash,
       () => '2026-06-15T10:00:00.000Z',
     )
@@ -288,9 +281,7 @@ describe('invoice detail', () => {
     const { id } =
       await createBusinessProfileRepository(localStorage).saveProfile(profile)
     const archive = createInvoiceArchive(
-      createRepositoryArchiveStorage(
-        createInvoiceArchiveRepository(localStorage),
-      ),
+      createInvoiceArchiveRepository(localStorage),
       sha256ContentHash,
       () => '2026-06-15T10:00:00.000Z',
     )
@@ -338,9 +329,7 @@ describe('invoice detail', () => {
 
   it('notes a missing profile version and still offers the current profile fallback', async () => {
     const archive = createInvoiceArchive(
-      createRepositoryArchiveStorage(
-        createInvoiceArchiveRepository(localStorage),
-      ),
+      createInvoiceArchiveRepository(localStorage),
       sha256ContentHash,
       () => '2026-06-15T10:00:00.000Z',
     )

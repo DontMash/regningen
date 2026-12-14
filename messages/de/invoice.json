@@ -161,7 +161,6 @@
   "archive_language": "Rechnungssprache",
   "archive_language_de": "Deutsch",
   "archive_language_en": "Englisch",
-  "archive_content": "Rechnungsinhalt",
   "archive_download_failed": "PDF konnte nicht heruntergeladen werden",
   "archive_profile_invalid": "Für diese Version gibt es kein vollständiges Unternehmensprofil. Bitte das Unternehmensprofil vervollständigen.",
   "archive_load_confirm_title": "Rechnung {number} in den Editor laden?",

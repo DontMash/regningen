@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  archivedPdfFilename,
   computeNextNumber,
   createInvoiceArchive,
 } from './invoice-archive-domain'
@@ -346,5 +347,39 @@ describe('invoice archive domain', () => {
       expect(await archive.nextNumber(40)).toBeNull()
       expect(await archive.nextNumber(42)).toBe('x'.repeat(36) + '-10000')
     })
+  })
+})
+
+describe('archived PDF filename', () => {
+  const name = ({ number, date }: { number: string; date: string }) =>
+    `Rechnung_${number}_${date}.pdf`
+
+  it('makes the number filename-safe and names the first version plainly', async () => {
+    const archive = createInvoiceArchive(
+      createMemoryStorage(),
+      createFakeHash(),
+    )
+    const { version } = await archive.recordCreation(
+      createDocument('RE/2026 001'),
+      'p1',
+    )
+    expect(archivedPdfFilename(version, name)).toBe(
+      'Rechnung_RE_2026_001_2026-06-15.pdf',
+    )
+  })
+
+  it('suffixes later versions with their version number', async () => {
+    const archive = createInvoiceArchive(
+      createMemoryStorage(),
+      createFakeHash(),
+    )
+    await archive.recordCreation(createDocument('2026-001'), 'p1')
+    const { version } = await archive.recordCreation(
+      createDocument('2026-001', { subject: 'Neu' }),
+      'p1',
+    )
+    expect(archivedPdfFilename(version, name)).toBe(
+      'Rechnung_2026-001_2026-06-15-v2.pdf',
+    )
   })
 })

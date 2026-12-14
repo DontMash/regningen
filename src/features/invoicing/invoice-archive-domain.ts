@@ -53,6 +53,24 @@ export function lastActivity(record: InvoiceRecord): string {
     : (record.deletedAt ?? latestVersion?.createdAt ?? '')
 }
 
+/**
+ * The PDF filename of an archived version: the localized name for its number
+ * (made filename-safe) and date, with "-vN" from the second version on.
+ */
+export function archivedPdfFilename(
+  version: InvoiceVersion,
+  localizedName: (parts: { number: string; date: string }) => string,
+): string {
+  const { number, date } = version.invoice.draft
+  const filename = localizedName({
+    number: number.replace(/[^a-zA-Z0-9_-]/g, '_'),
+    date,
+  })
+  return version.version > 1
+    ? filename.replace(/\.pdf$/i, `-v${version.version}.pdf`)
+    : filename
+}
+
 export function createInvoiceArchive(
   storage: InvoiceArchiveStorage,
   hash: ContentHash,
@@ -82,16 +100,17 @@ export function createInvoiceArchive(
         profileVersionId,
       })
       const existing = records.find((record) => record.number === number)
+      const versionAfter = (previous: number): InvoiceVersion => ({
+        version: previous + 1,
+        createdAt: now(),
+        contentHash,
+        language: document.language,
+        profileVersionId,
+        invoice: document.invoice,
+        totals: document.totals,
+      })
       if (!existing) {
-        const version: InvoiceVersion = {
-          version: 1,
-          createdAt: now(),
-          contentHash,
-          language: document.language,
-          profileVersionId,
-          invoice: document.invoice,
-          totals: document.totals,
-        }
+        const version = versionAfter(0)
         const record: InvoiceRecord = { number, versions: [version] }
         await storage.save([...records, record])
         return { status: 'created', kind: 'new', record, version }
@@ -100,15 +119,7 @@ export function createInvoiceArchive(
       if (latest.contentHash === contentHash) {
         return { status: 'unchanged', record: existing, version: latest }
       }
-      const version: InvoiceVersion = {
-        version: latest.version + 1,
-        createdAt: now(),
-        contentHash,
-        language: document.language,
-        profileVersionId,
-        invoice: document.invoice,
-        totals: document.totals,
-      }
+      const version = versionAfter(latest.version)
       const record: InvoiceRecord = {
         ...existing,
         versions: [...existing.versions, version],

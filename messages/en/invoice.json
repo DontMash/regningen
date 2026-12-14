@@ -161,7 +161,6 @@
   "archive_language": "Invoice language",
   "archive_language_de": "German",
   "archive_language_en": "English",
-  "archive_content": "Invoice content",
   "archive_download_failed": "PDF could not be downloaded",
   "archive_profile_invalid": "There is no complete Business Profile for this version. Please complete the Business Profile.",
   "archive_load_confirm_title": "Load invoice {number} into the editor?",

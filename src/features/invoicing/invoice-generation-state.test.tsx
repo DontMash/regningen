@@ -46,6 +46,48 @@ function draft() {
   }
 }
 
+function createIssuance(
+  markIssued: InvoiceIssuance['markIssued'] = async () => null,
+) {
+  const creations: Array<{ number: string; profileVersionId: string }> = []
+  const issued: Array<{ number: string; version: number }> = []
+  let version = 0
+  return {
+    creations,
+    issued,
+    issuance: {
+      markIssued: async (number: string, issuedVersion: number) => {
+        issued.push({ number, version: issuedVersion })
+        return markIssued(number, issuedVersion)
+      },
+      recordCreation: async (
+        document: InvoiceDocument,
+        profileVersionId: string,
+      ) => {
+        version += 1
+        creations.push({
+          number: document.invoice.draft.number,
+          profileVersionId,
+        })
+        return {
+          status: 'created' as const,
+          kind: version === 1 ? ('new' as const) : ('version' as const),
+          record: { number: document.invoice.draft.number, versions: [] },
+          version: {
+            version,
+            createdAt: '2026-06-15T10:00:00.000Z',
+            contentHash: `h${version}`,
+            language: 'de' as const,
+            profileVersionId: 'profile-v9',
+            invoice: document.invoice,
+            totals: document.totals,
+          },
+        }
+      },
+    },
+  }
+}
+
 describe('UI-facing Invoice generation', () => {
   it('reports invalid input without downloading or discarding the failure details', async () => {
     const generation = createInvoiceGeneration(businessValidation, {
@@ -53,7 +95,7 @@ describe('UI-facing Invoice generation', () => {
     })
     const download = vi.fn()
     const { result } = renderHook(() =>
-      useInvoiceGeneration(generation, download),
+      useInvoiceGeneration(generation, download, createIssuance().issuance),
     )
     await act(async () => {
       expect(
@@ -83,7 +125,7 @@ describe('UI-facing Invoice generation', () => {
     })
     const download = vi.fn()
     const { result } = renderHook(() =>
-      useInvoiceGeneration(generation, download),
+      useInvoiceGeneration(generation, download, createIssuance().issuance),
     )
     await act(async () => {
       expect(
@@ -119,7 +161,12 @@ describe('UI-facing Invoice generation', () => {
       })
       const download = vi.fn()
       const { result, unmount } = renderHook(() =>
-        useInvoiceGeneration(generation, download, () => revision),
+        useInvoiceGeneration(
+          generation,
+          download,
+          createIssuance().issuance,
+          () => revision,
+        ),
       )
       let pending!: ReturnType<typeof result.current.generate>
       let working = draft()
@@ -195,55 +242,13 @@ describe('UI-facing Invoice generation', () => {
 })
 
 describe('UI-facing generation with archiving', () => {
-  function createIssuance(
-    markIssued: InvoiceIssuance['markIssued'] = async () => null,
-  ) {
-    const creations: Array<{ number: string; profileVersionId: string }> = []
-    const issued: Array<{ number: string; version: number }> = []
-    let version = 0
-    return {
-      creations,
-      issued,
-      issuance: {
-        markIssued: async (number: string, issuedVersion: number) => {
-          issued.push({ number, version: issuedVersion })
-          return markIssued(number, issuedVersion)
-        },
-        recordCreation: async (
-          document: InvoiceDocument,
-          profileVersionId: string,
-        ) => {
-          version += 1
-          creations.push({
-            number: document.invoice.draft.number,
-            profileVersionId,
-          })
-          return {
-            status: 'created' as const,
-            kind: version === 1 ? ('new' as const) : ('version' as const),
-            record: { number: document.invoice.draft.number, versions: [] },
-            version: {
-              version,
-              createdAt: '2026-06-15T10:00:00.000Z',
-              contentHash: `h${version}`,
-              language: 'de' as const,
-              profileVersionId: 'profile-v9',
-              invoice: document.invoice,
-              totals: document.totals,
-            },
-          }
-        },
-      },
-    }
-  }
-
   it('archives the validated document before rendering and suffixes versioned filenames', async () => {
     const { issuance, creations } = createIssuance()
     const render = vi.fn(async () => new Uint8Array([1]))
     const generation = createInvoiceGeneration(businessValidation, { render })
     const download = vi.fn()
     const { result } = renderHook(() =>
-      useInvoiceGeneration(generation, download, () => 0, issuance),
+      useInvoiceGeneration(generation, download, issuance),
     )
     const { input } = createInvoiceScenario({ number: '2026-001' })
     const working = {
@@ -276,7 +281,7 @@ describe('UI-facing generation with archiving', () => {
     })
     const download = vi.fn()
     const { result } = renderHook(() =>
-      useInvoiceGeneration(generation, download, () => 0, issuance),
+      useInvoiceGeneration(generation, download, issuance),
     )
     const { input } = createInvoiceScenario({ number: '2026-001' })
     await act(async () => {
@@ -306,7 +311,7 @@ describe('UI-facing generation with archiving', () => {
     })
     const download = vi.fn()
     const { result } = renderHook(() =>
-      useInvoiceGeneration(generation, download, () => 0, issuance),
+      useInvoiceGeneration(generation, download, issuance),
     )
     const { input } = createInvoiceScenario({ number: '2026-001' })
     await act(async () => {
@@ -346,7 +351,7 @@ describe('UI-facing generation with archiving', () => {
     })
     const download = vi.fn()
     const { result } = renderHook(() =>
-      useInvoiceGeneration(generation, download, () => 0, issuance),
+      useInvoiceGeneration(generation, download, issuance),
     )
     const { input } = createInvoiceScenario({ number: '2026-001' })
     const working = {
@@ -375,7 +380,7 @@ describe('UI-facing generation with archiving', () => {
     const download = vi.fn()
     const notify = vi.spyOn(toast, 'add')
     const { result } = renderHook(() =>
-      useInvoiceGeneration(generation, download, () => 0, issuance),
+      useInvoiceGeneration(generation, download, issuance),
     )
     const { input } = createInvoiceScenario({ number: '2026-002' })
     const working = {
@@ -413,7 +418,7 @@ describe('UI-facing generation with archiving', () => {
     const download = vi.fn()
     const notify = vi.spyOn(toast, 'add')
     const { result } = renderHook(() =>
-      useInvoiceGeneration(generation, download, () => 0, issuance),
+      useInvoiceGeneration(generation, download, issuance),
     )
     await act(async () => {
       expect(

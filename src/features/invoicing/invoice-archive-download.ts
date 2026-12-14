@@ -9,6 +9,7 @@ import type {
   InvoicePdfDownload,
 } from './generation-contract'
 import type { ArchiveVersionDownload } from './invoice-archive-contract'
+import { archivedPdfFilename } from './invoice-archive-domain'
 
 export function createArchiveVersionDownload({
   pdf,
@@ -39,15 +40,9 @@ export function createArchiveVersionDownload({
       language: version.language,
     }
     const bytes = await pdf.render(document)
-    let filename: string = m.pdf_filename(
-      {
-        number: document.invoice.draft.number.replace(/[^a-zA-Z0-9_-]/g, '_'),
-        date: document.invoice.draft.date,
-      },
-      { locale: version.language },
+    const filename = archivedPdfFilename(version, (parts) =>
+      m.pdf_filename(parts, { locale: version.language }),
     )
-    if (version.version > 1)
-      filename = filename.replace(/\.pdf$/i, `-v${version.version}.pdf`)
     download(bytes, filename)
     return { status: 'downloaded', filename }
   }

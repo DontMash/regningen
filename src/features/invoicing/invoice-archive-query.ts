@@ -52,13 +52,18 @@ export function createInvoiceArchiveHooks({
     }, [client])
   }
 
-  function useInvoiceArchive(filter: ArchiveFilter) {
+  /** Keeps archive queries current and reports whether the browser archive can be read yet. */
+  function useArchiveReady() {
     useArchiveEvents()
-    const hydrated = useSyncExternalStore(
+    return useSyncExternalStore(
       subscribeToHydration,
       () => true,
       () => false,
     )
+  }
+
+  function useInvoiceArchive(filter: ArchiveFilter) {
+    const hydrated = useArchiveReady()
     return useQuery({
       networkMode: 'always',
       queryKey: [...INVOICE_ARCHIVE_QUERY_KEY, 'list', filter],
@@ -77,12 +82,7 @@ export function createInvoiceArchiveHooks({
   }
 
   function useInvoiceRecord(number: string) {
-    useArchiveEvents()
-    const hydrated = useSyncExternalStore(
-      subscribeToHydration,
-      () => true,
-      () => false,
-    )
+    const hydrated = useArchiveReady()
     return useQuery({
       networkMode: 'always',
       queryKey: [...INVOICE_ARCHIVE_QUERY_KEY, 'record', number],
@@ -95,12 +95,7 @@ export function createInvoiceArchiveHooks({
 
   /** The suggested number for a fresh invoice; kept current by archive invalidation. */
   function useNextInvoiceNumber() {
-    useArchiveEvents()
-    const hydrated = useSyncExternalStore(
-      subscribeToHydration,
-      () => true,
-      () => false,
-    )
+    const hydrated = useArchiveReady()
     return useQuery({
       networkMode: 'always',
       queryKey: NEXT_INVOICE_NUMBER_QUERY_KEY,
