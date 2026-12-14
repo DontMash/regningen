@@ -254,16 +254,20 @@ export default function InvoiceArchivePage({
                 return (
                   <TableRow key={record.number}>
                     <TableCell>
-                      <Link
-                        to="/invoices/$number"
-                        params={{ number: record.number }}
-                        className="text-primary underline underline-offset-4"
-                        aria-label={m.archive_open_record({
-                          number: record.number,
-                        })}
-                      >
-                        {record.number}
-                      </Link>
+                      {view === 'active' ? (
+                        <Link
+                          to="/invoices/$number"
+                          params={{ number: record.number }}
+                          className="text-primary underline underline-offset-4"
+                          aria-label={m.archive_open_record({
+                            number: record.number,
+                          })}
+                        >
+                          {record.number}
+                        </Link>
+                      ) : (
+                        record.number
+                      )}
                     </TableCell>
                     <TableCell>
                       {formatDate(latest.invoice.draft.date)}
@@ -282,49 +286,51 @@ export default function InvoiceArchivePage({
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap gap-1">
-                        <Link
-                          to="/invoices/$number"
-                          params={{ number: record.number }}
-                          aria-label={m.archive_view()}
-                          title={m.archive_view()}
-                          className={buttonVariants({
-                            variant: 'ghost',
-                            size: 'icon',
-                          })}
-                        >
-                          <IconEye aria-hidden="true" />
-                        </Link>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          aria-label={m.archive_download()}
-                          title={m.archive_download()}
-                          onClick={() => void downloadLatest(record)}
-                        >
-                          <IconDownload aria-hidden="true" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          aria-label={m.archive_load()}
-                          title={m.archive_load()}
-                          onClick={() => requestLoad(record, latest)}
-                        >
-                          <IconEdit aria-hidden="true" />
-                        </Button>
                         {view === 'active' ? (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            aria-label={m.archive_soft_delete()}
-                            title={m.archive_soft_delete()}
-                            onClick={() => setPendingSoftDelete(record)}
-                          >
-                            <IconTrash aria-hidden="true" />
-                          </Button>
+                          <>
+                            <Link
+                              to="/invoices/$number"
+                              params={{ number: record.number }}
+                              aria-label={m.archive_view()}
+                              title={m.archive_view()}
+                              className={buttonVariants({
+                                variant: 'ghost',
+                                size: 'icon',
+                              })}
+                            >
+                              <IconEye aria-hidden="true" />
+                            </Link>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label={m.archive_download()}
+                              title={m.archive_download()}
+                              onClick={() => void downloadLatest(record)}
+                            >
+                              <IconDownload aria-hidden="true" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label={m.archive_load()}
+                              title={m.archive_load()}
+                              onClick={() => requestLoad(record, latest)}
+                            >
+                              <IconEdit aria-hidden="true" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label={m.archive_soft_delete()}
+                              title={m.archive_soft_delete()}
+                              onClick={() => setPendingSoftDelete(record)}
+                            >
+                              <IconTrash aria-hidden="true" />
+                            </Button>
+                          </>
                         ) : (
                           <>
                             <Button

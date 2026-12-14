@@ -143,6 +143,13 @@ describe('invoice archive list', () => {
     expect(
       await screen.findByText(/^Papierkorb: Gelöschte Rechnungen/),
     ).toBeInTheDocument()
+    const trashedRow = tableRows(screen)[1]
+    expect(
+      within(trashedRow)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Wiederherstellen', 'Endgültig löschen'])
+    expect(within(trashedRow).queryAllByRole('link')).toEqual([])
 
     await user.click(screen.getByRole('button', { name: 'Wiederherstellen' }))
     dialog = await screen.findByRole('alertdialog')

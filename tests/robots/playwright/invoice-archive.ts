@@ -135,6 +135,21 @@ export class InvoiceArchiveRobot {
       .click()
   }
 
+  /** A trashed row offers only restoring it or deleting it permanently. */
+  async expectOnlyTrashActions(number: string) {
+    const row = this.row(number)
+    await expect(row.getByRole('button')).toHaveCount(2)
+    await expect(
+      row.getByRole('button', { name: /^(Wiederherstellen|Restore)$/ }),
+    ).toBeVisible()
+    await expect(
+      row.getByRole('button', {
+        name: /^(Endgültig löschen|Delete permanently)$/,
+      }),
+    ).toBeVisible()
+    await expect(row.getByRole('link')).toHaveCount(0)
+  }
+
   async openDetail(number: string) {
     await this.row(number)
       .getByRole('link', { name: /^(Ansehen|View)$/ })

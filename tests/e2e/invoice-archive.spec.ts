@@ -98,6 +98,7 @@ test.describe('invoice archive', () => {
     await archive.expectNotListed('2026-010')
     await archive.switchToTrash()
     await archive.expectListed('2026-010')
+    await archive.expectOnlyTrashActions('2026-010')
 
     await archive.restore('2026-010')
     await archive.switchToActive()
@@ -229,14 +230,15 @@ test.describe('invoice archive', () => {
     await archive.expectListed('2026-060')
     expect(await layout.documentOverflows()).toBe(false)
 
-    await archive.softDelete('2026-060')
-    await archive.switchToTrash()
-    await archive.expectListed('2026-060')
-    expect(await layout.documentOverflows()).toBe(false)
-
     await archive.openDetail('2026-060')
     await archive.expectDetail('2026-060')
     await archive.expectVersions(1)
+    expect(await layout.documentOverflows()).toBe(false)
+
+    await archive.openArchive()
+    await archive.softDelete('2026-060')
+    await archive.switchToTrash()
+    await archive.expectListed('2026-060')
     expect(await layout.documentOverflows()).toBe(false)
   })
 
