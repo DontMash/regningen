@@ -16,6 +16,10 @@ _Avoid_: Contact person, recipient
 The business's reusable identity, address, contact, tax, and payment details used on its invoices.
 _Avoid_: Invoice details
 
+**Business Profile Version**:
+One saved state of the Business Profile. Each Invoice Version refers to the Business Profile Version that was current when it was created. Business Profile Versions are kept when the Business Profile is deleted.
+_Avoid_: Snapshot, revision
+
 **Invoice**:
 A document from the business to a recipient listing goods or services and an amount due.
 _Avoid_: Draft (when referring to an issued invoice)
@@ -32,8 +36,12 @@ A charge for a good or service on one invoice, with a description and gross amou
 _Avoid_: Product (when referring to a charge on an invoice)
 
 **Invoice Version**:
-One archived state of an issued Invoice, identified by its version number, creation time, and content hash within the Invoice's archive record. Re-creating the same invoice number with changed content appends a new Invoice Version; identical content adds none.
+One archived state of an Invoice, identified by its version number, creation time, and content hash within the Invoice's archive record. Saving or creating the same invoice number with changed content appends a new Invoice Version; identical content adds none.
 _Avoid_: Invoice Draft (the editable working inputs), revision (when referring to the archived state)
+
+**Issued**:
+An Invoice Version is issued once a PDF has been produced from it. Saving alone does not issue it.
+_Avoid_: Sent (whether the recipient received it is not tracked), finalised
 
 **Trash**:
 The soft-deleted state of an archived Invoice, kept separately from the active archive and restorable until it is deleted permanently. A soft-deleted Invoice keeps its number reserved.
