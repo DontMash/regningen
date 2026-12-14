@@ -225,6 +225,57 @@ describe('invoice archive list', () => {
     expect(invoiceDraftStore.state.subject).toBe('Geändert')
     expect(invoiceDraftStore.state.date).toBe('2026-06-15')
   })
+  it('explains in the interface language why a version cannot be downloaded', async () => {
+    const archive = createInvoiceArchive(
+      createRepositoryArchiveStorage(
+        createInvoiceArchiveRepository(localStorage),
+      ),
+      sha256ContentHash,
+      () => '2026-06-15T10:00:00.000Z',
+    )
+    const unrenderable = documentFor('2026-003')
+    unrenderable.invoice.positions = [
+      { description: 'Emoji 🎉', grossAmount: 10700 },
+    ]
+    await archive.recordCreation(unrenderable, 'scenario-profile-version')
+    const user = userEvent.setup()
+    const downloads: string[] = []
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      downloads.push(this.download)
+    })
+    await renderAtRoute('/invoices', InvoiceArchivePage)
+    await screen.findByText('2026-003')
+
+    await user.click(screen.getByRole('button', { name: 'PDF herunterladen' }))
+    expect(
+      await screen.findByText('PDF konnte nicht heruntergeladen werden'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(/Bitte Sonderzeichen in den Angaben prüfen\./),
+    ).toBeInTheDocument()
+
+    saveBusinessProfile({ ...profile, ownerName: '' })
+    await archive.recordCreation(documentFor('2026-004'), 'missing-version')
+    cleanup()
+    await renderAtRoute('/invoices', InvoiceArchivePage)
+    await screen.findByText('2026-004')
+    await user.click(
+      within(tableRows(screen)[1]).getByRole('button', {
+        name: 'PDF herunterladen',
+      }),
+    )
+    expect(
+      await screen.findByText(
+        'Für diese Version gibt es kein vollständiges Unternehmensprofil. Bitte das Unternehmensprofil vervollständigen.',
+      ),
+    ).toBeInTheDocument()
+    expect(downloads).toEqual([])
+    expect(
+      (await archive.get('2026-004'))?.versions[0].issuedAt,
+    ).toBeUndefined()
+  })
 })
 
 describe('invoice detail', () => {

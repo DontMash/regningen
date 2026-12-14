@@ -7,6 +7,7 @@ import {
 import { businessValidation } from './validation-composition'
 import type { InvoiceVersion } from './invoice-archive-contract'
 import type { InvoiceDocument } from './generation-contract'
+import { InvoicePdfFailure } from './generation-contract'
 import type { BusinessProfileDraft } from './validation-contract'
 
 const originalGetLocale = getLocale
@@ -86,7 +87,7 @@ describe('archive version download', () => {
     const { render, download, downloadVersion } = createHarness({
       versions: { 'profile-old': olderProfile },
     })
-    const filename = await downloadVersion(createVersion())
+    const outcome = await downloadVersion(createVersion())
     expect(render).toHaveBeenCalledTimes(1)
     const document = render.mock.calls[0][0]
     expect(document.profile.businessName).toBe('Nordlicht Alt')
@@ -96,7 +97,10 @@ describe('archive version download', () => {
       expect.any(Uint8Array),
       'Rechnung_2026-001_2026-06-15.pdf',
     )
-    expect(filename).toBe('Rechnung_2026-001_2026-06-15.pdf')
+    expect(outcome).toEqual({
+      status: 'downloaded',
+      filename: 'Rechnung_2026-001_2026-06-15.pdf',
+    })
   })
 
   it('falls back to the current profile when the referenced version is missing', async () => {
@@ -120,11 +124,42 @@ describe('archive version download', () => {
     expect(download.mock.calls[1][1]).toBe('Invoice_2026-001_2026-06-15-v3.pdf')
   })
 
-  it('rejects when no usable profile exists', async () => {
-    const { downloadVersion } = createHarness({ versions: {}, current: null })
-    await expect(downloadVersion(createVersion())).rejects.toThrow(
-      'Das PDF dieser Version kann nicht erneut erstellt werden.',
-    )
+  it.each([
+    ['no profile exists', null],
+    ['the profile is incomplete', { ...profile, ownerName: '' }],
+  ])(
+    'reports an invalid profile without rendering when %s',
+    async (_case, current) => {
+      const { render, download, downloadVersion } = createHarness({
+        versions: {},
+        current,
+      })
+      expect(await downloadVersion(createVersion())).toEqual({
+        status: 'profile-invalid',
+      })
+      expect(render).not.toHaveBeenCalled()
+      expect(download).not.toHaveBeenCalled()
+    },
+  )
+
+  it('keeps a render failure typed so callers can explain it', async () => {
+    const failure = new InvoicePdfFailure('characters')
+    const { downloadVersion } = createHarness({
+      versions: { 'profile-old': olderProfile },
+    })
+    const rejecting = createArchiveVersionDownload({
+      pdf: {
+        render: async () => {
+          throw failure
+        },
+      },
+      download: vi.fn(),
+      validation: businessValidation,
+      loadProfileVersion: async () => olderProfile,
+      loadCurrentProfile: async () => profile,
+    })
+    await expect(rejecting(createVersion())).rejects.toBe(failure)
+    expect((await downloadVersion(createVersion())).status).toBe('downloaded')
   })
 
   it('maps a stored version back to editable draft fields', () => {

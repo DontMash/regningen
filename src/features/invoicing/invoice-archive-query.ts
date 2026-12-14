@@ -3,23 +3,36 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Store } from '@tanstack/store'
 import type {
   ArchiveFilter,
+  ArchiveVersionDownload,
   InvoiceArchive,
   InvoiceRecord,
+  InvoiceVersion,
   RecordCreation,
 } from './invoice-archive-contract'
+import { InvoiceArchiveFailure } from './invoice-archive-contract'
 import type { InvoiceDocument } from './generation-contract'
+import { ProfileFailure } from './profile-contract'
+import { pdfFailureMessage } from './invoice-generation-state'
 import { subscribeToApplicationReset } from '@/lib/application-reset-generation'
+import { toast } from '@/components/ui/toast'
+import * as m from '@/paraglide/messages'
 
 export const INVOICE_ARCHIVE_QUERY_KEY = ['invoice-archive'] as const
 const subscribeToHydration = () => () => {}
 
 export const nextInvoiceNumberStore = new Store<string>('')
 
-export function createInvoiceArchiveHooks(
-  archive: InvoiceArchive,
-  subscribe: (listener: () => void) => () => void,
-  numberLimit: number,
-) {
+export function createInvoiceArchiveHooks({
+  archive,
+  subscribe,
+  numberLimit,
+  download,
+}: {
+  archive: InvoiceArchive
+  subscribe: (listener: () => void) => () => void
+  numberLimit: number
+  download: ArchiveVersionDownload
+}) {
   function useArchiveEvents() {
     const client = useQueryClient()
     useEffect(() => {
@@ -140,7 +153,51 @@ export function createInvoiceArchiveHooks(
     }
   }
 
+  /** Downloads an archived version, marks it issued and reports every non-success as a toast. */
+  function useVersionDownload() {
+    const client = useQueryClient()
+    return async function downloadVersion(
+      number: string,
+      version: InvoiceVersion,
+    ) {
+      try {
+        const outcome = await download(version)
+        if (outcome.status === 'profile-invalid') {
+          toast.add({
+            title: m.archive_download_failed(),
+            description: m.archive_profile_invalid(),
+            type: 'error',
+          })
+          return
+        }
+      } catch (error) {
+        toast.add({
+          title: m.archive_download_failed(),
+          description:
+            error instanceof ProfileFailure
+              ? error.message
+              : pdfFailureMessage(error),
+          type: 'error',
+        })
+        return
+      }
+      try {
+        await archive.markIssued(number, version.version)
+      } catch (error) {
+        if (!(error instanceof InvoiceArchiveFailure)) throw error
+        toast.add({
+          title: m.archive_issue_marker_failed(),
+          description: error.message,
+          type: 'error',
+        })
+      } finally {
+        await client.invalidateQueries({ queryKey: INVOICE_ARCHIVE_QUERY_KEY })
+      }
+    }
+  }
+
   return {
+    useVersionDownload,
     useInvoiceArchive,
     useInvoiceRecord,
     useSyncNextInvoiceNumber,

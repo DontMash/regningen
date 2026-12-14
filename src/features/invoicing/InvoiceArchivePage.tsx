@@ -47,7 +47,6 @@ import {
 
 export type InvoiceArchivePageDependencies = {
   archiveHooks: ReturnType<typeof createInvoiceArchiveHooks>
-  downloadVersion: (version: InvoiceVersion) => Promise<string>
 }
 
 function lastActivity(record: InvoiceRecord): string {
@@ -65,7 +64,6 @@ function recipientOf(version: InvoiceVersion): string {
 
 export default function InvoiceArchivePage({
   archiveHooks,
-  downloadVersion,
 }: InvoiceArchivePageDependencies) {
   const [view, setView] = useState<ArchiveFilter>('active')
   const [pendingDelete, setPendingDelete] = useState<InvoiceRecord | null>(null)
@@ -82,36 +80,12 @@ export default function InvoiceArchivePage({
   const query = archiveHooks.useInvoiceArchive(view)
   archiveHooks.useSyncNextInvoiceNumber()
   const operations = archiveHooks.useArchiveOperations()
+  const downloadVersion = archiveHooks.useVersionDownload()
   const records = query.data ?? []
 
   async function downloadLatest(record: InvoiceRecord) {
     const version = record.versions.at(-1)
-    if (!version) return
-    try {
-      await downloadVersion(version)
-    } catch (error) {
-      toast.add({
-        title: m.archive_operation_failed(),
-        description:
-          error instanceof Error ? error.message : m.archive_render_failed(),
-        type: 'error',
-      })
-      return
-    }
-    await markIssued(record.number, version.version)
-  }
-
-  async function markIssued(number: string, version: number) {
-    try {
-      await operations.markIssued(number, version)
-    } catch (error) {
-      toast.add({
-        title: m.archive_issue_marker_failed(),
-        description:
-          error instanceof Error ? error.message : m.archive_operation_failed(),
-        type: 'error',
-      })
-    }
+    if (version) await downloadVersion(record.number, version)
   }
 
   async function softDelete(record: InvoiceRecord) {

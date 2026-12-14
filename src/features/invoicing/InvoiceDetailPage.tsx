@@ -44,7 +44,6 @@ import { IconArrowLeft, IconDownload, IconEdit } from '@tabler/icons-react'
 
 export type InvoiceDetailPageDependencies = {
   archiveHooks: ReturnType<typeof createInvoiceArchiveHooks>
-  downloadVersion: (version: InvoiceVersion) => Promise<string>
   loadProfileVersion: (id: string) => Promise<BusinessProfileDraft | null>
 }
 
@@ -80,16 +79,14 @@ function Fact({
 
 function VersionCard({
   version,
-  downloadVersion,
   loadProfileVersion,
   onLoad,
-  onDownloaded,
+  onDownload,
 }: {
   version: InvoiceVersion
-  downloadVersion: (version: InvoiceVersion) => Promise<string>
   loadProfileVersion: (id: string) => Promise<BusinessProfileDraft | null>
   onLoad: (version: InvoiceVersion) => void
-  onDownloaded: (version: InvoiceVersion) => Promise<void>
+  onDownload: (version: InvoiceVersion) => Promise<void>
 }) {
   const profileQuery = useProfileVersion(
     loadProfileVersion,
@@ -172,22 +169,7 @@ function VersionCard({
           <Button
             type="button"
             variant="outline"
-            onClick={async () => {
-              try {
-                await downloadVersion(version)
-              } catch (error) {
-                toast.add({
-                  title: m.archive_operation_failed(),
-                  description:
-                    error instanceof Error
-                      ? error.message
-                      : m.archive_render_failed(),
-                  type: 'error',
-                })
-                return
-              }
-              await onDownloaded(version)
-            }}
+            onClick={() => void onDownload(version)}
           >
             <IconDownload data-icon="inline-start" />
             {m.archive_download_version({ version: version.version })}
@@ -209,28 +191,14 @@ function VersionCard({
 export default function InvoiceDetailPage({
   number,
   archiveHooks,
-  downloadVersion,
   loadProfileVersion,
 }: { number: string } & InvoiceDetailPageDependencies) {
   const navigate = useNavigate()
   const query = archiveHooks.useInvoiceRecord(number)
   archiveHooks.useSyncNextInvoiceNumber()
   const [pendingLoad, setPendingLoad] = useState<InvoiceVersion | null>(null)
-  const operations = archiveHooks.useArchiveOperations()
+  const downloadVersion = archiveHooks.useVersionDownload()
   const record: InvoiceRecord | null = query.data ?? null
-
-  async function markIssued(version: InvoiceVersion) {
-    try {
-      await operations.markIssued(number, version.version)
-    } catch (error) {
-      toast.add({
-        title: m.archive_issue_marker_failed(),
-        description:
-          error instanceof Error ? error.message : m.archive_operation_failed(),
-        type: 'error',
-      })
-    }
-  }
 
   function applyLoad(version: InvoiceVersion) {
     setPendingLoad(null)
@@ -280,10 +248,9 @@ export default function InvoiceDetailPage({
             <VersionCard
               key={version.version}
               version={version}
-              downloadVersion={downloadVersion}
               loadProfileVersion={loadProfileVersion}
               onLoad={requestLoad}
-              onDownloaded={markIssued}
+              onDownload={(selected) => downloadVersion(number, selected)}
             />
           ))}
         </div>

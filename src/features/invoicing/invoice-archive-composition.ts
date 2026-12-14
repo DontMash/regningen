@@ -7,6 +7,10 @@ import {
 import { sha256ContentHash } from './invoice-archive-hash'
 import { createInvoiceArchiveHooks } from './invoice-archive-query'
 import { businessValidation } from './validation-composition'
+import { createArchiveVersionDownload } from './invoice-archive-download'
+import { invoicePdfCapability } from './pdf'
+import { downloadInvoicePdf } from './pdf-download'
+import { profileHistory } from './business-profile-query'
 import type { InvoiceArchive } from './invoice-archive-contract'
 
 // Browser access is deferred until an operation; composition also executes during SSR.
@@ -42,10 +46,17 @@ function subscribeToArchiveStorage(listener: () => void) {
   return () => window.removeEventListener('storage', onStorage)
 }
 
-export const invoiceArchiveHooks = createInvoiceArchiveHooks(
-  invoiceArchive,
-  subscribeToArchiveStorage,
-  businessValidation.invoiceFieldLimits.number,
-)
+export const invoiceArchiveHooks = createInvoiceArchiveHooks({
+  archive: invoiceArchive,
+  subscribe: subscribeToArchiveStorage,
+  numberLimit: businessValidation.invoiceFieldLimits.number,
+  download: createArchiveVersionDownload({
+    pdf: invoicePdfCapability,
+    download: downloadInvoicePdf,
+    validation: businessValidation,
+    loadProfileVersion: profileHistory.loadVersion,
+    loadCurrentProfile: profileHistory.loadCurrent,
+  }),
+})
 
 export { nextInvoiceNumberStore } from './invoice-archive-query'

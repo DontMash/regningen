@@ -46,6 +46,16 @@ export class InvoiceArchiveFailure extends Error {
   }
 }
 
+export type ArchiveVersionDownloadOutcome =
+  | { status: 'downloaded'; filename: string }
+  /** Neither the referenced nor the current Business Profile can render the version. */
+  | { status: 'profile-invalid' }
+
+/** Re-renders and downloads an archived version; PDF failures reject with InvoicePdfFailure. */
+export type ArchiveVersionDownload = (
+  version: InvoiceVersion,
+) => Promise<ArchiveVersionDownloadOutcome>
+
 export type ContentHash = (value: unknown) => Promise<string>
 
 /** Whole-archive storage adapter; the caller sequences reads and writes. */

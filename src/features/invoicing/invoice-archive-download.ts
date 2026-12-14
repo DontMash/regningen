@@ -8,7 +8,10 @@ import type {
   InvoicePdfCapability,
   InvoicePdfDownload,
 } from './generation-contract'
-import type { InvoiceVersion } from './invoice-archive-contract'
+import type {
+  ArchiveVersionDownload,
+  InvoiceVersion,
+} from './invoice-archive-contract'
 
 export function createArchiveVersionDownload({
   pdf,
@@ -23,16 +26,15 @@ export function createArchiveVersionDownload({
   loadProfileVersion: (id: string) => Promise<BusinessProfileDraft | null>
   loadCurrentProfile: () => Promise<BusinessProfileDraft | null>
 }) {
-  return async function downloadArchiveVersion(
-    version: InvoiceVersion,
-  ): Promise<string> {
+  /** Render failures reject with InvoicePdfFailure; a missing or incomplete profile is an outcome. */
+  const downloadArchiveVersion: ArchiveVersionDownload = async (version) => {
     const profileDraft =
       (await loadProfileVersion(version.profileVersionId)) ??
       (await loadCurrentProfile())
     const profile = profileDraft
       ? validation.validateBusinessProfile(profileDraft)
       : null
-    if (!profile?.valid) throw new Error(m.archive_render_failed())
+    if (!profile?.valid) return { status: 'profile-invalid' }
     const document: InvoiceDocument = {
       profile: profile.data,
       invoice: version.invoice,
@@ -50,8 +52,9 @@ export function createArchiveVersionDownload({
     if (version.version > 1)
       filename = filename.replace(/\.pdf$/i, `-v${version.version}.pdf`)
     download(bytes, filename)
-    return filename
+    return { status: 'downloaded', filename }
   }
+  return downloadArchiveVersion
 }
 
 export function invoiceVersionToDraft(version: InvoiceVersion) {
