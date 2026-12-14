@@ -26,6 +26,12 @@ export const NEXT_INVOICE_NUMBER_QUERY_KEY = [
   'next-number',
 ] as const
 
+/** Storage failures become a toast; programming defects propagate. */
+function reportArchiveFailure(error: unknown, title: string) {
+  if (!(error instanceof InvoiceArchiveFailure)) throw error
+  toast.add({ title, description: error.message, type: 'error' })
+}
+
 export function createInvoiceArchiveHooks({
   archive,
   subscribe,
@@ -111,6 +117,22 @@ export function createInvoiceArchiveHooks({
     async function invalidate() {
       await client.invalidateQueries({ queryKey: INVOICE_ARCHIVE_QUERY_KEY })
     }
+    /** Changes one record and reports the outcome; true once the change is stored. */
+    async function changeRecord(
+      change: () => Promise<unknown>,
+      succeeded: string,
+    ): Promise<boolean> {
+      try {
+        await change()
+      } catch (error) {
+        reportArchiveFailure(error, m.archive_operation_failed())
+        return false
+      } finally {
+        await invalidate()
+      }
+      toast.add({ title: succeeded, type: 'success' })
+      return true
+    }
     return {
       async recordCreation(
         document: InvoiceDocument,
@@ -120,26 +142,36 @@ export function createInvoiceArchiveHooks({
         await invalidate()
         return outcome
       },
-      /** The trashed record holding this number, which must be restored before reuse. */
-      async findTrashed(number: string): Promise<InvoiceRecord | null> {
-        const record = await archive.get(number)
-        return record?.deletedAt ? record : null
+      /**
+       * The trashed record holding this number, which must be restored before
+       * reuse; 'failed' once an unreadable archive has been reported.
+       */
+      async findTrashed(
+        number: string,
+      ): Promise<InvoiceRecord | null | 'failed'> {
+        try {
+          const record = await archive.get(number)
+          return record?.deletedAt ? record : null
+        } catch (error) {
+          reportArchiveFailure(error, m.invoice_archive_failed())
+          return 'failed'
+        }
       },
-      async softDelete(number: string): Promise<InvoiceRecord | null> {
-        const record = await archive.softDelete(number)
-        await invalidate()
-        return record
-      },
-      async restore(number: string): Promise<InvoiceRecord | null> {
-        const record = await archive.restore(number)
-        await invalidate()
-        return record
-      },
-      async deletePermanently(number: string): Promise<boolean> {
-        const deleted = await archive.deletePermanently(number)
-        await invalidate()
-        return deleted
-      },
+      softDelete: (number: string) =>
+        changeRecord(
+          () => archive.softDelete(number),
+          m.archive_soft_deleted({ number }),
+        ),
+      restore: (number: string) =>
+        changeRecord(
+          () => archive.restore(number),
+          m.archive_restored({ number }),
+        ),
+      deletePermanently: (number: string) =>
+        changeRecord(
+          () => archive.deletePermanently(number),
+          m.archive_deleted({ number }),
+        ),
       async markIssued(
         number: string,
         version: number,
@@ -182,12 +214,7 @@ export function createInvoiceArchiveHooks({
       try {
         await archive.markIssued(number, version.version)
       } catch (error) {
-        if (!(error instanceof InvoiceArchiveFailure)) throw error
-        toast.add({
-          title: m.archive_issue_marker_failed(),
-          description: error.message,
-          type: 'error',
-        })
+        reportArchiveFailure(error, m.archive_issue_marker_failed())
       } finally {
         await client.invalidateQueries({ queryKey: INVOICE_ARCHIVE_QUERY_KEY })
       }

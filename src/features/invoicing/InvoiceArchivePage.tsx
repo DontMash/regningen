@@ -21,7 +21,6 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { toast } from '@/components/ui/toast'
 import * as m from '@/paraglide/messages'
 import { formatDate, formatDateTime, formatEuro } from '@/lib/i18n'
 import type {
@@ -70,72 +69,25 @@ export default function InvoiceArchivePage({
   const downloadVersion = archiveHooks.useVersionDownload()
   const entries = query.data ?? []
 
-  async function softDelete(record: InvoiceRecord) {
-    try {
-      await operations.softDelete(record.number)
-      toast.add({
-        title: m.archive_soft_deleted({ number: record.number }),
-        type: 'success',
-      })
-    } catch (error) {
-      toast.add({
-        title: m.archive_operation_failed(),
-        description:
-          error instanceof Error ? error.message : m.archive_operation_failed(),
-        type: 'error',
-      })
-    }
-  }
-
-  async function restore(record: InvoiceRecord) {
-    try {
-      await operations.restore(record.number)
-      toast.add({
-        title: m.archive_restored({ number: record.number }),
-        type: 'success',
-      })
-    } catch (error) {
-      toast.add({
-        title: m.archive_operation_failed(),
-        description:
-          error instanceof Error ? error.message : m.archive_operation_failed(),
-        type: 'error',
-      })
-    }
-  }
-
   async function deletePermanently() {
     const record = pendingDelete
     if (!record) return
     setPendingDelete(null)
-    try {
-      await operations.deletePermanently(record.number)
-      toast.add({
-        title: m.archive_deleted({ number: record.number }),
-        type: 'success',
-      })
-    } catch (error) {
-      toast.add({
-        title: m.archive_operation_failed(),
-        description:
-          error instanceof Error ? error.message : m.archive_operation_failed(),
-        type: 'error',
-      })
-    }
+    await operations.deletePermanently(record.number)
   }
 
   async function confirmSoftDelete() {
     const record = pendingSoftDelete
     if (!record) return
     setPendingSoftDelete(null)
-    await softDelete(record)
+    await operations.softDelete(record.number)
   }
 
   async function confirmRestore() {
     const record = pendingRestore
     if (!record) return
     setPendingRestore(null)
-    await restore(record)
+    await operations.restore(record.number)
   }
 
   return (

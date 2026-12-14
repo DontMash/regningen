@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PDFDocument } from 'pdf-lib'
 import InvoicePage from './invoice-page-composition'
 import { invoiceArchive } from './invoice-archive-composition'
+import { INVOICE_ARCHIVE_STORAGE_KEY } from './invoice-archive-repository'
 import { beginApplicationReset } from '@/lib/application-reset-generation'
 import {
   resetInvoiceLanguage,
@@ -254,6 +255,29 @@ describe('invoice editor', () => {
     await invoice.confirmNewInvoice()
 
     invoice.expectInvoiceNumber('2026-101')
+  })
+
+  it('reports an unreadable archive instead of creating when checking the number for the trash', async () => {
+    const invoice = new InvoiceRobot(userEvent.setup())
+    saveBusinessProfile(createBusinessProfileScenario())
+    await renderAtRoute('/invoice', InvoicePage)
+    await invoice.expectReady()
+    await invoice.enterInvoiceNumber('2026-300')
+    await invoice.enterRecipient({
+      name: 'Max Mustermann',
+      street: 'Musterstraße 1',
+      postalCode: '20095',
+      town: 'Hamburg',
+    })
+    await invoice.addPosition({ description: 'Catering', amount: '107,00' })
+    const downloads = vi.fn()
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(downloads)
+    window.localStorage.setItem(INVOICE_ARCHIVE_STORAGE_KEY, '{not json')
+
+    await invoice.createPdf()
+
+    await invoice.expectMessage('Archivierung fehlgeschlagen')
+    expect(downloads).not.toHaveBeenCalled()
   })
 
   it('restores a trashed number and then saves, not creates, when Save opened the dialog', async () => {

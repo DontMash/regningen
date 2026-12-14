@@ -553,6 +553,7 @@ function InvoiceEditor({
     const trashed = await archiveOperations.findTrashed(
       invoiceDraftStore.state.number.trim(),
     )
+    if (trashed === 'failed') return
     if (trashed) {
       setTrashedCollision({ record: trashed, action })
       return
@@ -574,22 +575,8 @@ function InvoiceEditor({
   async function confirmTrashedCollision() {
     if (!trashedCollision) return
     const { record, action } = trashedCollision
-    try {
-      await archiveOperations.restore(record.number)
-    } catch (error) {
-      toast.add({
-        title: m.archive_operation_failed(),
-        description:
-          error instanceof Error ? error.message : m.archive_operation_failed(),
-        type: 'error',
-      })
-      return
-    }
+    if (!(await archiveOperations.restore(record.number))) return
     setTrashedCollision(null)
-    toast.add({
-      title: m.archive_restored({ number: record.number }),
-      type: 'success',
-    })
     await perform(action)
   }
 
