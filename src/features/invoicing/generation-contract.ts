@@ -44,44 +44,24 @@ export type InvalidInvoiceOutcome = {
   profileFailures: ValidationFailure[]
   invoiceFailures: ValidationFailure[]
 }
-export type InvoiceGenerationOutcome =
-  | InvalidInvoiceOutcome
-  | {
-      status: 'generated'
-      bytes: Uint8Array
-      number: string
-      date: string
-      document: InvoiceDocument
-    }
 export type InvoiceValidationOutcome =
   | InvalidInvoiceOutcome
   | {
       status: 'valid'
       document: InvoiceDocument
     }
-export type InvoiceGenerationHooks = {
-  /** Invoked with the normalized document after validation success, before PDF
-   * rendering, so a validated invoice can be archived even when rendering fails.
-   */
-  onValidated?: (document: InvoiceDocument) => void | Promise<void>
-}
 export type InvoiceGeneration = {
-  /** Reject invalid inputs before invoking PDF rendering; never add unfinished positions.
-   * Known capability failures and unexpected defects reject rather than claim success.
-   */
-  generate: (
-    profile: BusinessProfileDraft,
-    invoice: InvoiceValidationInput,
-    language: EntryLanguage,
-    hooks?: InvoiceGenerationHooks,
-  ) => Promise<InvoiceGenerationOutcome>
-  /** Validate inputs and return the normalized document without any PDF rendering,
-   * so a valid invoice can be archived on its own.
+  /** Validate inputs and return the normalized document; never add unfinished positions.
+   * Only a valid document can be archived or rendered.
    */
   validate: (
     profile: BusinessProfileDraft,
     invoice: InvoiceValidationInput,
     language: EntryLanguage,
   ) => Promise<InvoiceValidationOutcome>
+  /** Render a validated document to PDF bytes. Known capability failures and
+   * unexpected defects reject rather than claim success.
+   */
+  render: (document: InvoiceDocument) => Promise<Uint8Array>
 }
 export type InvoicePdfDownload = (bytes: Uint8Array, filename: string) => void

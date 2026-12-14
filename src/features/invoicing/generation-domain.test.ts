@@ -75,13 +75,13 @@ describe('authoritative Invoice generation', () => {
     async (changes) => {
       const render = vi.fn(async () => new Uint8Array([1]))
       const generation = createInvoiceGeneration(validation, { render })
-      const result = await generation.generate(
+      const result = await generation.validate(
         profile,
         { ...invoice, ...changes },
         'en',
       )
       expect(result.status).toBe('invalid')
-      expect(result).not.toHaveProperty('bytes')
+      expect(result).not.toHaveProperty('document')
       expect(render).not.toHaveBeenCalled()
     },
   )
@@ -97,7 +97,7 @@ describe('authoritative Invoice generation', () => {
     const render = vi.fn(async () => new Uint8Array([1]))
     const result = await createInvoiceGeneration(validation, {
       render,
-    }).generate({ ...profile, [field]: '' }, invoice, 'de')
+    }).validate({ ...profile, [field]: '' }, invoice, 'de')
     expect(result.status).toBe('invalid')
     expect(render).not.toHaveBeenCalled()
   })
@@ -118,7 +118,7 @@ describe('authoritative Invoice generation', () => {
     const render = vi.fn(async () => new Uint8Array([1]))
     const result = await createInvoiceGeneration(validation, {
       render,
-    }).generate({ ...profile, ...changes }, invoice, 'de')
+    }).validate({ ...profile, ...changes }, invoice, 'de')
     expect(result.status).toBe('invalid')
     expect(render).not.toHaveBeenCalled()
   })
@@ -139,15 +139,15 @@ describe('authoritative Invoice generation', () => {
           throw failure
         },
       })
-      await expect(generation.generate(profile, invoice, 'de')).rejects.toBe(
-        failure,
-      )
+      const validated = await generation.validate(profile, invoice, 'de')
+      if (validated.status !== 'valid') throw new Error('expected valid input')
+      await expect(generation.render(validated.document)).rejects.toBe(failure)
     },
   )
 
   it('renders normalized issuer and added positions with independently expected totals and English wording', async () => {
     const generation = createInvoiceGeneration(validation, invoicePdfCapability)
-    const result = await generation.generate(
+    const result = await generation.validate(
       profile,
       {
         ...invoice,
@@ -158,11 +158,11 @@ describe('authoritative Invoice generation', () => {
       },
       'en',
     )
-    expect(result.status).toBe('generated')
-    if (result.status !== 'generated')
-      throw new Error('Expected generated invoice')
-    expect(result.number).toBe('2026-001')
-    const loading = getDocument({ data: result.bytes })
+    if (result.status !== 'valid') throw new Error('Expected a valid invoice')
+    expect(result.document.invoice.draft.number).toBe('2026-001')
+    const loading = getDocument({
+      data: await generation.render(result.document),
+    })
     try {
       const pdf = await loading.promise
       const content = await (await pdf.getPage(1)).getTextContent()
@@ -189,7 +189,7 @@ describe('authoritative Invoice generation', () => {
   it('rejects an Invoice without added positions before document rendering', async () => {
     const render = vi.fn(async () => new Uint8Array([1]))
     const generation = createInvoiceGeneration(validation, { render })
-    const result = await generation.generate(
+    const result = await generation.validate(
       profile,
       { ...invoice, items: [] },
       'de',
@@ -203,78 +203,7 @@ describe('authoritative Invoice generation', () => {
   })
 })
 
-describe('archive hook on validation success', () => {
-  it('exposes the normalized document on the generated outcome', async () => {
-    const generation = createInvoiceGeneration(validation, {
-      render: async () => new Uint8Array([1]),
-    })
-    const result = await generation.generate(profile, invoice, 'de')
-    expect(result.status).toBe('generated')
-    if (result.status !== 'generated') throw new Error('expected generated')
-    expect(result.document.invoice.draft.number).toBe('2026-001')
-    expect(result.document.profile.businessName).toBe('Nordlicht Catering')
-    expect(result.document.totals).toEqual({
-      gross: 10700,
-      net: 10000,
-      tax: 700,
-    })
-    expect(result.document.language).toBe('de')
-  })
-
-  it('invokes onValidated after validation success and before rendering', async () => {
-    const calls: string[] = []
-    const generation = createInvoiceGeneration(validation, {
-      render: async (document) => {
-        calls.push('render')
-        expect(document.invoice.draft.number).toBe('2026-001')
-        return new Uint8Array([1])
-      },
-    })
-    const result = await generation.generate(profile, invoice, 'de', {
-      onValidated: (document) => {
-        calls.push('validated')
-        expect(document.totals.gross).toBe(10700)
-      },
-    })
-    expect(calls).toEqual(['validated', 'render'])
-    expect(result.status).toBe('generated')
-  })
-
-  it('still invokes onValidated when PDF rendering fails, and keeps the rejection', async () => {
-    const failure = new InvoicePdfFailure('characters')
-    const seen: string[] = []
-    const generation = createInvoiceGeneration(validation, {
-      render: async () => {
-        throw failure
-      },
-    })
-    await expect(
-      generation.generate(profile, invoice, 'de', {
-        onValidated: (document) => {
-          seen.push(document.invoice.draft.number)
-        },
-      }),
-    ).rejects.toBe(failure)
-    expect(seen).toEqual(['2026-001'])
-  })
-
-  it('never invokes onValidated for invalid inputs', async () => {
-    const onValidated = vi.fn()
-    const generation = createInvoiceGeneration(validation, {
-      render: vi.fn(async () => new Uint8Array([1])),
-    })
-    const result = await generation.generate(
-      profile,
-      { ...invoice, number: '' },
-      'de',
-      { onValidated },
-    )
-    expect(result.status).toBe('invalid')
-    expect(onValidated).not.toHaveBeenCalled()
-  })
-})
-
-describe('validation-only operation for archiving without a PDF', () => {
+describe('validation before archiving or rendering', () => {
   it('returns the normalized document without invoking the PDF capability', async () => {
     const render = vi.fn(async () => new Uint8Array([1]))
     const generation = createInvoiceGeneration(validation, { render })

@@ -123,7 +123,8 @@ describe('UI-facing Invoice generation', () => {
       )
       let pending!: ReturnType<typeof result.current.generate>
       let working = draft()
-      act(() => {
+      // Let validation finish so the snapshot is waiting on the renderer.
+      await act(async () => {
         pending = result.current.generate(currentProfile(), working, 'de')
       })
       if (action === 'edit')

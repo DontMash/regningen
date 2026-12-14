@@ -58,5 +58,3 @@ export const invoiceArchiveHooks = createInvoiceArchiveHooks({
     loadCurrentProfile: profileHistory.loadCurrent,
   }),
 })
-
-export { nextInvoiceNumberStore } from './invoice-archive-query'

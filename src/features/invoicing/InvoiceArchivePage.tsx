@@ -65,7 +65,7 @@ export default function InvoiceArchivePage({
   )
   const load = useLoadIntoEditor(editor)
   const query = archiveHooks.useInvoiceArchive(view)
-  archiveHooks.useSyncNextInvoiceNumber()
+  archiveHooks.useNextInvoiceNumber()
   const operations = archiveHooks.useArchiveOperations()
   const downloadVersion = archiveHooks.useVersionDownload()
   const entries = query.data ?? []

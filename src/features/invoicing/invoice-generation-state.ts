@@ -130,20 +130,12 @@ export function useInvoiceGeneration(
       exportGeneration === getExportGeneration()
     setIsGenerating(true)
     setFailure(null)
-    let creation: RecordCreation | null = null
     try {
       return await runPwaCriticalOperation(async () => {
-        const result = await generation.generate(
+        const result = await generation.validate(
           profile.profile,
           invoice,
           language,
-          issuance
-            ? {
-                onValidated: async (document) => {
-                  creation = await issuance.recordCreation(document, profile.id)
-                },
-              }
-            : undefined,
         )
         if (!current()) return 'canceled' as const
         if (result.status === 'invalid') {
@@ -155,17 +147,24 @@ export function useInvoiceGeneration(
           })
           return 'failed' as const
         }
+        // Archive first, so a validated invoice is kept even when rendering fails.
+        const creation = issuance
+          ? await issuance.recordCreation(result.document, profile.id)
+          : null
+        const bytes = await generation.render(result.document)
+        if (!current()) return 'canceled' as const
         const version = creation?.version.version ?? 1
+        const { number, date } = result.document.invoice.draft
         let filename: string = m.pdf_filename(
           {
-            number: result.number.replace(/[^a-zA-Z0-9_-]/g, '_'),
-            date: result.date,
+            number: number.replace(/[^a-zA-Z0-9_-]/g, '_'),
+            date,
           },
           { locale: language },
         )
         if (version > 1)
           filename = filename.replace(/\.pdf$/i, `-v${version}.pdf`)
-        download(result.bytes, filename)
+        download(bytes, filename)
         toast.add({
           title: m.invoice_pdf_created(),
           description: creation

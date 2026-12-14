@@ -1,6 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Store } from '@tanstack/store'
 import type {
   ArchiveFilter,
   ArchiveListEntry,
@@ -22,7 +21,10 @@ import * as m from '@/paraglide/messages'
 export const INVOICE_ARCHIVE_QUERY_KEY = ['invoice-archive'] as const
 const subscribeToHydration = () => () => {}
 
-export const nextInvoiceNumberStore = new Store<string>('')
+export const NEXT_INVOICE_NUMBER_QUERY_KEY = [
+  ...INVOICE_ARCHIVE_QUERY_KEY,
+  'next-number',
+] as const
 
 export function createInvoiceArchiveHooks({
   archive,
@@ -91,36 +93,28 @@ export function createInvoiceArchiveHooks({
     })
   }
 
-  function useSyncNextInvoiceNumber() {
+  /** The suggested number for a fresh invoice; kept current by archive invalidation. */
+  function useNextInvoiceNumber() {
     useArchiveEvents()
     const hydrated = useSyncExternalStore(
       subscribeToHydration,
       () => true,
       () => false,
     )
-    const query = useQuery({
+    return useQuery({
       networkMode: 'always',
-      queryKey: [...INVOICE_ARCHIVE_QUERY_KEY, 'next-number'],
+      queryKey: NEXT_INVOICE_NUMBER_QUERY_KEY,
       queryFn: () => archive.nextNumber(numberLimit),
       enabled: hydrated,
       staleTime: Infinity,
       retry: false,
     })
-    useEffect(() => {
-      if (query.data !== undefined)
-        nextInvoiceNumberStore.setState(() => query.data ?? '')
-    }, [query.data])
-    return query
   }
 
   function useArchiveOperations() {
     const client = useQueryClient()
     async function invalidate() {
       await client.invalidateQueries({ queryKey: INVOICE_ARCHIVE_QUERY_KEY })
-    }
-    async function refreshNextNumber() {
-      const next = await archive.nextNumber(numberLimit)
-      nextInvoiceNumberStore.setState(() => next ?? '')
     }
     return {
       async recordCreation(
@@ -129,7 +123,6 @@ export function createInvoiceArchiveHooks({
       ): Promise<RecordCreation> {
         const outcome = await archive.recordCreation(document, profileVersionId)
         await invalidate()
-        await refreshNextNumber()
         return outcome
       },
       /** The trashed record holding this number, which must be restored before reuse. */
@@ -150,7 +143,6 @@ export function createInvoiceArchiveHooks({
       async deletePermanently(number: string): Promise<boolean> {
         const deleted = await archive.deletePermanently(number)
         await invalidate()
-        await refreshNextNumber()
         return deleted
       },
       async markIssued(
@@ -160,9 +152,6 @@ export function createInvoiceArchiveHooks({
         const record = await archive.markIssued(number, version)
         await invalidate()
         return record
-      },
-      async refreshNextNumber() {
-        await refreshNextNumber()
       },
     }
   }
@@ -214,7 +203,7 @@ export function createInvoiceArchiveHooks({
     useVersionDownload,
     useInvoiceArchive,
     useInvoiceRecord,
-    useSyncNextInvoiceNumber,
+    useNextInvoiceNumber,
     useArchiveOperations,
   }
 }

@@ -7,7 +7,6 @@ import type {
 import type {
   InvoiceDocument,
   InvoiceGeneration,
-  InvoiceGenerationHooks,
   InvoicePdfCapability,
   InvoiceValidationOutcome,
 } from './generation-contract'
@@ -45,19 +44,6 @@ export function createInvoiceGeneration(
   return {
     validate: async (profile, invoice, language) =>
       validateSync(profile, invoice, language),
-    async generate(profile, invoice, language, hooks?: InvoiceGenerationHooks) {
-      const outcome = validateSync(profile, invoice, language)
-      if (outcome.status === 'invalid') return outcome
-      const document = outcome.document
-      if (hooks?.onValidated) await hooks.onValidated(document)
-      const bytes = await pdf.render(document)
-      return {
-        status: 'generated',
-        bytes,
-        number: document.invoice.draft.number,
-        date: document.invoice.draft.date,
-        document,
-      }
-    },
+    render: (document) => pdf.render(document),
   }
 }

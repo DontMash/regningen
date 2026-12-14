@@ -416,7 +416,7 @@ function InvoicePage({
     (state) => state,
   )
   const profileQuery = useBusinessProfile()
-  const nextNumberQuery = archiveHooks.useSyncNextInvoiceNumber()
+  const nextNumberQuery = archiveHooks.useNextInvoiceNumber()
   useSelector(invoiceDraftStore, (state) => state)
   const storageError = useSelector(
     businessProfileStorageStatus,

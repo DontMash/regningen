@@ -25,7 +25,6 @@ import {
   INVOICE_DRAFT_STORAGE_KEY,
 } from './invoice-draft-store'
 import { initializeInvoiceDraftPersistence } from './invoice-draft'
-import { nextInvoiceNumberStore } from './invoice-archive-query'
 import { createBusinessProfileRepository } from './business-profile-repository'
 import { businessProfileStorageStatus } from './business-profile-storage-status'
 import {
@@ -45,7 +44,6 @@ beforeEach(async () => {
   setLocale('de', { reload: false })
   invoiceDraftStore.setState(() => createEmptyInvoiceDraft())
   invoicePositionDraftStore.setState(() => ({ description: '', amount: '' }))
-  nextInvoiceNumberStore.setState(() => '')
   businessProfileStorageStatus.setState(() => ({ error: null }))
   await initializeInvoiceDraftPersistence()
 })
@@ -234,6 +232,28 @@ describe('invoice editor', () => {
     expect(downloads).toEqual([])
     invoice.expectInvoiceNumber('2026-100')
     expect((await invoiceArchive.get('2026-100'))?.versions).toHaveLength(1)
+  })
+
+  it('suggests the number after the saved invoice for the next fresh invoice', async () => {
+    const invoice = new InvoiceRobot(userEvent.setup())
+    saveBusinessProfile(createBusinessProfileScenario())
+    await renderAtRoute('/invoice', InvoicePage)
+    await invoice.expectReady()
+    await invoice.enterInvoiceNumber('2026-100')
+    await invoice.enterRecipient({
+      name: 'Max Mustermann',
+      street: 'Musterstraße 1',
+      postalCode: '20095',
+      town: 'Hamburg',
+    })
+    await invoice.addPosition({ description: 'Catering', amount: '107,00' })
+    await invoice.saveInvoice()
+    await invoice.expectMessage('Rechnung wurde als Version 1 archiviert.')
+
+    await invoice.startNewInvoice()
+    await invoice.confirmNewInvoice()
+
+    invoice.expectInvoiceNumber('2026-101')
   })
 
   it('restores a trashed number and then saves, not creates, when Save opened the dialog', async () => {

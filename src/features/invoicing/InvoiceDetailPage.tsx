@@ -212,7 +212,7 @@ export default function InvoiceDetailPage({
   useProfileVersion,
 }: { number: string } & InvoiceDetailPageDependencies) {
   const query = archiveHooks.useInvoiceRecord(number)
-  archiveHooks.useSyncNextInvoiceNumber()
+  archiveHooks.useNextInvoiceNumber()
   const load = useLoadIntoEditor(editor)
   const downloadVersion = archiveHooks.useVersionDownload()
   const record: InvoiceRecord | null = query.data ?? null

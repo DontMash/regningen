@@ -13,7 +13,6 @@ import {
 import { createBusinessProfileRepository } from './business-profile-repository'
 import { createInvoiceArchive } from './invoice-archive-domain'
 import { sha256ContentHash } from './invoice-archive-hash'
-import { nextInvoiceNumberStore } from './invoice-archive-query'
 import {
   invoiceDraftStore,
   createEmptyInvoiceDraft,
@@ -75,7 +74,6 @@ beforeEach(() => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   localStorage.clear()
   sessionStorage.clear()
-  nextInvoiceNumberStore.setState(() => '')
   setLocale('de', { reload: false })
   invoiceDraftStore.setState(() => createEmptyInvoiceDraft())
   saveBusinessProfile(profile)
