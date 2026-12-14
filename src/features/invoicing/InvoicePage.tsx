@@ -79,7 +79,7 @@ import type {
 } from './generation-contract'
 import { useInvoiceGeneration } from './invoice-generation-state'
 import type { InvoiceIssuance } from './invoice-generation-state'
-import type { InvoiceArchive, InvoiceRecord } from './invoice-archive-contract'
+import type { InvoiceRecord } from './invoice-archive-contract'
 import type { createInvoiceArchiveHooks } from './invoice-archive-query'
 import {
   IconArchive,
@@ -401,14 +401,12 @@ type InvoiceGenerationDependencies = {
 }
 
 type InvoiceArchiveDependencies = {
-  archive: InvoiceArchive
   archiveHooks: ReturnType<typeof createInvoiceArchiveHooks>
 }
 
 function InvoicePage({
   generation,
   downloadPdf,
-  archive,
   archiveHooks,
 }: InvoiceGenerationDependencies & InvoiceArchiveDependencies) {
   const [mounted, setMounted] = useState(false)
@@ -493,7 +491,6 @@ function InvoicePage({
       storageError={storageError}
       generation={generation}
       downloadPdf={downloadPdf}
-      archive={archive}
       archiveHooks={archiveHooks}
     />
   )
@@ -505,7 +502,6 @@ function InvoiceEditor({
   storageError,
   generation,
   downloadPdf,
-  archive,
   archiveHooks,
 }: {
   profile: BusinessProfileVersion | null
@@ -551,15 +547,10 @@ function InvoiceEditor({
   const [blocker, setBlocker] = useState<
     'profile' | 'storage' | 'changed' | null
   >(!profile ? 'profile' : storageError ? 'storage' : null)
-  async function trashedCollisionFor(number: string) {
-    const existing = await archive.get(number)
-    return existing?.deletedAt ? existing : null
-  }
-
   /** Create renders and downloads a PDF, then resets; Save only archives and keeps the draft. */
   async function issue(action: IssueAction) {
     if (!profile || storageError || profileChanged) return
-    const trashed = await trashedCollisionFor(
+    const trashed = await archiveOperations.findTrashed(
       invoiceDraftStore.state.number.trim(),
     )
     if (trashed) {

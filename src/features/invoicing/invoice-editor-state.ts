@@ -91,6 +91,11 @@ export function createInvoiceEditorState({
       invoice.setState(() => freshInvoice())
       unfinished.setState(() => ({ description: '', amount: '' }))
     },
+    /** Replaces the working draft; callers ask for confirmation first via requiresLoadConfirmation. */
+    loadArchivedDraft(draft: InvoiceDraft) {
+      invoice.setState(() => ({ ...draft }))
+      unfinished.setState(() => ({ description: '', amount: '' }))
+    },
     derive() {
       const outcome = validation.validateInvoice(invoice.state)
       return {

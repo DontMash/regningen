@@ -63,6 +63,16 @@ export function createProfileQueryHooks(
       },
     }
   }
+  /** A Business Profile Version referenced by an archived invoice; null when it no longer exists. */
+  function useBusinessProfileVersion(id: string) {
+    return useQuery({
+      networkMode: 'always',
+      queryKey: [...BUSINESS_PROFILE_QUERY_KEY, 'version', id],
+      queryFn: () => operations.loadProfileVersion(id),
+      staleTime: Infinity,
+      retry: false,
+    })
+  }
   function useSaveBusinessProfile(generation: string) {
     const client = useQueryClient()
     return useMutation({
@@ -119,6 +129,7 @@ export function createProfileQueryHooks(
   }
   return {
     useBusinessProfile,
+    useBusinessProfileVersion,
     useSaveBusinessProfile,
     useDeleteBusinessProfile,
     useProfileStorageSync,

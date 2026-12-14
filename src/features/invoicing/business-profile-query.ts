@@ -52,6 +52,7 @@ const hooks = createProfileQueryHooks(operations, (listener) => {
 })
 export const {
   useBusinessProfile,
+  useBusinessProfileVersion,
   useSaveBusinessProfile,
   useDeleteBusinessProfile,
   useProfileStorageSync,

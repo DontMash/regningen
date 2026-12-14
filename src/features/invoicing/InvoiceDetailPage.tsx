@@ -1,18 +1,6 @@
-import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { Link, useNavigate } from '@tanstack/react-router'
-import { useQuery } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import { Button, buttonVariants } from '@/components/ui/button'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
 import {
   Card,
   CardContent,
@@ -28,36 +16,22 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { toast } from '@/components/ui/toast'
 import * as m from '@/paraglide/messages'
 import { formatDate, formatDateTime, formatEuro } from '@/lib/i18n'
 import type { InvoiceRecord, InvoiceVersion } from './invoice-archive-contract'
 import type { createInvoiceArchiveHooks } from './invoice-archive-query'
 import type { BusinessProfileDraft } from './validation-contract'
-import { invoiceEditorState } from './invoice-editor-composition'
-import {
-  invoiceDraftStore,
-  invoicePositionDraftStore,
-} from './invoice-draft-store'
-import { invoiceVersionToDraft } from './invoice-archive-download'
+import { LoadIntoEditorDialog, useLoadIntoEditor } from './invoice-archive-load'
+import type { ArchivedDraftLoading } from './invoice-archive-load'
 import { IconArrowLeft, IconDownload, IconEdit } from '@tabler/icons-react'
 
 export type InvoiceDetailPageDependencies = {
   archiveHooks: ReturnType<typeof createInvoiceArchiveHooks>
-  loadProfileVersion: (id: string) => Promise<BusinessProfileDraft | null>
-}
-
-function useProfileVersion(
-  loadProfileVersion: (id: string) => Promise<BusinessProfileDraft | null>,
-  id: string,
-) {
-  return useQuery({
-    networkMode: 'always',
-    queryKey: ['invoice-archive', 'profile-version', id],
-    queryFn: () => loadProfileVersion(id),
-    staleTime: Infinity,
-    retry: false,
-  })
+  editor: ArchivedDraftLoading
+  /** The referenced Business Profile Version, or null once it is gone. */
+  useProfileVersion: (id: string) => {
+    data: BusinessProfileDraft | null | undefined
+  }
 }
 
 function Fact({
@@ -79,20 +53,16 @@ function Fact({
 
 function VersionCard({
   version,
-  loadProfileVersion,
+  useProfileVersion,
   onLoad,
   onDownload,
 }: {
   version: InvoiceVersion
-  loadProfileVersion: (id: string) => Promise<BusinessProfileDraft | null>
+  useProfileVersion: InvoiceDetailPageDependencies['useProfileVersion']
   onLoad: (version: InvoiceVersion) => void
   onDownload: (version: InvoiceVersion) => Promise<void>
 }) {
-  const profileQuery = useProfileVersion(
-    loadProfileVersion,
-    version.profileVersionId,
-  )
-  const profile = profileQuery.data
+  const profile = useProfileVersion(version.profileVersionId).data
   const draft = version.invoice.draft
   return (
     <Card>
@@ -119,7 +89,9 @@ function VersionCard({
           </span>
           <span>
             {m.archive_language()}:{' '}
-            {version.language === 'de' ? 'Deutsch' : 'English'}
+            {version.language === 'de'
+              ? m.archive_language_de()
+              : m.archive_language_en()}
           </span>
         </CardDescription>
       </CardHeader>
@@ -236,30 +208,14 @@ export function InvoiceDetailPending() {
 export default function InvoiceDetailPage({
   number,
   archiveHooks,
-  loadProfileVersion,
+  editor,
+  useProfileVersion,
 }: { number: string } & InvoiceDetailPageDependencies) {
-  const navigate = useNavigate()
   const query = archiveHooks.useInvoiceRecord(number)
   archiveHooks.useSyncNextInvoiceNumber()
-  const [pendingLoad, setPendingLoad] = useState<InvoiceVersion | null>(null)
+  const load = useLoadIntoEditor(editor)
   const downloadVersion = archiveHooks.useVersionDownload()
   const record: InvoiceRecord | null = query.data ?? null
-
-  function applyLoad(version: InvoiceVersion) {
-    setPendingLoad(null)
-    invoiceDraftStore.setState(() => invoiceVersionToDraft(version))
-    invoicePositionDraftStore.setState(() => ({ description: '', amount: '' }))
-    toast.add({ title: m.archive_loaded(), type: 'success' })
-    void navigate({ to: '/invoice' })
-  }
-
-  function requestLoad(version: InvoiceVersion) {
-    if (invoiceEditorState.requiresLoadConfirmation()) {
-      setPendingLoad(version)
-      return
-    }
-    applyLoad(version)
-  }
 
   return (
     <InvoiceDetailFrame title={m.archive_detail_title({ number })}>
@@ -279,41 +235,15 @@ export default function InvoiceDetailPage({
             <VersionCard
               key={version.version}
               version={version}
-              loadProfileVersion={loadProfileVersion}
-              onLoad={requestLoad}
+              useProfileVersion={useProfileVersion}
+              onLoad={load.request}
               onDownload={(selected) => downloadVersion(number, selected)}
             />
           ))}
         </div>
       )}
 
-      <AlertDialog
-        open={pendingLoad !== null}
-        onOpenChange={(open) => {
-          if (!open) setPendingLoad(null)
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {m.archive_load_confirm_title({ number })}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {m.archive_load_confirm_description()}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{m.invoice_cancel()}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (pendingLoad) applyLoad(pendingLoad)
-              }}
-            >
-              {m.archive_load()}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <LoadIntoEditorDialog load={load} />
     </InvoiceDetailFrame>
   )
 }

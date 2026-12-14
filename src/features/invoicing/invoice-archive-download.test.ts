@@ -1,9 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getLocale, overwriteGetLocale } from '@/paraglide/runtime'
-import {
-  createArchiveVersionDownload,
-  invoiceVersionToDraft,
-} from './invoice-archive-download'
+import { createArchiveVersionDownload } from './invoice-archive-download'
 import { businessValidation } from './validation-composition'
 import type { InvoiceVersion } from './invoice-archive-contract'
 import type { InvoiceDocument } from './generation-contract'
@@ -160,12 +157,5 @@ describe('archive version download', () => {
     })
     await expect(rejecting(createVersion())).rejects.toBe(failure)
     expect((await downloadVersion(createVersion())).status).toBe('downloaded')
-  })
-
-  it('maps a stored version back to editable draft fields', () => {
-    const draft = invoiceVersionToDraft(createVersion())
-    expect(draft.number).toBe('2026-001')
-    expect(draft.date).toBe('2026-06-15')
-    expect(draft.items).toEqual([{ description: 'Catering', amount: '107,00' }])
   })
 })

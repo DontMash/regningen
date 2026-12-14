@@ -3,10 +3,7 @@ import { createInvoiceGeneration } from './generation-domain'
 import { businessValidation } from './validation-composition'
 import { invoicePdfCapability } from './pdf'
 import { downloadInvoicePdf } from './pdf-download'
-import {
-  invoiceArchive,
-  invoiceArchiveHooks,
-} from './invoice-archive-composition'
+import { invoiceArchiveHooks } from './invoice-archive-composition'
 
 const generation = createInvoiceGeneration(
   businessValidation,
@@ -18,7 +15,6 @@ export default function InvoicePageComposition() {
     <InvoicePage
       generation={generation}
       downloadPdf={downloadInvoicePdf}
-      archive={invoiceArchive}
       archiveHooks={invoiceArchiveHooks}
     />
   )

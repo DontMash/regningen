@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,12 +30,8 @@ import type {
   InvoiceVersion,
 } from './invoice-archive-contract'
 import type { createInvoiceArchiveHooks } from './invoice-archive-query'
-import { invoiceEditorState } from './invoice-editor-composition'
-import {
-  invoiceDraftStore,
-  invoicePositionDraftStore,
-} from './invoice-draft-store'
-import { invoiceVersionToDraft } from './invoice-archive-download'
+import { LoadIntoEditorDialog, useLoadIntoEditor } from './invoice-archive-load'
+import type { ArchivedDraftLoading } from './invoice-archive-load'
 import {
   IconDownload,
   IconEdit,
@@ -47,13 +43,7 @@ import {
 
 export type InvoiceArchivePageDependencies = {
   archiveHooks: ReturnType<typeof createInvoiceArchiveHooks>
-}
-
-function lastActivity(record: InvoiceRecord): string {
-  const latest = record.versions.at(-1)?.createdAt ?? ''
-  return record.deletedAt && record.deletedAt > latest
-    ? record.deletedAt
-    : latest
+  editor: ArchivedDraftLoading
 }
 
 function recipientOf(version: InvoiceVersion): string {
@@ -64,6 +54,7 @@ function recipientOf(version: InvoiceVersion): string {
 
 export default function InvoiceArchivePage({
   archiveHooks,
+  editor,
 }: InvoiceArchivePageDependencies) {
   const [view, setView] = useState<ArchiveFilter>('active')
   const [pendingDelete, setPendingDelete] = useState<InvoiceRecord | null>(null)
@@ -72,21 +63,12 @@ export default function InvoiceArchivePage({
   const [pendingRestore, setPendingRestore] = useState<InvoiceRecord | null>(
     null,
   )
-  const [pendingLoad, setPendingLoad] = useState<{
-    record: InvoiceRecord
-    version: InvoiceVersion
-  } | null>(null)
-  const navigate = useNavigate()
+  const load = useLoadIntoEditor(editor)
   const query = archiveHooks.useInvoiceArchive(view)
   archiveHooks.useSyncNextInvoiceNumber()
   const operations = archiveHooks.useArchiveOperations()
   const downloadVersion = archiveHooks.useVersionDownload()
-  const records = query.data ?? []
-
-  async function downloadLatest(record: InvoiceRecord) {
-    const version = record.versions.at(-1)
-    if (version) await downloadVersion(record.number, version)
-  }
+  const entries = query.data ?? []
 
   async function softDelete(record: InvoiceRecord) {
     try {
@@ -156,28 +138,6 @@ export default function InvoiceArchivePage({
     await restore(record)
   }
 
-  function applyLoad(pending: {
-    record: InvoiceRecord
-    version: InvoiceVersion
-  }) {
-    setPendingLoad(null)
-    invoiceDraftStore.setState(() => invoiceVersionToDraft(pending.version))
-    invoicePositionDraftStore.setState(() => ({ description: '', amount: '' }))
-    toast.add({
-      title: m.archive_loaded(),
-      type: 'success',
-    })
-    void navigate({ to: '/invoice' })
-  }
-
-  function requestLoad(record: InvoiceRecord, version: InvoiceVersion) {
-    if (invoiceEditorState.requiresLoadConfirmation()) {
-      setPendingLoad({ record, version })
-      return
-    }
-    applyLoad({ record, version })
-  }
-
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-8 lg:py-12">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -217,7 +177,7 @@ export default function InvoiceArchivePage({
         <p role="alert" className="paragraph text-destructive">
           {m.archive_storage_error()}
         </p>
-      ) : records.length === 0 ? (
+      ) : entries.length === 0 ? (
         <p className="paragraph text-muted-foreground">
           {view === 'trash'
             ? m.archive_empty_trash()
@@ -248,9 +208,7 @@ export default function InvoiceArchivePage({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {records.map((record) => {
-                const latest = record.versions.at(-1)
-                if (!latest) return null
+              {entries.map(({ record, latest, lastActivity }) => {
                 return (
                   <TableRow key={record.number}>
                     <TableCell>
@@ -281,9 +239,7 @@ export default function InvoiceArchivePage({
                         ? formatDateTime(latest.issuedAt)
                         : m.archive_not_issued()}
                     </TableCell>
-                    <TableCell>
-                      {formatDateTime(lastActivity(record))}
-                    </TableCell>
+                    <TableCell>{formatDateTime(lastActivity)}</TableCell>
                     <TableCell>
                       <div className="flex flex-wrap gap-1">
                         {view === 'active' ? (
@@ -306,7 +262,9 @@ export default function InvoiceArchivePage({
                               size="icon"
                               aria-label={m.archive_download()}
                               title={m.archive_download()}
-                              onClick={() => void downloadLatest(record)}
+                              onClick={() =>
+                                void downloadVersion(record.number, latest)
+                              }
                             >
                               <IconDownload aria-hidden="true" />
                             </Button>
@@ -316,7 +274,7 @@ export default function InvoiceArchivePage({
                               size="icon"
                               aria-label={m.archive_load()}
                               title={m.archive_load()}
-                              onClick={() => requestLoad(record, latest)}
+                              onClick={() => load.request(latest)}
                             >
                               <IconEdit aria-hidden="true" />
                             </Button>
@@ -443,35 +401,7 @@ export default function InvoiceArchivePage({
         </AlertDialogContent>
       </AlertDialog>
 
-      <AlertDialog
-        open={pendingLoad !== null}
-        onOpenChange={(open) => {
-          if (!open) setPendingLoad(null)
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {m.archive_load_confirm_title({
-                number: pendingLoad?.record.number ?? '',
-              })}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {m.archive_load_confirm_description()}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{m.invoice_cancel()}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (pendingLoad) applyLoad(pendingLoad)
-              }}
-            >
-              {m.archive_load()}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <LoadIntoEditorDialog load={load} />
     </div>
   )
 }

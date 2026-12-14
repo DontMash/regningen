@@ -159,6 +159,31 @@ describe('Invoice Position editing decisions', () => {
       })
   })
 
+  it('loads an archived version as the working draft and drops an unfinished position', () => {
+    const invoice = new Store({ ...createEmptyInvoiceDraft(), subject: 'Alt' })
+    const unfinished = new Store<InvoiceLineDraft>({ ...position })
+    const editor = createInvoiceEditorState({
+      invoice,
+      unfinished,
+      editing: invoiceEditingDomain,
+      validation: businessValidation,
+      freshInvoice: createEmptyInvoiceDraft,
+      isRestored: () => false,
+      clearPersisted: async () => {},
+    })
+    const archived = {
+      ...createEmptyInvoiceDraft(),
+      number: '2026-001',
+      date: '2026-06-15',
+      subject: 'Archiviert',
+      items: [{ ...position }],
+    }
+    editor.loadArchivedDraft(archived)
+    expect(invoice.state).toEqual(archived)
+    expect(invoice.state).not.toBe(archived)
+    expect(unfinished.state).toEqual({ description: '', amount: '' })
+  })
+
   it('preserves a rejected position and frees capacity after removing a completed charge', () => {
     const invoice = new Store({
       ...createEmptyInvoiceDraft(),

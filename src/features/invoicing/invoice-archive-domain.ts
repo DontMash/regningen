@@ -43,7 +43,8 @@ export function computeNextNumber(
   return next.length > maxLength ? null : next
 }
 
-function lastActivity(record: InvoiceRecord): string {
+/** The later of the latest version's creation and the move to the trash. */
+export function lastActivity(record: InvoiceRecord): string {
   const latestVersion = record.versions.at(-1)
   return record.deletedAt && latestVersion
     ? record.deletedAt > latestVersion.createdAt

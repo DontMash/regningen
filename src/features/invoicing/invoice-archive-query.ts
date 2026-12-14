@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Store } from '@tanstack/store'
 import type {
   ArchiveFilter,
+  ArchiveListEntry,
   ArchiveVersionDownload,
   InvoiceArchive,
   InvoiceRecord,
@@ -13,6 +14,7 @@ import { InvoiceArchiveFailure } from './invoice-archive-contract'
 import type { InvoiceDocument } from './generation-contract'
 import { ProfileFailure } from './profile-contract'
 import { pdfFailureMessage } from './invoice-generation-state'
+import { lastActivity } from './invoice-archive-domain'
 import { subscribeToApplicationReset } from '@/lib/application-reset-generation'
 import { toast } from '@/components/ui/toast'
 import * as m from '@/paraglide/messages'
@@ -59,6 +61,13 @@ export function createInvoiceArchiveHooks({
       networkMode: 'always',
       queryKey: [...INVOICE_ARCHIVE_QUERY_KEY, 'list', filter],
       queryFn: () => archive.list(filter),
+      select: (records): ArchiveListEntry[] =>
+        records.flatMap((record) => {
+          const latest = record.versions.at(-1)
+          return latest
+            ? [{ record, latest, lastActivity: lastActivity(record) }]
+            : []
+        }),
       enabled: hydrated,
       staleTime: Infinity,
       retry: false,
@@ -122,6 +131,11 @@ export function createInvoiceArchiveHooks({
         await invalidate()
         await refreshNextNumber()
         return outcome
+      },
+      /** The trashed record holding this number, which must be restored before reuse. */
+      async findTrashed(number: string): Promise<InvoiceRecord | null> {
+        const record = await archive.get(number)
+        return record?.deletedAt ? record : null
       },
       async softDelete(number: string): Promise<InvoiceRecord | null> {
         const record = await archive.softDelete(number)

@@ -25,6 +25,13 @@ export type InvoiceRecord = {
 
 export type ArchiveFilter = 'active' | 'trash'
 
+/** One list row: a record with its latest version and when it last changed. */
+export type ArchiveListEntry = {
+  record: InvoiceRecord
+  latest: InvoiceVersion
+  lastActivity: string
+}
+
 export type RecordCreation =
   | {
       status: 'created'

@@ -8,10 +8,7 @@ import type {
   InvoicePdfCapability,
   InvoicePdfDownload,
 } from './generation-contract'
-import type {
-  ArchiveVersionDownload,
-  InvoiceVersion,
-} from './invoice-archive-contract'
+import type { ArchiveVersionDownload } from './invoice-archive-contract'
 
 export function createArchiveVersionDownload({
   pdf,
@@ -55,8 +52,4 @@ export function createArchiveVersionDownload({
     return { status: 'downloaded', filename }
   }
   return downloadArchiveVersion
-}
-
-export function invoiceVersionToDraft(version: InvoiceVersion) {
-  return { ...version.invoice.draft }
 }

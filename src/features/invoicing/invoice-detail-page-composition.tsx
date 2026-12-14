@@ -1,6 +1,7 @@
 import InvoiceDetailPage from './InvoiceDetailPage'
 import { invoiceArchiveHooks } from './invoice-archive-composition'
-import { profileHistory } from './business-profile-query'
+import { invoiceEditorState } from './invoice-editor-composition'
+import { useBusinessProfileVersion } from './business-profile-query'
 
 export { InvoiceDetailPending } from './InvoiceDetailPage'
 
@@ -13,7 +14,8 @@ export default function InvoiceDetailPageComposition({
     <InvoiceDetailPage
       number={number}
       archiveHooks={invoiceArchiveHooks}
-      loadProfileVersion={profileHistory.loadVersion}
+      editor={invoiceEditorState}
+      useProfileVersion={useBusinessProfileVersion}
     />
   )
 }
