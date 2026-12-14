@@ -5,7 +5,7 @@ import { BUSINESS_PROFILE_STORAGE_KEY } from '@/features/invoicing/business-prof
 // Compatibility for suites not yet migrated to fresh scenario factories.
 export const completeBusinessProfile = createBusinessProfileScenario()
 
-const SCENARIO_PROFILE_VERSION_ID = 'scenario-profile-version'
+export const SCENARIO_PROFILE_VERSION_ID = 'scenario-profile-version'
 
 /** Installs the profile as the current Business Profile Version. */
 export function saveBusinessProfile(profile: BusinessProfileScenarioInput) {

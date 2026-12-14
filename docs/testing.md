@@ -68,7 +68,7 @@ Configure dependencies outside the module under test explicitly through Vitest s
 
 ## Adding or changing a Vitest module test
 
-Business Profile and Invoice rendered-module suites use Vitest feature robots and shared scenarios. Shell, Home route, and focused unit/module suites retain their existing test interfaces; pure-function tests do not need robots.
+Business Profile, Invoice and Invoice Archive rendered-module suites use Vitest feature robots and shared scenarios. Shell, Home route, and focused unit/module suites retain their existing test interfaces; pure-function tests do not need robots.
 
 1. Render the module and configure prerequisites explicitly at the existing seam. Keep reset/cleanup hooks visible in the suite.
 2. Create fresh examples from `tests/scenarios/` and override inputs relevant to the behavior. Invalid and incomplete user input must remain representable; robot inputs use test-owned types rather than application draft types.

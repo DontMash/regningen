@@ -91,19 +91,19 @@ test('navigates to the invoice list from the desktop header and the mobile menu'
   appShell,
   harness,
   releaseNotes,
-  archive,
+  invoiceArchive,
 }) => {
   await harness.setViewport(1024, 800)
   await harness.open('/de')
   await releaseNotes.dismissReleaseNotes()
   await appShell.expectDesktopHeader()
   await appShell.navigateToInvoices()
-  await archive.expectArchivePage()
+  await invoiceArchive.expectArchivePage()
 
   await harness.setViewport(375, 800)
   await appShell.openMenu()
   await appShell.navigateToInvoices()
-  await archive.expectArchivePage()
+  await invoiceArchive.expectArchivePage()
 })
 
 for (const width of [375, 768]) {

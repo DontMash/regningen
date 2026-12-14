@@ -23,7 +23,7 @@ export type PlaywrightRobots = {
   businessProfile: BusinessProfileRobot
   footer: FooterRobot
   invoice: InvoiceRobot
-  archive: InvoiceArchiveRobot
+  invoiceArchive: InvoiceArchiveRobot
   language: LanguageRobot
   releaseNotes: ReleaseNotesRobot
   pwa: PwaRobot
@@ -56,7 +56,7 @@ export const test = base.extend<TestFixtures>({
   invoice: async ({ page }, use) => {
     await use(new InvoiceRobot(page))
   },
-  archive: async ({ page }, use) => {
+  invoiceArchive: async ({ page }, use) => {
     await use(new InvoiceArchiveRobot(page))
   },
   language: async ({ page }, use) => {
@@ -101,7 +101,7 @@ export function createRobotsForPage(page: Page): PlaywrightRobots {
     businessProfile: new BusinessProfileRobot(page),
     footer: new FooterRobot(page),
     invoice: new InvoiceRobot(page),
-    archive: new InvoiceArchiveRobot(page),
+    invoiceArchive: new InvoiceArchiveRobot(page),
     language: new LanguageRobot(page),
     pwa: new PwaRobot(page),
     releaseNotes: new ReleaseNotesRobot(page),

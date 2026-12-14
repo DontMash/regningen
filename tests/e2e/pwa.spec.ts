@@ -733,7 +733,7 @@ test('one prepared worker opens both languages offline and exports a real Englis
     appShell,
     settings,
     landing,
-    archive,
+    invoiceArchive,
   } = robotsForPage(page)
   const requests = new RequestObserver(page).observeRequests()
   try {
@@ -786,7 +786,7 @@ test('one prepared worker opens both languages offline and exports a real Englis
         await businessProfile.expectEditorReady('en')
       if (path === '/en/settings') await settings.expectGeneralPage('en')
       if (path === '/de/rechnungen' || path === '/en/invoices')
-        await archive.expectArchiveHeading(locale)
+        await invoiceArchive.expectArchiveHeading(locale)
     }
     await page.goto(`${deployment.baseUrl}/de/einstellungen/profil`)
     await businessProfile.configureBusinessProfile(
@@ -826,7 +826,7 @@ test('one prepared worker opens both languages offline and exports a real Englis
     await page.reload()
     await language.expectPreferences('en', 'de')
     await page.goto(`${deployment.baseUrl}/en/invoices`)
-    await archive.loadIntoEditor('2026-001')
+    await invoiceArchive.loadIntoEditor('2026-001')
     await invoice.expectReady('en')
     await invoice.expectInvoiceNumber('2026-001')
     const germanDownload = await artifacts.captureDownload(() =>
@@ -849,10 +849,10 @@ test('one prepared worker opens both languages offline and exports a real Englis
       ['/en/invoices/2026-001', 'en'],
     ] as const) {
       await page.goto(`${deployment.baseUrl}${path}`)
-      await archive.expectDetail('2026-001', locale)
+      await invoiceArchive.expectDetail('2026-001', locale)
       await page.reload()
-      await archive.expectDetail('2026-001', locale)
-      await archive.expectVersions(2, 1)
+      await invoiceArchive.expectDetail('2026-001', locale)
+      await invoiceArchive.expectVersions(2, 1)
     }
     expect(pageErrors).toEqual([])
     const offlineManifest = await controls.fetchResource(

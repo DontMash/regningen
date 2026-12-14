@@ -31,7 +31,7 @@ test.describe('invoice archive', () => {
   test('archives a created invoice, appends a version on changed content and ignores identical re-creation', async ({
     appShell,
     invoice,
-    archive,
+    invoiceArchive,
     artifacts,
   }) => {
     await appShell.navigateToInvoice()
@@ -40,9 +40,9 @@ test.describe('invoice archive', () => {
     await createInvoice(invoice, { number: '2026-001' })
     await invoice.expectInvoiceNumber('2026-002')
 
-    await archive.openArchive()
-    await archive.expectArchiveHeading()
-    await archive.expectListed('2026-001')
+    await invoiceArchive.openArchive()
+    await invoiceArchive.expectArchiveHeading()
+    await invoiceArchive.expectListed('2026-001')
 
     await appShell.navigateToInvoice()
     await invoice.enterInvoiceNumber('2026-001')
@@ -50,14 +50,18 @@ test.describe('invoice archive', () => {
       number: '2026-001',
       subject: 'Geänderter Betreff',
     })
-    await archive.openArchive()
-    await archive.openDetail('2026-001')
-    await archive.expectDetail('2026-001')
-    await archive.expectVersions(2, 1)
+    await invoiceArchive.openArchive()
+    await invoiceArchive.openDetail('2026-001')
+    await invoiceArchive.expectDetail('2026-001')
+    await invoiceArchive.expectVersions(2, 1)
 
-    const v1 = await artifacts.captureDownload(() => archive.downloadVersion(1))
+    const v1 = await artifacts.captureDownload(() =>
+      invoiceArchive.downloadVersion(1),
+    )
     expect(v1.suggestedFilename()).toBe('Rechnung_2026-001_2026-06-15.pdf')
-    const v2 = await artifacts.captureDownload(() => archive.downloadVersion(2))
+    const v2 = await artifacts.captureDownload(() =>
+      invoiceArchive.downloadVersion(2),
+    )
     expect(v2.suggestedFilename()).toBe('Rechnung_2026-001_2026-06-15-v2.pdf')
     expect((await artifacts.readPdf(v2)).text).toContain('Geänderter Betreff')
     expect((await artifacts.readPdf(v1)).text).toContain(
@@ -69,45 +73,45 @@ test.describe('invoice archive', () => {
       number: '2026-001',
       subject: 'Geänderter Betreff',
     })
-    await archive.expectArchivedToast('unchanged', 2)
-    await archive.openArchive()
-    await archive.openDetail('2026-001')
-    await archive.expectVersions(2, 1)
+    await invoiceArchive.expectArchivedToast('unchanged', 2)
+    await invoiceArchive.openArchive()
+    await invoiceArchive.openDetail('2026-001')
+    await invoiceArchive.expectVersions(2, 1)
   })
 
   test('downloads the latest version from the list and soft-deletes, restores and permanently deletes via the trash', async ({
     appShell,
     invoice,
-    archive,
+    invoiceArchive,
     artifacts,
   }) => {
     await appShell.navigateToInvoice()
     await createInvoice(invoice, { number: '2026-010' })
     await createInvoice(invoice, { number: '2026-011' })
 
-    await archive.openArchive()
-    await archive.expectListed('2026-010', '2026-011')
+    await invoiceArchive.openArchive()
+    await invoiceArchive.expectListed('2026-010', '2026-011')
     const download = await artifacts.captureDownload(() =>
-      archive.downloadLatest('2026-010'),
+      invoiceArchive.downloadLatest('2026-010'),
     )
     expect(download.suggestedFilename()).toBe(
       'Rechnung_2026-010_2026-06-15.pdf',
     )
 
-    await archive.softDelete('2026-010')
-    await archive.expectNotListed('2026-010')
-    await archive.switchToTrash()
-    await archive.expectListed('2026-010')
-    await archive.expectOnlyTrashActions('2026-010')
+    await invoiceArchive.softDelete('2026-010')
+    await invoiceArchive.expectNotListed('2026-010')
+    await invoiceArchive.switchToTrash()
+    await invoiceArchive.expectListed('2026-010')
+    await invoiceArchive.expectOnlyTrashActions('2026-010')
 
-    await archive.restore('2026-010')
-    await archive.switchToActive()
-    await archive.expectListed('2026-010')
+    await invoiceArchive.restore('2026-010')
+    await invoiceArchive.switchToActive()
+    await invoiceArchive.expectListed('2026-010')
 
-    await archive.softDelete('2026-010')
-    await archive.switchToTrash()
-    await archive.deletePermanently('2026-010')
-    await archive.expectEmptyTrash()
+    await invoiceArchive.softDelete('2026-010')
+    await invoiceArchive.switchToTrash()
+    await invoiceArchive.deletePermanently('2026-010')
+    await invoiceArchive.expectEmptyTrash()
     await appShell.navigateToInvoice()
     await invoice.expectReady()
     await invoice.expectInvoiceNumber('2026-012')
@@ -116,12 +120,12 @@ test.describe('invoice archive', () => {
   test('offers restore-and-append when creating with a trashed number', async ({
     appShell,
     invoice,
-    archive,
+    invoiceArchive,
   }) => {
     await appShell.navigateToInvoice()
     await createInvoice(invoice, { number: '2026-020' })
-    await archive.openArchive()
-    await archive.softDelete('2026-020')
+    await invoiceArchive.openArchive()
+    await invoiceArchive.softDelete('2026-020')
 
     await appShell.navigateToInvoice()
     await invoice.enterInvoice(
@@ -131,21 +135,21 @@ test.describe('invoice archive', () => {
       }).input,
     )
     await invoice.createPdf()
-    await archive.expectTrashedNumberDialog('2026-020')
-    await archive.confirmTrashedNumberRestore()
+    await invoiceArchive.expectTrashedNumberDialog('2026-020')
+    await invoiceArchive.confirmTrashedNumberRestore()
     await invoice.expectPdfCreated()
-    await archive.expectArchivedToast('version', 2)
+    await invoiceArchive.expectArchivedToast('version', 2)
 
-    await archive.openArchive()
-    await archive.openDetail('2026-020')
-    await archive.expectVersions(2, 1)
+    await invoiceArchive.openArchive()
+    await invoiceArchive.openDetail('2026-020')
+    await invoiceArchive.expectVersions(2, 1)
   })
 
   test('loads an archived invoice into the editor and re-creates it as a new version with the current profile', async ({
     appShell,
     businessProfile,
     invoice,
-    archive,
+    invoiceArchive,
   }) => {
     await appShell.navigateToInvoice()
     await createInvoice(invoice, { number: '2026-030' })
@@ -158,25 +162,25 @@ test.describe('invoice archive', () => {
     await appShell.navigateToInvoice()
     await invoice.expectReady()
     await invoice.enterSubject('Unfinished work')
-    await archive.openArchive()
-    await archive.loadIntoEditor('2026-030')
-    await archive.confirmLoadIntoEditor('2026-030')
+    await invoiceArchive.openArchive()
+    await invoiceArchive.loadIntoEditor('2026-030')
+    await invoiceArchive.confirmLoadIntoEditor('2026-030')
     await invoice.expectReady()
     await invoice.expectInvoiceNumber('2026-030')
     await invoice.createPdf()
     await invoice.expectPdfCreated()
-    await archive.expectArchivedToast('version', 2)
+    await invoiceArchive.expectArchivedToast('version', 2)
 
-    await archive.openArchive()
-    await archive.openDetail('2026-030')
-    await archive.expectVersions(2, 1)
-    await archive.expectText('Profil: Nordlicht Catering Neu')
+    await invoiceArchive.openArchive()
+    await invoiceArchive.openDetail('2026-030')
+    await invoiceArchive.expectVersions(2, 1)
+    await invoiceArchive.expectText('Profil: Nordlicht Catering Neu')
   })
 
   test('saves an invoice without issuing it, then issues the same version by creating it unchanged', async ({
     appShell,
     invoice,
-    archive,
+    invoiceArchive,
     artifacts,
   }) => {
     await appShell.navigateToInvoice()
@@ -188,35 +192,35 @@ test.describe('invoice archive', () => {
     const downloads = artifacts.trackDownloads()
     await invoice.saveInvoice()
     await invoice.expectInvoiceSaved()
-    await archive.expectArchivedToast('new', 1)
+    await invoiceArchive.expectArchivedToast('new', 1)
     expect(downloads.snapshot()).toEqual([])
     await invoice.expectInvoiceNumber('2026-050')
 
-    await archive.openArchive()
-    await archive.expectListed('2026-050')
-    await archive.expectIssued('2026-050', false)
+    await invoiceArchive.openArchive()
+    await invoiceArchive.expectListed('2026-050')
+    await invoiceArchive.expectIssued('2026-050', false)
 
     await appShell.navigateToInvoice()
     await invoice.expectInvoiceNumber('2026-050')
     await invoice.createPdf()
     await invoice.expectPdfCreated()
-    await archive.expectArchivedToast('unchanged', 1)
+    await invoiceArchive.expectArchivedToast('unchanged', 1)
     expect(downloads.snapshot()).toHaveLength(1)
 
-    await archive.openArchive()
-    await archive.expectListed('2026-050')
-    await archive.expectIssued('2026-050', true)
-    await archive.expectViewAction('2026-050')
-    await archive.openDetail('2026-050')
-    await archive.expectDetail('2026-050')
-    await archive.expectVersions(1)
-    await archive.expectVersionIssued(true)
+    await invoiceArchive.openArchive()
+    await invoiceArchive.expectListed('2026-050')
+    await invoiceArchive.expectIssued('2026-050', true)
+    await invoiceArchive.expectViewAction('2026-050')
+    await invoiceArchive.openDetail('2026-050')
+    await invoiceArchive.expectDetail('2026-050')
+    await invoiceArchive.expectVersions(1)
+    await invoiceArchive.expectVersionIssued(true)
   })
 
   test('keeps the archive list, trash view and detail free of horizontal overflow at 320px', async ({
     appShell,
     invoice,
-    archive,
+    invoiceArchive,
     harness,
     layout,
   }) => {
@@ -226,26 +230,26 @@ test.describe('invoice archive', () => {
     await invoice.expectReady()
     await createInvoice(invoice, { number: '2026-060' })
 
-    await archive.openArchive()
-    await archive.expectListed('2026-060')
+    await invoiceArchive.openArchive()
+    await invoiceArchive.expectListed('2026-060')
     expect(await layout.documentOverflows()).toBe(false)
 
-    await archive.openDetail('2026-060')
-    await archive.expectDetail('2026-060')
-    await archive.expectVersions(1)
+    await invoiceArchive.openDetail('2026-060')
+    await invoiceArchive.expectDetail('2026-060')
+    await invoiceArchive.expectVersions(1)
     expect(await layout.documentOverflows()).toBe(false)
 
-    await archive.openArchive()
-    await archive.softDelete('2026-060')
-    await archive.switchToTrash()
-    await archive.expectListed('2026-060')
+    await invoiceArchive.openArchive()
+    await invoiceArchive.softDelete('2026-060')
+    await invoiceArchive.switchToTrash()
+    await invoiceArchive.expectListed('2026-060')
     expect(await layout.documentOverflows()).toBe(false)
   })
 
   test('shows a hint when the number already exists and archives even when PDF rendering fails', async ({
     appShell,
     invoice,
-    archive,
+    invoiceArchive,
     artifacts,
   }) => {
     await appShell.navigateToInvoice()
@@ -253,7 +257,7 @@ test.describe('invoice archive', () => {
 
     await appShell.navigateToInvoice()
     await invoice.enterInvoiceNumber('2026-040')
-    await archive.expectNumberHint(1)
+    await invoiceArchive.expectNumberHint(1)
 
     const downloads = artifacts.trackDownloads()
     await invoice.enterInvoice(
@@ -263,11 +267,11 @@ test.describe('invoice archive', () => {
       }).input,
     )
     await invoice.createPdf()
-    await archive.expectErrorToast('PDF konnte nicht erstellt werden')
+    await invoiceArchive.expectErrorToast('PDF konnte nicht erstellt werden')
     expect(downloads.snapshot()).toEqual([])
     await invoice.expectInvoiceNumber('2026-041')
 
-    await archive.openArchive()
-    await archive.expectListed('2026-040', '2026-041')
+    await invoiceArchive.openArchive()
+    await invoiceArchive.expectListed('2026-040', '2026-041')
   })
 })

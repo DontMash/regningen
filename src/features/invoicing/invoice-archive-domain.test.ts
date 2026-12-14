@@ -5,11 +5,13 @@ import {
   createInvoiceArchive,
 } from './invoice-archive-domain'
 import { canonicalJson, sha256ContentHash } from './invoice-archive-hash'
+import { archivedInvoiceDocument } from '../../../tests/support/vitest/invoice-archive'
+import { createInvoiceScenario } from '../../../tests/scenarios/invoice'
+import type { InvoiceScenarioOverrides } from '../../../tests/scenarios/invoice'
 import type {
   InvoiceArchiveStorage,
   InvoiceRecord,
 } from './invoice-archive-contract'
-import type { InvoiceDocument } from './generation-contract'
 
 function createMemoryStorage(initial: InvoiceRecord[] | null = null) {
   let records = initial
@@ -31,44 +33,14 @@ function createFakeHash() {
   }
 }
 
-function createDocument(
-  number: string,
-  overrides: Partial<InvoiceDocument['invoice']['draft']> = {},
-  positions = [{ description: 'Catering', grossAmount: 10700 }],
-): InvoiceDocument {
-  return {
-    profile: {
-      businessName: 'Nordlicht Catering',
-      serviceDescription: 'Party-Service',
-      ownerName: 'Erika Beispiel',
-      street: 'Hauptstraße 12',
-      postalCode: '20095',
-      town: 'Hamburg',
-      phone: '040 123456',
-      mobile: '',
-      iban: 'DE89370400440532013000',
-      vatId: 'DE123456789',
-      taxNumber: '',
-    },
-    invoice: {
-      draft: {
-        number,
-        date: '2026-06-15',
-        subject: 'Speisen',
-        company: '',
-        name: 'Max Mustermann',
-        street: 'Musterstraße 1',
-        postalCode: '20095',
-        town: 'Hamburg',
-        rate: 7,
-        items: [{ description: 'Catering', amount: '107,00' }],
-        ...overrides,
-      },
-      positions,
-    },
-    totals: { gross: 10700, net: 10000, tax: 700 },
-    language: 'de',
-  }
+function documentFor(
+  overrides: InvoiceScenarioOverrides,
+  options?: { language?: 'de' | 'en' },
+) {
+  return archivedInvoiceDocument(
+    createInvoiceScenario(overrides).input,
+    options,
+  )
 }
 
 describe('invoice archive domain', () => {
@@ -80,7 +52,7 @@ describe('invoice archive domain', () => {
       () => '2026-06-15T10:00:00.000Z',
     )
     const outcome = await archive.recordCreation(
-      createDocument('2026-001'),
+      await documentFor({ number: '2026-001' }),
       'profile-v1',
     )
     expect(outcome.status).toBe('created')
@@ -96,9 +68,12 @@ describe('invoice archive domain', () => {
   it('appends a new version when the same number is created with different content', async () => {
     const storage = createMemoryStorage()
     const archive = createInvoiceArchive(storage, createFakeHash(), () => 't')
-    await archive.recordCreation(createDocument('2026-001'), 'profile-v1')
+    await archive.recordCreation(
+      await documentFor({ number: '2026-001' }),
+      'profile-v1',
+    )
     const outcome = await archive.recordCreation(
-      createDocument('2026-001', { subject: 'Geänderter Betreff' }),
+      await documentFor({ number: '2026-001', subject: 'Geänderter Betreff' }),
       'profile-v1',
     )
     expect(outcome.status).toBe('created')
@@ -106,15 +81,20 @@ describe('invoice archive domain', () => {
     expect(outcome.kind).toBe('version')
     expect(outcome.version.version).toBe(2)
     expect(outcome.record.versions).toHaveLength(2)
-    expect(outcome.record.versions[0].invoice.draft.subject).toBe('Speisen')
+    expect(outcome.record.versions[0].invoice.draft.subject).toBe(
+      createInvoiceScenario().input.subject,
+    )
   })
 
   it('treats identical content as an unchanged no-op', async () => {
     const storage = createMemoryStorage()
     const archive = createInvoiceArchive(storage, createFakeHash(), () => 't')
-    await archive.recordCreation(createDocument('2026-001'), 'profile-v1')
+    await archive.recordCreation(
+      await documentFor({ number: '2026-001' }),
+      'profile-v1',
+    )
     const outcome = await archive.recordCreation(
-      createDocument('2026-001'),
+      await documentFor({ number: '2026-001' }),
       'profile-v1',
     )
     expect(outcome.status).toBe('unchanged')
@@ -126,14 +106,17 @@ describe('invoice archive domain', () => {
   it('distinguishes content by profile version id and language, not by the profile payload', async () => {
     const storage = createMemoryStorage()
     const archive = createInvoiceArchive(storage, createFakeHash(), () => 't')
-    await archive.recordCreation(createDocument('2026-001'), 'profile-v1')
+    await archive.recordCreation(
+      await documentFor({ number: '2026-001' }),
+      'profile-v1',
+    )
     const otherProfileVersion = await archive.recordCreation(
-      createDocument('2026-001'),
+      await documentFor({ number: '2026-001' }),
       'profile-v2',
     )
     expect(otherProfileVersion.status).toBe('created')
     const otherLanguage = await archive.recordCreation(
-      { ...createDocument('2026-001'), language: 'en' },
+      await documentFor({ number: '2026-001' }, { language: 'en' }),
       'profile-v2',
     )
     expect(otherLanguage.status).toBe('created')
@@ -158,9 +141,12 @@ describe('invoice archive domain', () => {
       createFakeHash(),
       () => `2026-06-15T10:00:0${tick++}.000Z`,
     )
-    await archive.recordCreation(createDocument('2026-001'), 'p1')
     await archive.recordCreation(
-      createDocument('2026-001', { subject: 'Neu' }),
+      await documentFor({ number: '2026-001' }),
+      'p1',
+    )
+    await archive.recordCreation(
+      await documentFor({ number: '2026-001', subject: 'Neu' }),
       'p1',
     )
 
@@ -182,9 +168,12 @@ describe('invoice archive domain', () => {
       createFakeHash(),
       () => '2026-06-15T10:00:00.000Z',
     )
-    await archive.recordCreation(createDocument('2026-001'), 'p1')
+    await archive.recordCreation(
+      await documentFor({ number: '2026-001' }),
+      'p1',
+    )
     const creation = await archive.recordCreation(
-      createDocument('2026-001'),
+      await documentFor({ number: '2026-001' }),
       'p1',
     )
     expect(creation.status).toBe('unchanged')
@@ -202,10 +191,13 @@ describe('invoice archive domain', () => {
       createFakeHash(),
       () => '2026-06-15T10:00:00.000Z',
     )
-    await archive.recordCreation(createDocument('2026-001'), 'p1')
+    await archive.recordCreation(
+      await documentFor({ number: '2026-001' }),
+      'p1',
+    )
     await archive.markIssued('2026-001', 1)
     const creation = await archive.recordCreation(
-      createDocument('2026-001'),
+      await documentFor({ number: '2026-001' }),
       'p1',
     )
     expect(creation.status).toBe('unchanged')
@@ -215,7 +207,10 @@ describe('invoice archive domain', () => {
     const storage = createMemoryStorage()
     const archive = createInvoiceArchive(storage, createFakeHash())
     expect(await archive.markIssued('missing', 1)).toBeNull()
-    await archive.recordCreation(createDocument('2026-001'), 'p1')
+    await archive.recordCreation(
+      await documentFor({ number: '2026-001' }),
+      'p1',
+    )
     const before = storage.dump()
     expect(
       (await archive.markIssued('2026-001', 7))?.versions[0].issuedAt,
@@ -231,12 +226,12 @@ describe('invoice archive domain', () => {
       createFakeHash(),
       () => `2026-06-1${tick++ % 10}T00:00:00.000Z`,
     )
-    await archive.recordCreation(createDocument('A-1'), 'p1')
-    await archive.recordCreation(createDocument('A-2'), 'p1')
+    await archive.recordCreation(await documentFor({ number: 'A-1' }), 'p1')
+    await archive.recordCreation(await documentFor({ number: 'A-2' }), 'p1')
     await archive.softDelete('A-1')
     expect((await archive.list('active')).map((r) => r.number)).toEqual(['A-2'])
     expect((await archive.list('trash')).map((r) => r.number)).toEqual(['A-1'])
-    await archive.recordCreation(createDocument('A-3'), 'p1')
+    await archive.recordCreation(await documentFor({ number: 'A-3' }), 'p1')
     expect((await archive.list('active')).map((r) => r.number)).toEqual([
       'A-3',
       'A-2',
@@ -246,8 +241,11 @@ describe('invoice archive domain', () => {
   it('restores a soft-deleted record and keeps its versions', async () => {
     const storage = createMemoryStorage()
     const archive = createInvoiceArchive(storage, createFakeHash(), () => 't')
-    await archive.recordCreation(createDocument('A-1'), 'p1')
-    await archive.recordCreation(createDocument('A-1', { subject: 'v2' }), 'p1')
+    await archive.recordCreation(await documentFor({ number: 'A-1' }), 'p1')
+    await archive.recordCreation(
+      await documentFor({ number: 'A-1', subject: 'v2' }),
+      'p1',
+    )
     const trashed = await archive.softDelete('A-1')
     expect(trashed?.deletedAt).toBe('t')
     expect(await archive.list('active')).toEqual([])
@@ -270,7 +268,7 @@ describe('invoice archive domain', () => {
   it('deletes permanently only existing records', async () => {
     const storage = createMemoryStorage()
     const archive = createInvoiceArchive(storage, createFakeHash(), () => 't')
-    await archive.recordCreation(createDocument('A-1'), 'p1')
+    await archive.recordCreation(await documentFor({ number: 'A-1' }), 'p1')
     await archive.softDelete('A-1')
     expect(await archive.deletePermanently('missing')).toBe(false)
     expect(await archive.deletePermanently('A-1')).toBe(true)
@@ -360,7 +358,7 @@ describe('archived PDF filename', () => {
       createFakeHash(),
     )
     const { version } = await archive.recordCreation(
-      createDocument('RE/2026 001'),
+      await documentFor({ number: 'RE/2026 001' }),
       'p1',
     )
     expect(archivedPdfFilename(version, name)).toBe(
@@ -373,9 +371,12 @@ describe('archived PDF filename', () => {
       createMemoryStorage(),
       createFakeHash(),
     )
-    await archive.recordCreation(createDocument('2026-001'), 'p1')
+    await archive.recordCreation(
+      await documentFor({ number: '2026-001' }),
+      'p1',
+    )
     const { version } = await archive.recordCreation(
-      createDocument('2026-001', { subject: 'Neu' }),
+      await documentFor({ number: '2026-001', subject: 'Neu' }),
       'p1',
     )
     expect(archivedPdfFilename(version, name)).toBe(
