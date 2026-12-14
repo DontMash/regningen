@@ -127,8 +127,9 @@ test('fixed Invoice Language persists across UI switches and returning to automa
   const englishDownload = await artifacts.captureDownload(() =>
     invoice.createPdf(),
   )
+  // Identical content in another Invoice Language adds no Invoice Version.
   expect(englishDownload.suggestedFilename()).toBe(
-    'Invoice_2026-001_2026-06-15-v2.pdf',
+    'Invoice_2026-001_2026-06-15.pdf',
   )
   const englishPdf = await artifacts.readPdf(englishDownload)
   expect(englishPdf.pageCount).toBe(1)
@@ -161,7 +162,7 @@ test('fixed Invoice Language persists across UI switches and returning to automa
     invoice.createPdf(),
   )
   expect(automaticDownload.suggestedFilename()).toBe(
-    'Rechnung_2026-001_2026-06-15-v3.pdf',
+    'Rechnung_2026-001_2026-06-15.pdf',
   )
   const automaticPdf = await artifacts.readPdf(automaticDownload)
   for (const text of scenario.expected.pdfText)

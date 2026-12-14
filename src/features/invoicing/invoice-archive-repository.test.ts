@@ -29,7 +29,6 @@ function createRecord(number = '2026-001'): InvoiceRecord {
         version: 1,
         createdAt: '2026-06-15T10:00:00.000Z',
         contentHash: 'abc123',
-        language: 'de',
         profileVersionId: 'profile-v1',
         invoice: {
           draft: {

@@ -1,8 +1,4 @@
-import type {
-  EntryLanguage,
-  InvoiceTotals,
-  ValidatedInvoice,
-} from './validation-contract'
+import type { InvoiceTotals, ValidatedInvoice } from './validation-contract'
 import type { InvoiceDocument } from './generation-contract'
 
 export type InvoiceVersion = {
@@ -11,7 +7,6 @@ export type InvoiceVersion = {
   /** Time of the first PDF produced from this version; set once, never part of the content hash. */
   issuedAt?: string
   contentHash: string
-  language: EntryLanguage
   profileVersionId: string
   invoice: ValidatedInvoice
   totals: InvoiceTotals

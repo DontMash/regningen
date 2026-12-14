@@ -100,9 +100,9 @@ export function createInvoiceArchive(
     ): Promise<RecordCreation> {
       const records = await readAll()
       const number = document.invoice.draft.number
+      // The Invoice Language is chosen per rendering and is not archived content.
       const contentHash = await hash({
         invoice: document.invoice,
-        language: document.language,
         profileVersionId,
       })
       const existing = records.find((record) => record.number === number)
@@ -110,7 +110,6 @@ export function createInvoiceArchive(
         version: previous + 1,
         createdAt: now(),
         contentHash,
-        language: document.language,
         profileVersionId,
         invoice: document.invoice,
         totals: document.totals,

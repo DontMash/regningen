@@ -29,14 +29,14 @@ The business's editable working inputs for an Invoice, including incomplete or i
 _Avoid_: Invoice (when referring to editable working inputs)
 
 **Invoice Language**:
-The language of an Invoice's standard wording, distinct from the language used to operate the application. It does not change descriptions or other content supplied by the business.
+The language of an Invoice's standard wording, distinct from the language used to operate the application. It is chosen each time a PDF is produced, including from the archive, and is not part of an **Invoice Version**. It does not change descriptions or other content supplied by the business.
 
 **Invoice Position**:
 A charge for a good or service on one invoice, with a description and gross amount. It is not a reusable catalogue entry.
 _Avoid_: Product (when referring to a charge on an invoice)
 
 **Invoice Version**:
-One archived state of an Invoice, identified by its version number, creation time, and content hash within the Invoice's archive record. Saving or creating the same invoice number with changed content appends a new Invoice Version; identical content adds none.
+One archived state of an Invoice's content, identified by its version number, creation time, and content hash within the Invoice's archive record. Saving or creating the same invoice number with changed content appends a new Invoice Version; identical content adds none, whatever the **Invoice Language**.
 _Avoid_: Invoice Draft (the editable working inputs), revision (when referring to the archived state)
 
 **Issued**:

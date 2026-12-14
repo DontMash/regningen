@@ -415,7 +415,6 @@ describe('application reset wipes the invoice archive and profile versions', () 
             version: 1,
             createdAt: '2026-06-15T10:00:00.000Z',
             contentHash: 'abc',
-            language: 'de',
             profileVersionId: savedProfile.id,
             invoice: {
               draft: {

@@ -103,7 +103,7 @@ describe('invoice archive domain', () => {
     expect(storage.dump()?.[0].versions).toHaveLength(1)
   })
 
-  it('distinguishes content by profile version id and language, not by the profile payload', async () => {
+  it('distinguishes content by profile version id, not by the profile payload', async () => {
     const storage = createMemoryStorage()
     const archive = createInvoiceArchive(storage, createFakeHash(), () => 't')
     await archive.recordCreation(
@@ -115,12 +115,22 @@ describe('invoice archive domain', () => {
       'profile-v2',
     )
     expect(otherProfileVersion.status).toBe('created')
+    expect(storage.dump()?.[0].versions).toHaveLength(2)
+  })
+
+  it('keeps identical content in another Invoice Language as the same version', async () => {
+    const storage = createMemoryStorage()
+    const archive = createInvoiceArchive(storage, createFakeHash(), () => 't')
+    await archive.recordCreation(
+      await documentFor({ number: '2026-001' }, { language: 'de' }),
+      'profile-v1',
+    )
     const otherLanguage = await archive.recordCreation(
       await documentFor({ number: '2026-001' }, { language: 'en' }),
-      'profile-v2',
+      'profile-v1',
     )
-    expect(otherLanguage.status).toBe('created')
-    expect(storage.dump()?.[0].versions).toHaveLength(3)
+    expect(otherLanguage.status).toBe('unchanged')
+    expect(storage.dump()?.[0].versions).toHaveLength(1)
   })
 
   it('hashes canonical JSON so key order does not change the content hash', async () => {
@@ -287,7 +297,6 @@ describe('invoice archive domain', () => {
           version: 1,
           createdAt: '2026-01-01T00:00:00.000Z',
           contentHash: 'h',
-          language: 'de',
           profileVersionId: 'p',
           invoice: { draft: {} as never, positions: [] },
           totals: { gross: 0, net: 0, tax: 0 },

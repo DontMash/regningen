@@ -89,12 +89,6 @@ function VersionCard({
                 : m.archive_profile_missing()}
             </span>
           )}
-          <span>
-            {m.archive_language()}:{' '}
-            {version.language === 'de'
-              ? m.archive_language_de()
-              : m.archive_language_en()}
-          </span>
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">

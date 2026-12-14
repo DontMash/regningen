@@ -2,6 +2,7 @@ import * as m from '@/paraglide/messages'
 import type {
   BusinessProfileDraft,
   BusinessValidation,
+  EntryLanguage,
 } from './validation-contract'
 import type {
   InvoiceDocument,
@@ -17,12 +18,15 @@ export function createArchiveVersionDownload({
   validation,
   loadProfileVersion,
   loadCurrentProfile,
+  invoiceLanguage,
 }: {
   pdf: InvoicePdfCapability
   download: InvoicePdfDownload
   validation: BusinessValidation
   loadProfileVersion: (id: string) => Promise<BusinessProfileDraft | null>
   loadCurrentProfile: () => Promise<BusinessProfileDraft | null>
+  /** The Invoice Language at download time; archived versions do not fix it. */
+  invoiceLanguage: () => EntryLanguage
 }) {
   /** Render failures reject with InvoicePdfFailure; a missing or incomplete profile is an outcome. */
   const downloadArchiveVersion: ArchiveVersionDownload = async (version) => {
@@ -33,15 +37,16 @@ export function createArchiveVersionDownload({
       ? validation.validateBusinessProfile(profileDraft)
       : null
     if (!profile?.valid) return { status: 'profile-invalid' }
+    const language = invoiceLanguage()
     const document: InvoiceDocument = {
       profile: profile.data,
       invoice: version.invoice,
       totals: version.totals,
-      language: version.language,
+      language,
     }
     const bytes = await pdf.render(document)
     const filename = archivedPdfFilename(version, (parts) =>
-      m.pdf_filename(parts, { locale: version.language }),
+      m.pdf_filename(parts, { locale: language }),
     )
     download(bytes, filename)
     return { status: 'downloaded', filename }

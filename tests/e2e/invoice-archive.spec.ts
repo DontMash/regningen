@@ -79,6 +79,39 @@ test.describe('invoice archive', () => {
     await invoiceArchive.expectVersions(2, 1)
   })
 
+  test('re-downloads an archived invoice in the current Invoice Language and keeps identical content in another language as the same version', async ({
+    appShell,
+    invoice,
+    invoiceArchive,
+    language,
+    artifacts,
+  }) => {
+    await appShell.navigateToInvoice()
+    await createInvoice(invoice, { number: '2026-020' })
+
+    await appShell.navigateToSettings()
+    await language.chooseInvoiceLanguage('en')
+    await language.expectPreferences('de', 'en')
+
+    await invoiceArchive.openArchive()
+    const download = await artifacts.captureDownload(() =>
+      invoiceArchive.downloadLatest('2026-020'),
+    )
+    expect(download.suggestedFilename()).toBe('Invoice_2026-020_2026-06-15.pdf')
+    const pdf = await artifacts.readPdf(download)
+    expect(pdf.text).toContain('Invoice number 2026-020')
+    expect(pdf.text).toContain('Catering für die Firmenfeier')
+    expect(pdf.text).not.toContain('Rechnungsnummer')
+
+    await appShell.navigateToInvoice()
+    await invoice.enterInvoiceNumber('2026-020')
+    await createInvoice(invoice, { number: '2026-020' })
+    await invoiceArchive.expectArchivedToast('unchanged', 1)
+    await invoiceArchive.openArchive()
+    await invoiceArchive.openDetail('2026-020')
+    await invoiceArchive.expectVersions(1)
+  })
+
   test('downloads the latest version from the list and soft-deletes, restores and permanently deletes via the trash', async ({
     appShell,
     invoice,

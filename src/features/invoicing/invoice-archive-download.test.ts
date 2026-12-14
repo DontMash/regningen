@@ -5,7 +5,7 @@ import { businessValidation } from './validation-composition'
 import type { InvoiceVersion } from './invoice-archive-contract'
 import type { InvoiceDocument } from './generation-contract'
 import { InvoicePdfFailure } from './generation-contract'
-import type { BusinessProfileDraft } from './validation-contract'
+import type { BusinessProfileDraft, EntryLanguage } from './validation-contract'
 
 const originalGetLocale = getLocale
 afterEach(() => overwriteGetLocale(originalGetLocale))
@@ -36,7 +36,6 @@ function createVersion(
     version: 1,
     createdAt: '2026-06-15T10:00:00.000Z',
     contentHash: '0123456789abcdef',
-    language: 'de',
     profileVersionId: 'profile-old',
     invoice: {
       draft: {
@@ -61,9 +60,11 @@ function createVersion(
 function createHarness({
   versions = {},
   current = profile,
+  language = 'de',
 }: {
   versions?: Record<string, BusinessProfileDraft | null>
   current?: BusinessProfileDraft | null
+  language?: EntryLanguage
 } = {}) {
   const render = vi.fn(
     async (_document: InvoiceDocument) => new Uint8Array([1]),
@@ -75,6 +76,7 @@ function createHarness({
     validation: businessValidation,
     loadProfileVersion: async (id) => versions[id] ?? null,
     loadCurrentProfile: async () => current,
+    invoiceLanguage: () => language,
   })
   return { render, download, downloadVersion }
 }
@@ -108,8 +110,7 @@ describe('archive version download', () => {
     )
   })
 
-  it('adds a -vN suffix only for versions greater than 1 and localizes the filename', async () => {
-    overwriteGetLocale(() => 'de')
+  it('adds a -vN suffix only for versions greater than 1', async () => {
     const { download, downloadVersion } = createHarness({
       versions: { 'profile-old': olderProfile },
     })
@@ -117,9 +118,24 @@ describe('archive version download', () => {
     expect(download.mock.calls[0][1]).toBe(
       'Rechnung_2026-001_2026-06-15-v2.pdf',
     )
-    await downloadVersion(createVersion({ version: 3, language: 'en' }))
-    expect(download.mock.calls[1][1]).toBe('Invoice_2026-001_2026-06-15-v3.pdf')
   })
+
+  it.each([
+    { language: 'de', filename: 'Rechnung_2026-001_2026-06-15-v3.pdf' },
+    { language: 'en', filename: 'Invoice_2026-001_2026-06-15-v3.pdf' },
+  ] as const)(
+    'renders and names the PDF in the current $language Invoice Language regardless of the interface',
+    async ({ language, filename }) => {
+      overwriteGetLocale(() => (language === 'de' ? 'en' : 'de'))
+      const { render, download, downloadVersion } = createHarness({
+        versions: { 'profile-old': olderProfile },
+        language,
+      })
+      await downloadVersion(createVersion({ version: 3 }))
+      expect(render.mock.calls[0][0].language).toBe(language)
+      expect(download.mock.calls[0][1]).toBe(filename)
+    },
+  )
 
   it.each([
     ['no profile exists', null],
@@ -154,6 +170,7 @@ describe('archive version download', () => {
       validation: businessValidation,
       loadProfileVersion: async () => olderProfile,
       loadCurrentProfile: async () => profile,
+      invoiceLanguage: () => 'de',
     })
     await expect(rejecting(createVersion())).rejects.toBe(failure)
     expect((await downloadVersion(createVersion())).status).toBe('downloaded')

@@ -832,8 +832,9 @@ test('one prepared worker opens both languages offline and exports a real Englis
     const germanDownload = await artifacts.captureDownload(() =>
       invoice.createPdf(),
     )
+    // Identical content in another Invoice Language is the same Invoice Version.
     expect(germanDownload.suggestedFilename()).toBe(
-      'Rechnung_2026-001_2026-06-15-v2.pdf',
+      'Rechnung_2026-001_2026-06-15.pdf',
     )
     const germanPdf = await artifacts.readPdf(germanDownload)
     for (const text of scenario.expected.pdfText)
@@ -852,7 +853,7 @@ test('one prepared worker opens both languages offline and exports a real Englis
       await invoiceArchive.expectDetail('2026-001', locale)
       await page.reload()
       await invoiceArchive.expectDetail('2026-001', locale)
-      await invoiceArchive.expectVersions(2, 1)
+      await invoiceArchive.expectVersions(1)
     }
     expect(pageErrors).toEqual([])
     const offlineManifest = await controls.fetchResource(

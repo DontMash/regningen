@@ -14,6 +14,7 @@ import { invoicePdfCapability } from './pdf'
 import { downloadInvoicePdf } from './pdf-download'
 import { profileHistory } from './business-profile-query'
 import type { InvoiceArchive } from './invoice-archive-contract'
+import { getInvoiceLanguage } from '@/lib/invoice-language'
 
 // Browser access is deferred until an operation; composition also executes during SSR.
 let archive: InvoiceArchive | null = null
@@ -59,5 +60,6 @@ export const invoiceArchiveHooks = createInvoiceArchiveHooks({
     validation: businessValidation,
     loadProfileVersion: profileHistory.loadVersion,
     loadCurrentProfile: profileHistory.loadCurrent,
+    invoiceLanguage: getInvoiceLanguage,
   }),
 })
