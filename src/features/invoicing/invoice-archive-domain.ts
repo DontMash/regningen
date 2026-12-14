@@ -1,6 +1,7 @@
 import type { InvoiceDocument } from './generation-contract'
 import type {
   ArchiveFilter,
+  ArchiveListEntry,
   ContentHash,
   InvoiceArchive,
   InvoiceArchiveStorage,
@@ -44,7 +45,7 @@ export function computeNextNumber(
 }
 
 /** The later of the latest version's creation and the move to the trash. */
-export function lastActivity(record: InvoiceRecord): string {
+function lastActivity(record: InvoiceRecord): string {
   const latestVersion = record.versions.at(-1)
   return record.deletedAt && latestVersion
     ? record.deletedAt > latestVersion.createdAt
@@ -53,14 +54,10 @@ export function lastActivity(record: InvoiceRecord): string {
     : (record.deletedAt ?? latestVersion?.createdAt ?? '')
 }
 
-/**
- * The PDF filename of an archived version: the localized name for its number
- * (made filename-safe) and date, with "-vN" from the second version on.
- */
-export function archivedPdfFilename(
-  version: InvoiceVersion,
-  localizedName: (parts: { number: string; date: string }) => string,
-): string {
+export const archivedPdfFilename: InvoiceArchive['pdfFilename'] = (
+  version,
+  localizedName,
+) => {
   const { number, date } = version.invoice.draft
   const filename = localizedName({
     number: number.replace(/[^a-zA-Z0-9_-]/g, '_'),
@@ -78,6 +75,15 @@ export function createInvoiceArchive(
 ): InvoiceArchive {
   async function readAll(): Promise<InvoiceRecord[]> {
     return (await storage.load()) ?? []
+  }
+
+  /** Stores the records with one record replaced by its changed form. */
+  function saveReplacing(records: InvoiceRecord[], changed: InvoiceRecord) {
+    return storage.save(
+      records.map((entry) =>
+        entry.number === changed.number ? changed : entry,
+      ),
+    )
   }
 
   function latestVersion(record: InvoiceRecord): InvoiceVersion {
@@ -124,13 +130,11 @@ export function createInvoiceArchive(
         ...existing,
         versions: [...existing.versions, version],
       }
-      await storage.save(
-        records.map((entry) => (entry.number === number ? record : entry)),
-      )
+      await saveReplacing(records, record)
       return { status: 'created', kind: 'version', record, version }
     },
 
-    async list(filter: ArchiveFilter): Promise<InvoiceRecord[]> {
+    async list(filter: ArchiveFilter): Promise<ArchiveListEntry[]> {
       const records = await readAll()
       return records
         .filter((record) =>
@@ -138,8 +142,15 @@ export function createInvoiceArchive(
             ? record.deletedAt != null
             : record.deletedAt == null,
         )
-        .sort((a, b) => lastActivity(b).localeCompare(lastActivity(a)))
+        .map((record) => ({
+          record,
+          latest: latestVersion(record),
+          lastActivity: lastActivity(record),
+        }))
+        .sort((a, b) => b.lastActivity.localeCompare(a.lastActivity))
     },
+
+    pdfFilename: archivedPdfFilename,
 
     async get(number: string): Promise<InvoiceRecord | null> {
       return (
@@ -152,9 +163,7 @@ export function createInvoiceArchive(
       const existing = records.find((record) => record.number === number)
       if (!existing || existing.deletedAt != null) return existing ?? null
       const record: InvoiceRecord = { ...existing, deletedAt: now() }
-      await storage.save(
-        records.map((entry) => (entry.number === number ? record : entry)),
-      )
+      await saveReplacing(records, record)
       return record
     },
 
@@ -164,9 +173,7 @@ export function createInvoiceArchive(
       if (!existing || existing.deletedAt == null) return existing ?? null
       const record: InvoiceRecord = { ...existing }
       delete record.deletedAt
-      await storage.save(
-        records.map((entry) => (entry.number === number ? record : entry)),
-      )
+      await saveReplacing(records, record)
       return record
     },
 
@@ -196,9 +203,7 @@ export function createInvoiceArchive(
           entry === target ? { ...entry, issuedAt } : entry,
         ),
       }
-      await storage.save(
-        records.map((entry) => (entry.number === number ? record : entry)),
-      )
+      await saveReplacing(records, record)
       return record
     },
 

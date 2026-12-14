@@ -1,11 +1,4 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import type { ComponentProps } from 'react'
 import { cn } from 'cn'
 import { useTable } from '@tanstack/react-table'
@@ -78,7 +71,6 @@ import type {
   InvoicePdfDownload,
 } from './generation-contract'
 import { useInvoiceGeneration } from './invoice-generation-state'
-import type { InvoiceIssuance } from './invoice-generation-state'
 import type { InvoiceRecord } from './invoice-archive-contract'
 import type { createInvoiceArchiveHooks } from './invoice-archive-query'
 import {
@@ -89,7 +81,7 @@ import {
 } from '@tabler/icons-react'
 
 type InvoiceFieldName = keyof InvoiceDraft
-type IssueAction = 'create' | 'save'
+type SubmitAction = 'create' | 'save'
 type InvoiceErrors = Record<string, string>
 
 function InvoiceInput({
@@ -515,20 +507,11 @@ function InvoiceEditor({
     (state) => state,
   )
   const archiveOperations = archiveHooks.useArchiveOperations()
-  const issuance = useMemo<InvoiceIssuance>(
-    () => ({
-      recordCreation: (document, profileVersionId) =>
-        archiveOperations.recordCreation(document, profileVersionId),
-      markIssued: (number, version) =>
-        archiveOperations.markIssued(number, version),
-    }),
-    [archiveOperations],
-  )
   const { generate, archiveWithoutPdf, isGenerating, isSaving } =
     useInvoiceGeneration(
       generation,
       downloadPdf,
-      issuance,
+      archiveOperations,
       invoiceEditorState.getExportGeneration,
     )
   const [touched, setTouched] = useState<Set<string>>(() => new Set())
@@ -537,18 +520,15 @@ function InvoiceEditor({
   const [confirmReset, setConfirmReset] = useState(false)
   const [trashedCollision, setTrashedCollision] = useState<{
     record: InvoiceRecord
-    action: IssueAction
+    action: SubmitAction
   } | null>(null)
-  const existingRecordQuery = archiveHooks.useInvoiceRecord(draft.number.trim())
   const existingRecord =
-    existingRecordQuery.data && !existingRecordQuery.data.deletedAt
-      ? existingRecordQuery.data
-      : null
+    archiveHooks.useActiveInvoiceRecord(draft.number.trim()).data ?? null
   const [blocker, setBlocker] = useState<
     'profile' | 'storage' | 'changed' | null
   >(!profile ? 'profile' : storageError ? 'storage' : null)
   /** Create renders and downloads a PDF, then resets; Save only archives and keeps the draft. */
-  async function issue(action: IssueAction) {
+  async function submit(action: SubmitAction) {
     if (!profile || storageError || profileChanged) return
     const trashed = await archiveOperations.findTrashed(
       invoiceDraftStore.state.number.trim(),
@@ -561,7 +541,7 @@ function InvoiceEditor({
     await perform(action)
   }
 
-  async function perform(action: IssueAction) {
+  async function perform(action: SubmitAction) {
     if (!profile) return
     const working = invoiceDraftStore.state
     if (action === 'save') {
@@ -1128,7 +1108,7 @@ function InvoiceEditor({
           onSubmit={(event) => {
             event.preventDefault()
             event.stopPropagation()
-            void issue('create')
+            void submit('create')
           }}
         >
           <Button type="submit" disabled={submitDisabled}>
@@ -1138,7 +1118,7 @@ function InvoiceEditor({
             type="button"
             variant="outline"
             disabled={submitDisabled}
-            onClick={() => void issue('save')}
+            onClick={() => void submit('save')}
           >
             {saveLabel}
           </Button>
@@ -1165,7 +1145,7 @@ function InvoiceEditor({
             type="button"
             variant="outline"
             disabled={submitDisabled}
-            onClick={() => void issue('save')}
+            onClick={() => void submit('save')}
           >
             {saveLabel}
           </Button>

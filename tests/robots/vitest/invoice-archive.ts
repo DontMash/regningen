@@ -107,6 +107,13 @@ export class InvoiceArchiveRobot {
     await this.user.click(screen.getByRole('button', { name: 'Rechnungen' }))
   }
 
+  /** Loading into the editor navigates to the editor route. */
+  async expectEditorOpened() {
+    expect(
+      await screen.findByRole('heading', { name: 'Rechnungsseite geöffnet' }),
+    ).toBeInTheDocument()
+  }
+
   async expectMessage(message: string | RegExp) {
     expect(await screen.findByText(message)).toBeInTheDocument()
   }

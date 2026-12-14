@@ -229,13 +229,16 @@ describe('invoice archive domain', () => {
     await archive.recordCreation(await documentFor({ number: 'A-1' }), 'p1')
     await archive.recordCreation(await documentFor({ number: 'A-2' }), 'p1')
     await archive.softDelete('A-1')
-    expect((await archive.list('active')).map((r) => r.number)).toEqual(['A-2'])
-    expect((await archive.list('trash')).map((r) => r.number)).toEqual(['A-1'])
+    expect(
+      (await archive.list('active')).map((entry) => entry.record.number),
+    ).toEqual(['A-2'])
+    expect(
+      (await archive.list('trash')).map((entry) => entry.record.number),
+    ).toEqual(['A-1'])
     await archive.recordCreation(await documentFor({ number: 'A-3' }), 'p1')
-    expect((await archive.list('active')).map((r) => r.number)).toEqual([
-      'A-3',
-      'A-2',
-    ])
+    expect(
+      (await archive.list('active')).map((entry) => entry.record.number),
+    ).toEqual(['A-3', 'A-2'])
   })
 
   it('restores a soft-deleted record and keeps its versions', async () => {

@@ -14,8 +14,11 @@ import type {
 } from './generation-contract'
 import { InvoicePdfFailure } from './generation-contract'
 import { InvoiceArchiveFailure } from './invoice-archive-contract'
-import { archivedPdfFilename } from './invoice-archive-domain'
-import type { InvoiceRecord, RecordCreation } from './invoice-archive-contract'
+import type {
+  InvoiceArchive,
+  InvoiceRecord,
+  RecordCreation,
+} from './invoice-archive-contract'
 import { validationMessage } from './validation-feedback'
 import { toast } from '@/components/ui/toast'
 import * as m from '@/paraglide/messages'
@@ -48,12 +51,14 @@ export function pdfFailureMessage(error: unknown): string {
   }
 }
 
-export type InvoiceIssuance = {
+/** The archive operations Create and Save rely on. */
+export type InvoiceArchiveAccess = {
   recordCreation: (
     document: InvoiceDocument,
     profileVersionId: string,
   ) => Promise<RecordCreation>
   markIssued: (number: string, version: number) => Promise<InvoiceRecord | null>
+  pdfFilename: InvoiceArchive['pdfFilename']
 }
 
 function validationFailureMessages(result: InvalidInvoiceOutcome): string {
@@ -80,7 +85,7 @@ function archivedDescription(creation: RecordCreation): string {
 export function useInvoiceGeneration(
   generation: InvoiceGeneration,
   download: InvoicePdfDownload,
-  issuance: InvoiceIssuance,
+  archive: InvoiceArchiveAccess,
   getExportGeneration: () => number = unchangedExportGeneration,
 ) {
   const [isGenerating, setIsGenerating] = useState(false)
@@ -163,17 +168,14 @@ export function useInvoiceGeneration(
       })
       return 'failed'
     }
-    const creation = await issuance.recordCreation(result.document, profile.id)
+    const creation = await archive.recordCreation(result.document, profile.id)
     return { document: result.document, creation }
   }
 
   /** A delivered PDF stays delivered; a failure to record that is reported, never hidden. */
   async function markIssued(creation: RecordCreation) {
     try {
-      await issuance.markIssued(
-        creation.record.number,
-        creation.version.version,
-      )
+      await archive.markIssued(creation.record.number, creation.version.version)
     } catch (error) {
       if (!(error instanceof InvoiceArchiveFailure)) throw error
       toast.add({
@@ -205,7 +207,7 @@ export function useInvoiceGeneration(
         const { document, creation } = archived
         const bytes = await generation.render(document)
         if (!current()) return 'canceled'
-        const filename = archivedPdfFilename(creation.version, (parts) =>
+        const filename = archive.pdfFilename(creation.version, (parts) =>
           m.pdf_filename(parts, { locale: language }),
         )
         download(bytes, filename)

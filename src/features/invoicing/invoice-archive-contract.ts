@@ -77,13 +77,22 @@ export interface InvoiceArchive {
     document: InvoiceDocument,
     profileVersionId: string,
   ) => Promise<RecordCreation>
-  list: (filter: ArchiveFilter) => Promise<InvoiceRecord[]>
+  /** Records with their latest version, most recent activity first. */
+  list: (filter: ArchiveFilter) => Promise<ArchiveListEntry[]>
   get: (number: string) => Promise<InvoiceRecord | null>
   softDelete: (number: string) => Promise<InvoiceRecord | null>
   restore: (number: string) => Promise<InvoiceRecord | null>
   deletePermanently: (number: string) => Promise<boolean>
   /** Records the first PDF of a version; later calls and unknown versions change nothing. */
   markIssued: (number: string, version: number) => Promise<InvoiceRecord | null>
+  /**
+   * The PDF filename of an archived version: the localized name for its number
+   * (made filename-safe) and date, with "-vN" from the second version on.
+   */
+  pdfFilename: (
+    version: InvoiceVersion,
+    localizedName: (parts: { number: string; date: string }) => string,
+  ) => string
   /** Next free number derived from the highest numeric suffix across active and trashed records. */
   nextNumber: (maxLength: number) => Promise<string | null>
 }

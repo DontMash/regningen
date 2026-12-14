@@ -2,7 +2,6 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type {
   ArchiveFilter,
-  ArchiveListEntry,
   ArchiveVersionDownload,
   InvoiceArchive,
   InvoiceRecord,
@@ -13,7 +12,6 @@ import { InvoiceArchiveFailure } from './invoice-archive-contract'
 import type { InvoiceDocument } from './generation-contract'
 import { ProfileFailure } from './profile-contract'
 import { pdfFailureMessage } from './invoice-generation-state'
-import { lastActivity } from './invoice-archive-domain'
 import { subscribeToApplicationReset } from '@/lib/application-reset-generation'
 import { toast } from '@/components/ui/toast'
 import * as m from '@/paraglide/messages'
@@ -74,13 +72,6 @@ export function createInvoiceArchiveHooks({
       networkMode: 'always',
       queryKey: [...INVOICE_ARCHIVE_QUERY_KEY, 'list', filter],
       queryFn: () => archive.list(filter),
-      select: (records): ArchiveListEntry[] =>
-        records.flatMap((record) => {
-          const latest = record.versions.at(-1)
-          return latest
-            ? [{ record, latest, lastActivity: lastActivity(record) }]
-            : []
-        }),
       enabled: hydrated,
       staleTime: Infinity,
       retry: false,
@@ -100,6 +91,20 @@ export function createInvoiceArchiveHooks({
   }
 
   /** The suggested number for a fresh invoice; kept current by archive invalidation. */
+  /** The record holding this number unless it is in the trash. */
+  function useActiveInvoiceRecord(number: string) {
+    const hydrated = useArchiveReady()
+    return useQuery({
+      networkMode: 'always',
+      queryKey: [...INVOICE_ARCHIVE_QUERY_KEY, 'record', number],
+      queryFn: () => archive.get(number),
+      select: (record) => (record && !record.deletedAt ? record : null),
+      enabled: hydrated && number.trim() !== '',
+      staleTime: Infinity,
+      retry: false,
+    })
+  }
+
   function useNextInvoiceNumber() {
     const hydrated = useArchiveReady()
     return useQuery({
@@ -142,6 +147,7 @@ export function createInvoiceArchiveHooks({
         await invalidate()
         return outcome
       },
+      pdfFilename: archive.pdfFilename,
       /**
        * The trashed record holding this number, which must be restored before
        * reuse; 'failed' once an unreadable archive has been reported.
@@ -225,6 +231,7 @@ export function createInvoiceArchiveHooks({
     useVersionDownload,
     useInvoiceArchive,
     useInvoiceRecord,
+    useActiveInvoiceRecord,
     useNextInvoiceNumber,
     useArchiveOperations,
   }

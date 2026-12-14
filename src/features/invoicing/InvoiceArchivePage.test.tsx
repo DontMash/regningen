@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest'
-import { cleanup, screen } from '@testing-library/react'
+import { cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import InvoiceArchivePage from './invoice-archive-page-composition'
@@ -155,9 +155,7 @@ describe('invoice archive list', () => {
     ).toEqual([false, true])
 
     await archive.requestRowAction('2026-001', 'load')
-    expect(
-      await screen.findByRole('heading', { name: 'Rechnungsseite geöffnet' }),
-    ).toBeInTheDocument()
+    await archive.expectEditorOpened()
     expect(invoiceDraftStore.state.number).toBe('2026-001')
     expect(invoiceDraftStore.state.subject).toBe('Geändert')
     expect(invoiceDraftStore.state.date).toBe('2026-06-15')

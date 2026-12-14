@@ -113,7 +113,6 @@
   "invoice_archive_ssr": "The invoice archive is unavailable during SSR.",
   "invoice_archive_reset_before_save": "The application was reset. Reload the page before saving the archive.",
   "invoice_archive_reset_during_save": "The application was reset while saving.",
-  "invoice_archive_reset_before_delete": "The application was reset. Reload the page before deleting the archive.",
   "invoice_number_exists_hint": "This number already exists as version {version}. Creating again appends a new version only if the content changed.",
   "invoice_number_trashed_title": "Number {number} is in the trash",
   "invoice_number_trashed_description": "A trashed invoice with this number exists. Restore it now and append a new version if the content changed, or cancel.",

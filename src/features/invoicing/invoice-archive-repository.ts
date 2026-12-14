@@ -21,10 +21,7 @@ function browserStorage<T>(operation: () => T): T {
   }
 }
 
-export type InvoiceArchiveLocalStorage = Pick<
-  Storage,
-  'getItem' | 'setItem' | 'removeItem'
->
+export type InvoiceArchiveLocalStorage = Pick<Storage, 'getItem' | 'setItem'>
 
 const lineSchema = z
   .object({
@@ -162,15 +159,6 @@ export function createInvoiceArchiveRepository(
           'reset',
           m.invoice_archive_reset_during_save(),
         )
-    },
-
-    async deleteArchive(generation = getGeneration()): Promise<void> {
-      if (generation !== getGeneration())
-        throw new InvoiceArchiveFailure(
-          'reset',
-          m.invoice_archive_reset_before_delete(),
-        )
-      browserStorage(() => storage.removeItem(INVOICE_ARCHIVE_STORAGE_KEY))
     },
   }
 }

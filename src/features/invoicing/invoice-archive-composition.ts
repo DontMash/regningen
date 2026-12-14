@@ -1,4 +1,7 @@
-import { createInvoiceArchive } from './invoice-archive-domain'
+import {
+  archivedPdfFilename,
+  createInvoiceArchive,
+} from './invoice-archive-domain'
 import {
   createBrowserInvoiceArchiveRepository,
   INVOICE_ARCHIVE_STORAGE_KEY,
@@ -33,6 +36,7 @@ export const invoiceArchive: InvoiceArchive = {
   markIssued: (number, version) =>
     openBrowserArchive().markIssued(number, version),
   nextNumber: (maxLength) => openBrowserArchive().nextNumber(maxLength),
+  pdfFilename: archivedPdfFilename,
 }
 
 function subscribeToArchiveStorage(listener: () => void) {

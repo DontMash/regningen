@@ -113,7 +113,6 @@
   "invoice_archive_ssr": "Das Rechnungsarchiv ist während SSR nicht verfügbar.",
   "invoice_archive_reset_before_save": "Die Anwendung wurde zurückgesetzt. Bitte die Seite neu laden, bevor das Archiv gespeichert wird.",
   "invoice_archive_reset_during_save": "Die Anwendung wurde während des Speicherns zurückgesetzt.",
-  "invoice_archive_reset_before_delete": "Die Anwendung wurde zurückgesetzt. Bitte die Seite neu laden, bevor das Archiv gelöscht wird.",
   "invoice_number_exists_hint": "Diese Nummer existiert bereits als Version {version}. Erneutes Erstellen hängt nur dann eine neue Version an, wenn sich der Inhalt geändert hat.",
   "invoice_number_trashed_title": "Nummer {number} liegt im Papierkorb",
   "invoice_number_trashed_description": "Es existiert eine gelöschte Rechnung mit dieser Nummer. Jetzt wiederherstellen und bei geändertem Inhalt eine neue Version anhängen, oder abbrechen.",

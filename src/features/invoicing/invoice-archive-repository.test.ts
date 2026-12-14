@@ -110,7 +110,6 @@ describe('local invoice archive repository', () => {
       setItem: () => {
         throw new Error('quota exceeded')
       },
-      removeItem: () => {},
     })
     await expect(failing.save([])).rejects.toThrow('quota exceeded')
   })
@@ -144,19 +143,15 @@ describe('local invoice archive repository', () => {
     await expect(repository.save([], 'before-reset')).rejects.toMatchObject({
       reason: 'reset',
     })
-    await expect(
-      repository.deleteArchive('before-reset'),
-    ).rejects.toMatchObject({ reason: 'reset' })
     await repository.save([createRecord('2026-002')], generation)
     expect((await repository.load())?.map((r) => r.number)).toEqual([
       '2026-002',
     ])
   })
 
-  it('detects a reset during save and deletes only the archive key', async () => {
+  it('detects a reset during save', async () => {
     let generation = 'current'
     const storage = createStorage()
-    storage.setItem('theme', 'dark')
     const repository = createInvoiceArchiveRepository(
       {
         getItem: storage.getItem,
@@ -164,18 +159,12 @@ describe('local invoice archive repository', () => {
           storage.setItem(key, value)
           generation = 'reset-during-save'
         },
-        removeItem: storage.removeItem,
       },
       () => generation,
     )
     await expect(repository.save([])).rejects.toMatchObject({
       reason: 'reset',
     })
-    const plain = createInvoiceArchiveRepository(storage)
-    await plain.save([createRecord()])
-    await plain.deleteArchive()
-    expect(await plain.load()).toBeNull()
-    expect(storage.getItem('theme')).toBe('dark')
   })
 
   it('is available only in a browser environment', () => {

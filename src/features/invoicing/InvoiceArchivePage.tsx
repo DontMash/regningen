@@ -64,6 +64,7 @@ export default function InvoiceArchivePage({
   )
   const load = useLoadIntoEditor(editor)
   const query = archiveHooks.useInvoiceArchive(view)
+  // Loading compares the working draft with a fresh one, whose number comes from this query.
   archiveHooks.useNextInvoiceNumber()
   const operations = archiveHooks.useArchiveOperations()
   const downloadVersion = archiveHooks.useVersionDownload()

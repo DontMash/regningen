@@ -82,11 +82,13 @@ function VersionCard({
           <span>
             {m.archive_hash_label()}: {version.contentHash.slice(0, 12)}
           </span>
-          <span>
-            {profile
-              ? m.archive_profile_version({ name: profile.businessName })
-              : m.archive_profile_missing()}
-          </span>
+          {profile === undefined ? null : (
+            <span>
+              {profile
+                ? m.archive_profile_version({ name: profile.businessName })
+                : m.archive_profile_missing()}
+            </span>
+          )}
           <span>
             {m.archive_language()}:{' '}
             {version.language === 'de'
@@ -212,6 +214,7 @@ export default function InvoiceDetailPage({
   useProfileVersion,
 }: { number: string } & InvoiceDetailPageDependencies) {
   const query = archiveHooks.useInvoiceRecord(number)
+  // Loading compares the working draft with a fresh one, whose number comes from this query.
   archiveHooks.useNextInvoiceNumber()
   const load = useLoadIntoEditor(editor)
   const downloadVersion = archiveHooks.useVersionDownload()
