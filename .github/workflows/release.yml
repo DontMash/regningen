@@ -35,11 +35,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: pnpm/action-setup@v6
-        with:
-          version: 11.25.0
       - uses: actions/setup-node@v6
         with:
-          node-version: 26.8.1
+          node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Authorize exact merged candidate
@@ -114,11 +112,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: pnpm/action-setup@v6
-        with:
-          version: 11.25.0
       - uses: actions/setup-node@v6
         with:
-          node-version: 26.8.1
+          node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - uses: actions/download-artifact@v4

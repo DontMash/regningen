@@ -251,6 +251,8 @@ async function publish(identity: ReleaseIdentity) {
         '--tag',
         reference,
         '--build-arg',
+        `NODE_VERSION=${readFileSync('.node-version', 'utf8').trim()}`,
+        '--build-arg',
         `SOURCE=https://github.com/${repository}`,
         '--build-arg',
         `VERSION=${identity.version}`,

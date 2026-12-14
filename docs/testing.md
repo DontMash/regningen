@@ -6,7 +6,7 @@ This guide is the source of truth for test architecture and contribution. Packag
 
 Ordinary PRs and pushes use `.github/workflows/validate.yml`: `pnpm format`, `pnpm lint`, `pnpm typecheck`, `pnpm build`, and `pnpm test:coverage`. Preserve coverage thresholds and localization prerequisites. Routine validation, including preparation-PR updates, does not install Playwright browsers/system dependencies or run browser tests.
 
-The post-merge `.github/workflows/release.yml` validates the exact authorized merged release commit with those checks **and** `pnpm test:e2e` before any publication. An unrelated failed PR does not block another candidate that passes its own gates. No skip-validation option or production browser suite replaces this release gate. Node 26.8.1 and pnpm 11.25.0 are pinned; dependency installation is frozen. Lighthouse/vitals remains separate, not part of this initial CI gate.
+The post-merge `.github/workflows/release.yml` validates the exact authorized merged release commit with those checks **and** `pnpm test:e2e` before any publication. An unrelated failed PR does not block another candidate that passes its own gates. No skip-validation option or production browser suite replaces this release gate. Node (`.node-version`) and pnpm (`packageManager` in `package.json`) are pinned; dependency installation is frozen. Lighthouse/vitals remains separate, not part of this initial CI gate.
 
 CI executes build and tests directly, without a network-isolation wrapper, and does not enforce outbound network isolation during test execution. Dependency/browser/system setup downloads, container base-image retrieval/publication, GitHub operations, and bounded public HTTPS release observation are ordinary runner network uses.
 

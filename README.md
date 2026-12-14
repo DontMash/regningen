@@ -10,7 +10,7 @@ This project provides an invoice-generation workflow, not a guarantee of complia
 
 ## Development
 
-Use the delivery toolchain's pinned Node.js 26.8.1 and pnpm 11.25.0, then run these commands from the project directory:
+Use the delivery toolchain's pinned Node.js (`.node-version`) and pnpm (`packageManager` in `package.json`), then run these commands from the project directory:
 
 ```bash
 pnpm install
