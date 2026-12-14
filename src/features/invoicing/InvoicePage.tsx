@@ -73,12 +73,7 @@ import type {
 import { useInvoiceGeneration } from './invoice-generation-state'
 import type { InvoiceRecord } from './invoice-archive-contract'
 import type { createInvoiceArchiveHooks } from './invoice-archive-query'
-import {
-  IconArchive,
-  IconCalendar,
-  IconPlus,
-  IconTrash,
-} from '@tabler/icons-react'
+import { IconCalendar, IconPlus, IconTrash } from '@tabler/icons-react'
 
 type InvoiceFieldName = keyof InvoiceDraft
 type SubmitAction = 'create' | 'save'
@@ -686,13 +681,6 @@ function InvoiceEditor({
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Link
-              to="/invoices"
-              className={buttonVariants({ variant: 'outline' })}
-            >
-              <IconArchive data-icon="inline-start" />
-              {m.archive_link()}
-            </Link>
             <Button type="button" variant="outline" onClick={startNewInvoice}>
               <IconPlus data-icon="inline-start" />
               {m.invoice_new()}

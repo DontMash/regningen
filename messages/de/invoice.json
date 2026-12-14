@@ -122,7 +122,6 @@
   "invoice_archived_version": "Rechnung wurde als neue Version {version} archiviert.",
   "invoice_archived_unchanged": "Diese Rechnung ist bereits als Version {version} archiviert. Es wurde keine neue Version angelegt.",
   "invoice_archive_failed": "Archivierung fehlgeschlagen",
-  "archive_link": "Rechnungsarchiv",
   "archive_title": "Rechnungsarchiv",
   "archive_intro": "Alle erstellten Rechnungen mit ihren Versionen, lokal im Browser gespeichert.",
   "archive_loading": "Archiv wird lokal geladen …",

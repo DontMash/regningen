@@ -122,7 +122,6 @@
   "invoice_archived_version": "Invoice archived as new version {version}.",
   "invoice_archived_unchanged": "This invoice is already archived as version {version}. No new version was created.",
   "invoice_archive_failed": "Archiving failed",
-  "archive_link": "Invoice archive",
   "archive_title": "Invoice archive",
   "archive_intro": "Every created invoice with its versions, stored locally in the browser.",
   "archive_loading": "Loading the archive locally …",
