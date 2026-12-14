@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { getApplicationResetGeneration } from '@/lib/application-reset-generation'
 
 import type {
-  BusinessProfileDraft,
   EntryLanguage,
   InvoiceValidationInput,
 } from './validation-contract'
+import type { BusinessProfileVersion } from './profile-contract'
 import type {
   InvalidInvoiceOutcome,
   InvoiceDocument,
@@ -52,7 +52,6 @@ export type InvoiceIssuance = {
     document: InvoiceDocument,
     profileVersionId: string,
   ) => Promise<RecordCreation>
-  currentProfileVersionId: () => Promise<string | null>
   markIssued: (number: string, version: number) => Promise<InvoiceRecord | null>
 }
 
@@ -116,7 +115,7 @@ export function useInvoiceGeneration(
   }
 
   async function generate(
-    profile: BusinessProfileDraft,
+    profile: BusinessProfileVersion,
     invoice: InvoiceValidationInput,
     language: EntryLanguage,
   ) {
@@ -135,18 +134,13 @@ export function useInvoiceGeneration(
     try {
       return await runPwaCriticalOperation(async () => {
         const result = await generation.generate(
-          profile,
+          profile.profile,
           invoice,
           language,
           issuance
             ? {
                 onValidated: async (document) => {
-                  const profileVersionId =
-                    (await issuance.currentProfileVersionId()) ?? ''
-                  creation = await issuance.recordCreation(
-                    document,
-                    profileVersionId,
-                  )
+                  creation = await issuance.recordCreation(document, profile.id)
                 },
               }
             : undefined,
@@ -207,7 +201,7 @@ export function useInvoiceGeneration(
   }
 
   async function archiveWithoutPdf(
-    profile: BusinessProfileDraft,
+    profile: BusinessProfileVersion,
     invoice: InvoiceValidationInput,
     language: EntryLanguage,
   ) {
@@ -227,7 +221,11 @@ export function useInvoiceGeneration(
     setFailure(null)
     try {
       return await runPwaCriticalOperation(async () => {
-        const result = await generation.validate(profile, invoice, language)
+        const result = await generation.validate(
+          profile.profile,
+          invoice,
+          language,
+        )
         if (!current()) return 'canceled' as const
         if (result.status === 'invalid') {
           setFailure(result)
@@ -238,11 +236,9 @@ export function useInvoiceGeneration(
           })
           return 'failed' as const
         }
-        const profileVersionId =
-          (await issuance.currentProfileVersionId()) ?? ''
         const creation = await issuance.recordCreation(
           result.document,
-          profileVersionId,
+          profile.id,
         )
         if (!current()) return 'canceled' as const
         toast.add({

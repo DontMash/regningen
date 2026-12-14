@@ -74,9 +74,9 @@ function SettingsShortcut({ onClick }: { onClick?: () => void }) {
 }
 
 export default function Header() {
-  const { data: profile } = useBusinessProfile()
+  const { data: currentProfile } = useBusinessProfile()
   useProfileStorageSync()
-  const businessName = profile?.businessName.trim()
+  const businessName = currentProfile?.profile.businessName.trim()
   const [menuOpen, setMenuOpen] = useState(false)
   const closeFocus = useRef<'trigger' | 'content' | 'none'>('trigger')
   const drawerContent = useRef<HTMLDivElement>(null)

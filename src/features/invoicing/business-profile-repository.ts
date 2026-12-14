@@ -1,5 +1,6 @@
 import { z } from '@/lib/validation'
 import { ProfileFailure } from './profile-contract'
+import type { BusinessProfileVersion } from './profile-contract'
 import * as m from '@/paraglide/messages'
 import type { BusinessProfileDraft } from './validation-contract'
 import {
@@ -58,12 +59,6 @@ const backupSchema = z
   })
   .strict()
 
-export type ProfileVersion = {
-  id: string
-  createdAt: string
-  profile: BusinessProfileDraft
-}
-
 const profileVersionSchema = z
   .object({
     id: z.string(),
@@ -72,11 +67,25 @@ const profileVersionSchema = z
   })
   .strict()
 
-const storedProfileSchema = backupSchema.extend({
-  resetGeneration: z.string().optional(),
-  profileVersions: z.array(profileVersionSchema).optional(),
-  currentProfileVersionId: z.string().optional(),
-})
+/** The current profile is one of the stored versions; deletion clears only the pointer. */
+const storedProfileSchema = z
+  .object({
+    format: z.literal(BACKUP_FORMAT),
+    version: z.literal(BACKUP_VERSION),
+    resetGeneration: z.string().optional(),
+    profileVersions: z.array(profileVersionSchema),
+    currentVersionId: z.string().optional(),
+  })
+  .strict()
+  .refine(
+    (envelope) =>
+      envelope.currentVersionId === undefined ||
+      envelope.profileVersions.some(
+        (version) => version.id === envelope.currentVersionId,
+      ),
+  )
+
+type StoredProfile = z.infer<typeof storedProfileSchema>
 
 function createBackup(profile: BusinessProfileDraft) {
   return {
@@ -86,7 +95,7 @@ function createBackup(profile: BusinessProfileDraft) {
   } as const
 }
 
-function readBackup(text: string, stored = false) {
+function decode<T>(text: string, schema: z.ZodType<T>): T {
   let decoded: unknown
 
   try {
@@ -98,9 +107,7 @@ function readBackup(text: string, stored = false) {
     )
   }
 
-  const result = (stored ? storedProfileSchema : backupSchema).safeParse(
-    decoded,
-  )
+  const result = schema.safeParse(decoded)
   if (!result.success) {
     throw new InvalidBusinessProfileBackupError(
       m.profile_backup_invalid_format(),
@@ -112,106 +119,97 @@ function readBackup(text: string, stored = false) {
 }
 
 export function parseBusinessProfileBackup(text: string): BusinessProfileDraft {
-  return readBackup(text).profile
+  return decode(text, backupSchema).profile
 }
 
 export function createBusinessProfileRepository(
   storage: BusinessProfileStorage,
   getGeneration: () => string = getApplicationResetGeneration,
 ) {
-  function loadStored(): z.infer<typeof storedProfileSchema> | null {
+  /** Only an envelope of the current reset generation counts; older ones read as empty. */
+  function loadStored(generation = getGeneration()): StoredProfile | null {
     const text = browserStorage(() =>
       storage.getItem(BUSINESS_PROFILE_STORAGE_KEY),
     )
     if (text === null) return null
-    return readBackup(text, true)
-  }
-
-  function currentGeneration(): string {
-    return getGeneration()
-  }
-
-  function isOfGeneration(
-    envelope: z.infer<typeof storedProfileSchema> | null,
-    generation: string,
-  ): envelope is z.infer<typeof storedProfileSchema> {
-    return (
-      envelope !== null &&
-      (envelope.resetGeneration ?? INITIAL_APPLICATION_RESET_GENERATION) ===
-        generation
-    )
-  }
-
-  function loadProfile(): BusinessProfileDraft | null {
-    const envelope = loadStored()
-    return isOfGeneration(envelope, currentGeneration())
-      ? envelope.profile
+    const envelope = decode(text, storedProfileSchema)
+    return (envelope.resetGeneration ??
+      INITIAL_APPLICATION_RESET_GENERATION) === generation
+      ? envelope
       : null
   }
 
+  function writeStored(envelope: StoredProfile) {
+    browserStorage(() =>
+      storage.setItem(BUSINESS_PROFILE_STORAGE_KEY, JSON.stringify(envelope)),
+    )
+  }
+
+  function loadCurrent(): BusinessProfileVersion | null {
+    const envelope = loadStored()
+    return (
+      envelope?.profileVersions.find(
+        (version) => version.id === envelope.currentVersionId,
+      ) ?? null
+    )
+  }
+
   return {
-    async loadProfile(): Promise<BusinessProfileDraft | null> {
-      return loadProfile()
+    /** The current profile together with the id of the version it was saved as. */
+    async loadProfile(): Promise<BusinessProfileVersion | null> {
+      return loadCurrent()
     },
 
     async saveProfile(
       profile: BusinessProfileDraft,
       generation = getGeneration(),
-    ): Promise<void> {
+    ): Promise<BusinessProfileVersion> {
       const normalized = businessProfileDraftSchema.parse(profile)
-      if (generation !== currentGeneration())
+      if (generation !== getGeneration())
         throw new ProfileFailure('reset', m.profile_reset_before_save())
-      const stored = loadStored()
-      const previousVersions = isOfGeneration(stored, generation)
-        ? (stored.profileVersions ?? [])
-        : []
-      const version: ProfileVersion = {
+      const previousVersions = loadStored(generation)?.profileVersions ?? []
+      const version: BusinessProfileVersion = {
         id: crypto.randomUUID(),
         createdAt: new Date().toISOString(),
         profile: normalized,
       }
-      browserStorage(() =>
-        storage.setItem(
-          BUSINESS_PROFILE_STORAGE_KEY,
-          JSON.stringify({
-            ...createBackup(normalized),
-            resetGeneration: generation,
-            profileVersions: [...previousVersions, version],
-            currentProfileVersionId: version.id,
-          }),
-        ),
-      )
-      if (generation !== currentGeneration())
+      writeStored({
+        format: BACKUP_FORMAT,
+        version: BACKUP_VERSION,
+        resetGeneration: generation,
+        profileVersions: [...previousVersions, version],
+        currentVersionId: version.id,
+      })
+      if (generation !== getGeneration())
         throw new ProfileFailure('reset', m.profile_reset_during_save())
+      return version
     },
 
     async exportProfile(): Promise<string> {
-      const profile = loadProfile()
-      if (profile === null) {
+      const current = loadCurrent()
+      if (current === null) {
         throw new ProfileFailure('missing', m.profile_backup_missing())
       }
-      return JSON.stringify(createBackup(profile), null, 2)
+      return JSON.stringify(createBackup(current.profile), null, 2)
     },
 
+    /** Clears the current profile; its versions stay for archived invoices until a reset. */
     async deleteProfile(generation = getGeneration()): Promise<void> {
-      if (generation !== currentGeneration())
+      if (generation !== getGeneration())
         throw new ProfileFailure('reset', m.profile_reset_before_delete())
-      browserStorage(() => storage.removeItem(BUSINESS_PROFILE_STORAGE_KEY))
+      const envelope = loadStored(generation)
+      if (!envelope || envelope.profileVersions.length === 0) {
+        browserStorage(() => storage.removeItem(BUSINESS_PROFILE_STORAGE_KEY))
+        return
+      }
+      writeStored({ ...envelope, currentVersionId: undefined })
     },
 
     async loadProfileVersion(id: string): Promise<BusinessProfileDraft | null> {
-      const envelope = loadStored()
-      if (!isOfGeneration(envelope, currentGeneration())) return null
       return (
-        envelope.profileVersions?.find((version) => version.id === id)
+        loadStored()?.profileVersions.find((version) => version.id === id)
           ?.profile ?? null
       )
-    },
-
-    async currentProfileVersionId(): Promise<string | null> {
-      const envelope = loadStored()
-      if (!isOfGeneration(envelope, currentGeneration())) return null
-      return envelope.currentProfileVersionId ?? null
     },
   }
 }

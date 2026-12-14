@@ -28,7 +28,10 @@ import { initializeInvoiceDraftPersistence } from './invoice-draft'
 import { nextInvoiceNumberStore } from './invoice-archive-query'
 import { createBusinessProfileRepository } from './business-profile-repository'
 import { businessProfileStorageStatus } from './business-profile-storage-status'
-import { saveBusinessProfile } from '../../../tests/support/vitest/business-profile'
+import {
+  saveBusinessProfile,
+  profileDraftOf,
+} from '../../../tests/support/vitest/business-profile'
 import {
   disposeTestRouters,
   renderAtRoute,
@@ -725,7 +728,9 @@ describe('invoice editor', () => {
 
     const savedProfile = await createBusinessProfileRepository(
       window.localStorage,
-    ).loadProfile()
+    )
+      .loadProfile()
+      .then(profileDraftOf)
     expect(savedProfile).toEqual(profile)
   })
 })

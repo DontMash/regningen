@@ -229,12 +229,8 @@ describe('invoice archive list', () => {
 
 describe('invoice detail', () => {
   it('shows every version newest-first with hash and profile name, and downloads a version', async () => {
-    await createBusinessProfileRepository(localStorage).saveProfile(profile)
-    const id =
-      await createBusinessProfileRepository(
-        localStorage,
-      ).currentProfileVersionId()
-    expect(id).not.toBeNull()
+    const { id } =
+      await createBusinessProfileRepository(localStorage).saveProfile(profile)
     const archive = createInvoiceArchive(
       createRepositoryArchiveStorage(
         createInvoiceArchiveRepository(localStorage),
@@ -242,8 +238,8 @@ describe('invoice detail', () => {
       sha256ContentHash,
       () => '2026-06-15T10:00:00.000Z',
     )
-    await archive.recordCreation(documentFor('2026-001'), id!)
-    await archive.recordCreation(documentFor('2026-001', 'Geändert'), id!)
+    await archive.recordCreation(documentFor('2026-001'), id)
+    await archive.recordCreation(documentFor('2026-001', 'Geändert'), id)
 
     const user = userEvent.setup()
     const createObjectURL = vi.fn(() => 'blob:detail')

@@ -90,7 +90,7 @@ export default function BusinessProfilePage() {
 
   return (
     <ProfileEditor
-      profile={profileQuery.data ?? null}
+      profile={profileQuery.data?.profile ?? null}
       retryProfileRead={async () => (await profileQuery.refetch()).isSuccess}
     />
   )

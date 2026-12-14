@@ -18,7 +18,10 @@ import {
   renderAtRoute,
 } from '../../../tests/support/vitest/render'
 
-import { saveBusinessProfile } from '../../../tests/support/vitest/business-profile'
+import {
+  saveBusinessProfile,
+  profileDraftOf,
+} from '../../../tests/support/vitest/business-profile'
 import {
   confirmDiscardProfileChanges,
   hasUnsavedProfileChanges,
@@ -92,7 +95,9 @@ describe('business profile settings', () => {
       'Profilsicherung geladen. Bitte Profil speichern.',
     )
     expect(
-      await createBusinessProfileRepository(window.localStorage).loadProfile(),
+      await createBusinessProfileRepository(window.localStorage)
+        .loadProfile()
+        .then(profileDraftOf),
     ).toBeNull()
   })
 
@@ -147,9 +152,9 @@ describe('business profile settings', () => {
         'Die Profilsicherung konnte nicht importiert werden.',
       )
       expect(
-        await createBusinessProfileRepository(
-          window.localStorage,
-        ).loadProfile(),
+        await createBusinessProfileRepository(window.localStorage)
+          .loadProfile()
+          .then(profileDraftOf),
       ).toEqual(saved)
     },
   )
@@ -229,9 +234,9 @@ describe('business profile settings', () => {
               : 'Working business',
         )
       expect(
-        await createBusinessProfileRepository(
-          window.localStorage,
-        ).loadProfile(),
+        await createBusinessProfileRepository(window.localStorage)
+          .loadProfile()
+          .then(profileDraftOf),
       ).toEqual(
         action === 'delete' || action === 'reset'
           ? null
@@ -263,9 +268,9 @@ describe('business profile settings', () => {
       )
       businessProfile.expectNoNotice('Reading profile backup …')
       expect(
-        await createBusinessProfileRepository(
-          window.localStorage,
-        ).loadProfile(),
+        await createBusinessProfileRepository(window.localStorage)
+          .loadProfile()
+          .then(profileDraftOf),
       ).toBeNull()
       overwriteGetLocale(() => 'de')
       // A further upload causes a render in the current locale and remains editable.
@@ -296,7 +301,9 @@ describe('business profile settings', () => {
       'Profile backup loaded. Please save the profile.',
     )
     expect(
-      await createBusinessProfileRepository(window.localStorage).loadProfile(),
+      await createBusinessProfileRepository(window.localStorage)
+        .loadProfile()
+        .then(profileDraftOf),
     ).toBeNull()
   })
 
@@ -321,7 +328,9 @@ describe('business profile settings', () => {
     )
     businessProfile.expectProfileValues(profile)
     expect(
-      await createBusinessProfileRepository(window.localStorage).loadProfile(),
+      await createBusinessProfileRepository(window.localStorage)
+        .loadProfile()
+        .then(profileDraftOf),
     ).toEqual(profile)
     expect(hasUnsavedProfileChanges()).toBe(false)
   })
@@ -374,7 +383,9 @@ describe('business profile settings', () => {
       await businessProfile.expectNotice(message)
     }
     expect(
-      await createBusinessProfileRepository(window.localStorage).loadProfile(),
+      await createBusinessProfileRepository(window.localStorage)
+        .loadProfile()
+        .then(profileDraftOf),
     ).toEqual(profile)
     expect(hasUnsavedProfileChanges()).toBe(false)
   })
@@ -411,7 +422,9 @@ describe('business profile settings', () => {
 
     await businessProfile.expectNotice('Profile saved.')
     expect(
-      await createBusinessProfileRepository(window.localStorage).loadProfile(),
+      await createBusinessProfileRepository(window.localStorage)
+        .loadProfile()
+        .then(profileDraftOf),
     ).toEqual({ ...profile, businessName: 'Neue Eingabe' })
     expect(hasUnsavedProfileChanges()).toBe(false)
   })
@@ -483,7 +496,9 @@ describe('business profile settings', () => {
       'Profile backup loaded. Please save the profile.',
     )
     expect(
-      await createBusinessProfileRepository(window.localStorage).loadProfile(),
+      await createBusinessProfileRepository(window.localStorage)
+        .loadProfile()
+        .then(profileDraftOf),
     ).toBeNull()
     expect(hasUnsavedProfileChanges()).toBe(true)
   })
@@ -504,7 +519,9 @@ describe('business profile settings', () => {
     )
     await businessProfile.expectNotice('Cancel')
     expect(
-      await createBusinessProfileRepository(window.localStorage).loadProfile(),
+      await createBusinessProfileRepository(window.localStorage)
+        .loadProfile()
+        .then(profileDraftOf),
     ).toEqual(profile)
   })
 
@@ -538,7 +555,9 @@ describe('business profile settings', () => {
       "The Business Profile could not be saved or read locally. Invoicing is blocked. Check the browser's storage settings and try saving again. Your changes remain in this form; there is no need to reload the page. For read or deletion problems, check storage again without saving changes.",
     )
     expect(
-      await createBusinessProfileRepository(window.localStorage).loadProfile(),
+      await createBusinessProfileRepository(window.localStorage)
+        .loadProfile()
+        .then(profileDraftOf),
     ).toEqual(profile)
     expect(hasUnsavedProfileChanges()).toBe(true)
   })
@@ -560,7 +579,9 @@ describe('business profile settings', () => {
       'Profil konnte nicht gespeichert werden.',
     )
     expect(
-      await createBusinessProfileRepository(window.localStorage).loadProfile(),
+      await createBusinessProfileRepository(window.localStorage)
+        .loadProfile()
+        .then(profileDraftOf),
     ).toBeNull()
     expect(hasUnsavedProfileChanges()).toBe(true)
   })
@@ -579,9 +600,9 @@ describe('business profile settings', () => {
     await businessProfile.enterProfile(profile)
     await businessProfile.expectSaveEnabled()
 
-    const persisted = await createBusinessProfileRepository(
-      window.localStorage,
-    ).loadProfile()
+    const persisted = await createBusinessProfileRepository(window.localStorage)
+      .loadProfile()
+      .then(profileDraftOf)
     expect(persisted).toBeNull()
     await businessProfile.save()
 
@@ -589,7 +610,9 @@ describe('business profile settings', () => {
     await businessProfile.expectReady()
     businessProfile.expectProfileValues(profile)
     expect(
-      await createBusinessProfileRepository(window.localStorage).loadProfile(),
+      await createBusinessProfileRepository(window.localStorage)
+        .loadProfile()
+        .then(profileDraftOf),
     ).toEqual(profile)
     await businessProfile.openInvoiceEditor()
     await businessProfile.expectInvoiceRouteSelected()
@@ -649,7 +672,9 @@ describe('business profile settings', () => {
     businessProfile.expectFieldValue('businessName', 'Neue gespeicherte Firma')
     expect(hasUnsavedProfileChanges()).toBe(false)
     expect(
-      await createBusinessProfileRepository(window.localStorage).loadProfile(),
+      await createBusinessProfileRepository(window.localStorage)
+        .loadProfile()
+        .then(profileDraftOf),
     ).toEqual({ ...profile, businessName: 'Neue gespeicherte Firma' })
 
     await createBusinessProfileRepository(window.localStorage).deleteProfile()
@@ -803,7 +828,9 @@ describe('business profile settings', () => {
     )
     expect(hasUnsavedProfileChanges()).toBe(true)
     expect(
-      await createBusinessProfileRepository(window.localStorage).loadProfile(),
+      await createBusinessProfileRepository(window.localStorage)
+        .loadProfile()
+        .then(profileDraftOf),
     ).toEqual(profile)
   })
 
@@ -846,7 +873,9 @@ describe('business profile settings', () => {
     businessProfile.expectSaveDisabled()
     businessProfile.expectExportDisabled()
     expect(
-      await createBusinessProfileRepository(window.localStorage).loadProfile(),
+      await createBusinessProfileRepository(window.localStorage)
+        .loadProfile()
+        .then(profileDraftOf),
     ).toBeNull()
 
     const completed = createBusinessProfileScenario({
@@ -856,7 +885,9 @@ describe('business profile settings', () => {
     await businessProfile.save()
     await businessProfile.expectNotice('Profil gespeichert.')
     expect(
-      await createBusinessProfileRepository(window.localStorage).loadProfile(),
+      await createBusinessProfileRepository(window.localStorage)
+        .loadProfile()
+        .then(profileDraftOf),
     ).toEqual(completed)
   })
 
@@ -890,7 +921,7 @@ describe('business profile settings', () => {
     businessProfile.expectProfileValues(imported)
     expect(hasUnsavedProfileChanges()).toBe(true)
     const repository = createBusinessProfileRepository(window.localStorage)
-    expect(await repository.loadProfile()).toEqual(saved)
+    expect(await repository.loadProfile().then(profileDraftOf)).toEqual(saved)
 
     await repository.deleteProfile()
     window.dispatchEvent(
@@ -901,7 +932,9 @@ describe('business profile settings', () => {
     expect(hasUnsavedProfileChanges()).toBe(true)
     await businessProfile.save()
     await businessProfile.expectNotice('Profil gespeichert.')
-    expect(await repository.loadProfile()).toEqual(imported)
+    expect(await repository.loadProfile().then(profileDraftOf)).toEqual(
+      imported,
+    )
     expect(hasUnsavedProfileChanges()).toBe(false)
   })
 
@@ -927,7 +960,9 @@ describe('business profile settings', () => {
     await businessProfile.enterProfile({ businessName: 'Weiterhin editierbar' })
     await businessProfile.expectSaveEnabled()
     expect(
-      await createBusinessProfileRepository(window.localStorage).loadProfile(),
+      await createBusinessProfileRepository(window.localStorage)
+        .loadProfile()
+        .then(profileDraftOf),
     ).toEqual(profile)
   })
 
@@ -949,16 +984,18 @@ describe('business profile settings', () => {
     businessProfile.expectFieldValue('businessName', 'Ungespeicherte Firma')
     expect(hasUnsavedProfileChanges()).toBe(true)
     expect(
-      await createBusinessProfileRepository(window.localStorage).loadProfile(),
+      await createBusinessProfileRepository(window.localStorage)
+        .loadProfile()
+        .then(profileDraftOf),
     ).toEqual(profile)
 
     await businessProfile.requestDeletion()
     await businessProfile.confirmDeletion()
     await waitFor(async () =>
       expect(
-        await createBusinessProfileRepository(
-          window.localStorage,
-        ).loadProfile(),
+        await createBusinessProfileRepository(window.localStorage)
+          .loadProfile()
+          .then(profileDraftOf),
       ).toBeNull(),
     )
     await businessProfile.expectNotice('Profil gelöscht.')
@@ -999,14 +1036,16 @@ describe('business profile settings', () => {
     expect(anchorClick).not.toHaveBeenCalled()
     vi.restoreAllMocks()
 
-    const originalRemoveItem = Storage.prototype.removeItem
-    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(function (
+    // Deleting keeps the profile's version history, so it writes the key.
+    const originalSetItem = Storage.prototype.setItem
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
       this: Storage,
       key: string,
+      value: string,
     ) {
       if (key === BUSINESS_PROFILE_STORAGE_KEY)
         throw new DOMException('storage unavailable', 'SecurityError')
-      return originalRemoveItem.call(this, key)
+      return originalSetItem.call(this, key, value)
     })
     await businessProfile.requestDeletion()
     await businessProfile.confirmDeletion()
@@ -1021,7 +1060,9 @@ describe('business profile settings', () => {
         getItem: originalGetItem.bind(window.localStorage),
         setItem: window.localStorage.setItem.bind(window.localStorage),
         removeItem: () => {},
-      }).loadProfile(),
+      })
+        .loadProfile()
+        .then(profileDraftOf),
     ).toEqual(profile)
   })
 
@@ -1034,13 +1075,14 @@ describe('business profile settings', () => {
     await businessProfile.enterProfile({
       businessName: 'Lokale Eingabe behalten',
     })
-    const originalRemoveItem = Storage.prototype.removeItem
+    // Deleting keeps the profile's version history, so it writes the key.
+    const originalSetItem = Storage.prototype.setItem
     const removalFault = vi
-      .spyOn(Storage.prototype, 'removeItem')
-      .mockImplementation(function (this: Storage, key: string) {
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(function (this: Storage, key: string, value: string) {
         if (key === BUSINESS_PROFILE_STORAGE_KEY)
           throw new DOMException('removal unavailable', 'SecurityError')
-        return originalRemoveItem.call(this, key)
+        return originalSetItem.call(this, key, value)
       })
     await businessProfile.requestDeletion()
     await businessProfile.confirmDeletion()
@@ -1052,7 +1094,9 @@ describe('business profile settings', () => {
     businessProfile.expectFieldValue('businessName', 'Lokale Eingabe behalten')
     expect(hasUnsavedProfileChanges()).toBe(true)
     expect(
-      await createBusinessProfileRepository(window.localStorage).loadProfile(),
+      await createBusinessProfileRepository(window.localStorage)
+        .loadProfile()
+        .then(profileDraftOf),
     ).toEqual(profile)
     await businessProfile.enterProfile({ ownerName: 'Erika Musterfrau' })
     await businessProfile.expectSaveEnabled()
@@ -1060,7 +1104,9 @@ describe('business profile settings', () => {
     await businessProfile.confirmDeletion()
     await businessProfile.expectNotice('Profil gelöscht.')
     expect(
-      await createBusinessProfileRepository(window.localStorage).loadProfile(),
+      await createBusinessProfileRepository(window.localStorage)
+        .loadProfile()
+        .then(profileDraftOf),
     ).toBeNull()
     expect(hasUnsavedProfileChanges()).toBe(false)
   })
@@ -1093,7 +1139,7 @@ describe('business profile settings', () => {
     businessProfile.expectNoNotice('Profil in einem anderen Tab geändert')
     await businessProfile.save()
     await businessProfile.expectNotice('Profil gespeichert.')
-    expect(await repository.loadProfile()).toEqual({
+    expect(await repository.loadProfile().then(profileDraftOf)).toEqual({
       ...profile,
       businessName: 'Lokaler Betrieb',
     })
@@ -1181,7 +1227,9 @@ describe('business profile settings', () => {
     businessProfile.expectFieldDisabled('businessName')
     businessProfile.expectNoNotice('Profil gespeichert.')
     expect(
-      await createBusinessProfileRepository(window.localStorage).loadProfile(),
+      await createBusinessProfileRepository(window.localStorage)
+        .loadProfile()
+        .then(profileDraftOf),
     ).toEqual(profile)
 
     writeFault.mockRestore()
@@ -1194,7 +1242,9 @@ describe('business profile settings', () => {
     )
     expect(hasUnsavedProfileChanges()).toBe(false)
     expect(
-      await createBusinessProfileRepository(window.localStorage).loadProfile(),
+      await createBusinessProfileRepository(window.localStorage)
+        .loadProfile()
+        .then(profileDraftOf),
     ).toEqual({ ...profile, businessName: 'Nicht gespeicherter Betrieb' })
   })
 })

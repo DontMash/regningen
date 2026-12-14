@@ -393,7 +393,7 @@ describe('application reset wipes the invoice archive and profile versions', () 
     const { createInvoiceArchiveRepository } =
       await import('../invoicing/invoice-archive-repository')
     const profileRepository = createBusinessProfileRepository(localStorage)
-    await profileRepository.saveProfile({
+    const savedProfile = await profileRepository.saveProfile({
       businessName: 'Beispielbetrieb',
       serviceDescription: '',
       ownerName: 'Erika Beispiel',
@@ -406,7 +406,6 @@ describe('application reset wipes the invoice archive and profile versions', () 
       vatId: 'DE123456789',
       taxNumber: '',
     })
-    const profileVersionId = await profileRepository.currentProfileVersionId()
     const archiveRepository = createInvoiceArchiveRepository(localStorage)
     await archiveRepository.saveArchive([
       {
@@ -417,7 +416,7 @@ describe('application reset wipes the invoice archive and profile versions', () 
             createdAt: '2026-06-15T10:00:00.000Z',
             contentHash: 'abc',
             language: 'de',
-            profileVersionId: profileVersionId!,
+            profileVersionId: savedProfile.id,
             invoice: {
               draft: {
                 number: '2026-001',
@@ -443,9 +442,8 @@ describe('application reset wipes the invoice archive and profile versions', () 
 
     expect(await archiveRepository.loadArchive()).toBeNull()
     expect(await profileRepository.loadProfile()).toBeNull()
-    expect(await profileRepository.currentProfileVersionId()).toBeNull()
     expect(
-      await profileRepository.loadProfileVersion(profileVersionId!),
+      await profileRepository.loadProfileVersion(savedProfile.id),
     ).toBeNull()
   })
 })

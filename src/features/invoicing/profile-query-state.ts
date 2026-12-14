@@ -48,10 +48,13 @@ export function createProfileQueryHooks(
           ? ('storage' as const)
           : ('unexpected' as const)
         : null,
-      readiness: operations.readiness(query.data, query.isError),
+      readiness: operations.readiness(query.data?.profile, query.isError),
       async entryDestination() {
         const result = await query.refetch()
-        const readiness = operations.readiness(result.data, result.isError)
+        const readiness = operations.readiness(
+          result.data?.profile,
+          result.isError,
+        )
         return readiness.ready
           ? ('/invoice' as const)
           : readiness.reason === 'unavailable'
@@ -70,7 +73,7 @@ export function createProfileQueryHooks(
         if (!result.valid || generation !== getApplicationResetGeneration())
           return
         clearBusinessProfileStorageFailure()
-        client.setQueryData(BUSINESS_PROFILE_QUERY_KEY, result.data)
+        client.setQueryData(BUSINESS_PROFILE_QUERY_KEY, result.version)
       },
       onError: (error) => {
         if (

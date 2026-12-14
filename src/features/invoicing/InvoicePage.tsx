@@ -55,11 +55,8 @@ import {
   RequiredMark,
 } from './FormFields'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import type {
-  BusinessProfileDraft,
-  InvoiceDraft,
-  InvoiceLineDraft,
-} from './validation-contract'
+import type { InvoiceDraft, InvoiceLineDraft } from './validation-contract'
+import type { BusinessProfileVersion } from './profile-contract'
 import {
   useBusinessProfile,
   useProfileStorageSync,
@@ -406,7 +403,6 @@ type InvoiceGenerationDependencies = {
 type InvoiceArchiveDependencies = {
   archive: InvoiceArchive
   archiveHooks: ReturnType<typeof createInvoiceArchiveHooks>
-  currentProfileVersionId: () => Promise<string | null>
 }
 
 function InvoicePage({
@@ -414,7 +410,6 @@ function InvoicePage({
   downloadPdf,
   archive,
   archiveHooks,
-  currentProfileVersionId,
 }: InvoiceGenerationDependencies & InvoiceArchiveDependencies) {
   const [mounted, setMounted] = useState(false)
   useEffect(() => setMounted(true), [])
@@ -432,7 +427,7 @@ function InvoicePage({
   const [profileChanged, setProfileChanged] = useState(false)
   useProfileStorageSync(() => setProfileChanged(true))
   const validProfile = profileQuery.readiness.ready
-    ? profileQuery.readiness.profile
+    ? (profileQuery.data ?? null)
     : null
 
   useEffect(() => {
@@ -500,7 +495,6 @@ function InvoicePage({
       downloadPdf={downloadPdf}
       archive={archive}
       archiveHooks={archiveHooks}
-      currentProfileVersionId={currentProfileVersionId}
     />
   )
 }
@@ -513,9 +507,8 @@ function InvoiceEditor({
   downloadPdf,
   archive,
   archiveHooks,
-  currentProfileVersionId,
 }: {
-  profile: BusinessProfileDraft | null
+  profile: BusinessProfileVersion | null
   profileChanged: boolean
   storageError: string | null
 } & InvoiceGenerationDependencies &
@@ -532,9 +525,8 @@ function InvoiceEditor({
         archiveOperations.recordCreation(document, profileVersionId),
       markIssued: (number, version) =>
         archiveOperations.markIssued(number, version),
-      currentProfileVersionId,
     }),
-    [archiveOperations, currentProfileVersionId],
+    [archiveOperations],
   )
   const { generate, archiveWithoutPdf, isGenerating, isSaving } =
     useInvoiceGeneration(

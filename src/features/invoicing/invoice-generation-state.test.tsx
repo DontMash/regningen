@@ -16,6 +16,7 @@ import {
   useInvoiceGeneration,
 } from './invoice-generation-state'
 import type { InvoiceIssuance } from './invoice-generation-state'
+import type { BusinessProfileVersion } from './profile-contract'
 import { InvoiceArchiveFailure } from './invoice-archive-contract'
 
 const originalLocale = getLocale
@@ -27,6 +28,14 @@ afterEach(() => {
   window.localStorage.clear()
   overwriteGetLocale(originalLocale)
 })
+function currentProfile(): BusinessProfileVersion {
+  return {
+    id: 'profile-v9',
+    createdAt: '2026-06-01T08:00:00.000Z',
+    profile: createBusinessProfileScenario(),
+  }
+}
+
 function draft() {
   const { input } = createInvoiceScenario()
   return {
@@ -49,7 +58,7 @@ describe('UI-facing Invoice generation', () => {
     await act(async () => {
       expect(
         await result.current.generate(
-          createBusinessProfileScenario(),
+          currentProfile(),
           { ...draft(), items: [] },
           'de',
         ),
@@ -78,11 +87,7 @@ describe('UI-facing Invoice generation', () => {
     )
     await act(async () => {
       expect(
-        await result.current.generate(
-          createBusinessProfileScenario(),
-          draft(),
-          'en',
-        ),
+        await result.current.generate(currentProfile(), draft(), 'en'),
       ).toBe('failed')
     })
     expect(download).not.toHaveBeenCalled()
@@ -119,11 +124,7 @@ describe('UI-facing Invoice generation', () => {
       let pending!: ReturnType<typeof result.current.generate>
       let working = draft()
       act(() => {
-        pending = result.current.generate(
-          createBusinessProfileScenario(),
-          working,
-          'de',
-        )
+        pending = result.current.generate(currentProfile(), working, 'de')
       })
       if (action === 'edit')
         working = { ...working, number: 'new working number' }
@@ -207,12 +208,14 @@ describe('UI-facing generation with archiving', () => {
           issued.push({ number, version: issuedVersion })
           return markIssued(number, issuedVersion)
         },
-        currentProfileVersionId: async () => 'profile-v9',
-        recordCreation: async (document: InvoiceDocument) => {
+        recordCreation: async (
+          document: InvoiceDocument,
+          profileVersionId: string,
+        ) => {
           version += 1
           creations.push({
             number: document.invoice.draft.number,
-            profileVersionId: 'profile-v9',
+            profileVersionId,
           })
           return {
             status: 'created' as const,
@@ -250,11 +253,7 @@ describe('UI-facing generation with archiving', () => {
     }
     await act(async () => {
       expect(
-        await result.current.generate(
-          createBusinessProfileScenario(),
-          working,
-          'de',
-        ),
+        await result.current.generate(currentProfile(), working, 'de'),
       ).toBe('created')
     })
     expect(creations).toEqual([
@@ -262,11 +261,7 @@ describe('UI-facing generation with archiving', () => {
     ])
     expect(download.mock.calls[0]?.[1]).toBe('Rechnung_2026-001_2026-06-15.pdf')
     await act(async () => {
-      await result.current.generate(
-        createBusinessProfileScenario(),
-        working,
-        'de',
-      )
+      await result.current.generate(currentProfile(), working, 'de')
     })
     expect(download.mock.calls[1]?.[1]).toBe(
       'Rechnung_2026-001_2026-06-15-v2.pdf',
@@ -285,7 +280,7 @@ describe('UI-facing generation with archiving', () => {
     const { input } = createInvoiceScenario({ number: '2026-001' })
     await act(async () => {
       await result.current.generate(
-        createBusinessProfileScenario(),
+        currentProfile(),
         {
           ...input,
           ...input.recipient,
@@ -316,7 +311,7 @@ describe('UI-facing generation with archiving', () => {
     await act(async () => {
       expect(
         await result.current.generate(
-          createBusinessProfileScenario(),
+          currentProfile(),
           {
             ...input,
             ...input.recipient,
@@ -361,11 +356,7 @@ describe('UI-facing generation with archiving', () => {
     }
     await act(async () => {
       expect(
-        await result.current.generate(
-          createBusinessProfileScenario(),
-          working,
-          'de',
-        ),
+        await result.current.generate(currentProfile(), working, 'de'),
       ).toBe('failed')
     })
     expect(creations).toEqual([
@@ -394,11 +385,7 @@ describe('UI-facing generation with archiving', () => {
     }
     await act(async () => {
       expect(
-        await result.current.archiveWithoutPdf(
-          createBusinessProfileScenario(),
-          working,
-          'de',
-        ),
+        await result.current.archiveWithoutPdf(currentProfile(), working, 'de'),
       ).toBe('archived')
     })
     expect(creations).toEqual([
@@ -430,7 +417,7 @@ describe('UI-facing generation with archiving', () => {
     await act(async () => {
       expect(
         await result.current.archiveWithoutPdf(
-          createBusinessProfileScenario(),
+          currentProfile(),
           { ...draft(), items: [] },
           'de',
         ),

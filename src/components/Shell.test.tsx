@@ -24,29 +24,17 @@ import {
 import { themeStore } from '@/lib/theme-store'
 import { setLocale } from '@/paraglide/runtime'
 import { BUSINESS_PROFILE_STORAGE_KEY } from '@/features/invoicing/business-profile-repository'
+import { saveBusinessProfile } from '../../tests/support/vitest/business-profile'
+import { createBusinessProfileScenario } from '../../tests/scenarios/business-profile'
 import {
   disposeTestRouters,
   renderAtRoute,
 } from '../../tests/support/vitest/render'
 
-function profileBackup(businessName: string) {
-  return JSON.stringify({
-    format: 'regningen-business-profile',
-    version: 1,
-    profile: {
-      businessName,
-      serviceDescription: '',
-      ownerName: 'Erika Beispiel',
-      street: 'Hauptstraße 12',
-      postalCode: '20095',
-      town: 'Hamburg',
-      phone: '',
-      mobile: '',
-      iban: 'DE89370400440532013000',
-      vatId: 'DE123456789',
-      taxNumber: '',
-    },
-  })
+function saveProfileNamed(businessName: string) {
+  saveBusinessProfile(
+    createBusinessProfileScenario({ businessName, serviceDescription: '' }),
+  )
 }
 
 function mediaQuery(
@@ -156,10 +144,7 @@ describe('application shell', () => {
       'matchMedia',
       vi.fn(() => mediaQuery(false)),
     )
-    window.localStorage.setItem(
-      BUSINESS_PROFILE_STORAGE_KEY,
-      profileBackup('Studio Beispiel'),
-    )
+    saveProfileNamed('Studio Beispiel')
     await renderAtRoute('/', Header)
 
     expect(
@@ -357,10 +342,7 @@ describe('application shell', () => {
     )
     expect(screen.queryByText('Nordlicht Catering')).not.toBeInTheDocument()
 
-    window.localStorage.setItem(
-      BUSINESS_PROFILE_STORAGE_KEY,
-      profileBackup('Nordlicht Catering'),
-    )
+    saveProfileNamed('Nordlicht Catering')
     window.dispatchEvent(
       new StorageEvent('storage', { key: BUSINESS_PROFILE_STORAGE_KEY }),
     )
@@ -373,10 +355,7 @@ describe('application shell', () => {
       'matchMedia',
       vi.fn(() => mediaQuery(false)),
     )
-    window.localStorage.setItem(
-      BUSINESS_PROFILE_STORAGE_KEY,
-      profileBackup('Nordlicht Catering'),
-    )
+    saveProfileNamed('Nordlicht Catering')
     await renderAtRoute('/', Header)
     await user.click(screen.getByRole('button', { name: 'Menü öffnen' }))
     const menu = await screen.findByRole('dialog', { name: 'Navigation' })

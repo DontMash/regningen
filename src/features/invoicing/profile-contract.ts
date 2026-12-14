@@ -2,8 +2,20 @@ import type {
   BusinessProfile,
   BusinessProfileDraft,
   BusinessValidation,
+  ValidationFailure,
   ValidationOutcome,
 } from './validation-contract'
+
+/** One saved state of the Business Profile; archived Invoice Versions refer to it by id. */
+export type BusinessProfileVersion = {
+  id: string
+  createdAt: string
+  profile: BusinessProfileDraft
+}
+
+export type ProfileSaveOutcome =
+  | { valid: true; version: BusinessProfileVersion }
+  | { valid: false; failures: ValidationFailure[] }
 
 /** Expected operational failures only. Arbitrary defects must retain their identity. */
 export class ProfileFailure extends Error {
@@ -29,16 +41,18 @@ export function isProfileStorageFailure(
 
 /** Persistence accepts structurally supported working data; it does not assert business validity. */
 export interface ProfilePersistence {
-  loadProfile: () => Promise<BusinessProfileDraft | null>
+  /** The current profile together with its version id, read as one value. */
+  loadProfile: () => Promise<BusinessProfileVersion | null>
+  /** Appends a version and makes it current. */
   saveProfile: (
     profile: BusinessProfileDraft,
     generation?: string,
-  ) => Promise<void>
+  ) => Promise<BusinessProfileVersion>
+  /** Clears the current profile; its versions remain until an application reset. */
   deleteProfile: (generation?: string) => Promise<void>
   exportProfile: () => Promise<string>
   /** Append-only profile version history referenced by archived invoices. */
   loadProfileVersion: (id: string) => Promise<BusinessProfileDraft | null>
-  currentProfileVersionId: () => Promise<string | null>
 }
 
 export type ProfileReadiness =
@@ -56,12 +70,11 @@ export interface ProfileOperations {
   save: (
     input: BusinessProfileDraft,
     generation?: string,
-  ) => Promise<ValidationOutcome<BusinessProfile>>
-  load: () => Promise<BusinessProfileDraft | null>
+  ) => Promise<ProfileSaveOutcome>
+  load: () => Promise<BusinessProfileVersion | null>
   delete: (generation?: string) => Promise<void>
   export: () => Promise<string>
   loadProfileVersion: (id: string) => Promise<BusinessProfileDraft | null>
-  currentProfileVersionId: () => Promise<string | null>
 }
 export interface ProfileBackup {
   read: (file: File) => Promise<BusinessProfileDraft>

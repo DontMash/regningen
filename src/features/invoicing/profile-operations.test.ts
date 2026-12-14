@@ -16,7 +16,7 @@ describe('Business Profile operations', () => {
     expect((await operations.save({ ...profile, ownerName: '' })).valid).toBe(
       false,
     )
-    expect(await operations.load()).toEqual(profile)
+    expect((await operations.load())?.profile).toEqual(profile)
   })
 
   it('normalizes valid saving and distinguishes missing, incomplete and unavailable readiness', async () => {
@@ -40,8 +40,8 @@ describe('Business Profile operations', () => {
       businessName: '  Nordlicht Catering  ',
       iban: 'de89 3704 0044 0532 0130 00',
     })
-    expect(await operations.load()).toEqual(profile)
-    expect(operations.readiness(await operations.load())).toEqual({
+    expect((await operations.load())?.profile).toEqual(profile)
+    expect(operations.readiness((await operations.load())?.profile)).toEqual({
       ready: true,
       profile,
     })

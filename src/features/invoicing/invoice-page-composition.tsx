@@ -7,7 +7,6 @@ import {
   invoiceArchive,
   invoiceArchiveHooks,
 } from './invoice-archive-composition'
-import { currentProfileVersionId } from './business-profile-query'
 
 const generation = createInvoiceGeneration(
   businessValidation,
@@ -21,7 +20,6 @@ export default function InvoicePageComposition() {
       downloadPdf={downloadInvoicePdf}
       archive={invoiceArchive}
       archiveHooks={invoiceArchiveHooks}
-      currentProfileVersionId={currentProfileVersionId}
     />
   )
 }
