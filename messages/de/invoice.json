@@ -151,6 +151,7 @@
   "archive_delete_confirm_title": "Rechnung {number} endgültig löschen?",
   "archive_delete_confirm_description": "Diese Aktion kann nicht rückgängig gemacht werden. Alle Versionen dieser Rechnung werden entfernt.",
   "archive_detail_title": "Rechnung {number}",
+  "archive_detail_title_pending": "Rechnung",
   "archive_back_to_list": "Zurück zum Archiv",
   "archive_version_heading": "Version {version}",
   "archive_created_at": "Erstellt: {date}",

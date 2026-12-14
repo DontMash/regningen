@@ -188,6 +188,51 @@ function VersionCard({
   )
 }
 
+function InvoiceDetailFrame({
+  title,
+  children,
+}: {
+  title: string
+  children: ReactNode
+}) {
+  return (
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-8 lg:py-12">
+      <div className="flex items-center gap-3">
+        <Link
+          to="/invoices"
+          aria-label={m.archive_back_to_list()}
+          title={m.archive_back_to_list()}
+          className={buttonVariants({ variant: 'outline', size: 'icon' })}
+        >
+          <IconArrowLeft aria-hidden="true" />
+        </Link>
+        <h1 className="heading-1">{title}</h1>
+      </div>
+      {children}
+    </div>
+  )
+}
+
+function ArchiveLoading() {
+  return (
+    <p className="paragraph" aria-live="polite">
+      {m.archive_loading()}
+    </p>
+  )
+}
+
+/**
+ * Rendered by the server and during hydration. It names no invoice number, so
+ * one prepared document can stand in for every invoice when offline.
+ */
+export function InvoiceDetailPending() {
+  return (
+    <InvoiceDetailFrame title={m.archive_detail_title_pending()}>
+      <ArchiveLoading />
+    </InvoiceDetailFrame>
+  )
+}
+
 export default function InvoiceDetailPage({
   number,
   archiveHooks,
@@ -217,23 +262,9 @@ export default function InvoiceDetailPage({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-8 lg:py-12">
-      <div className="flex items-center gap-3">
-        <Link
-          to="/invoices"
-          aria-label={m.archive_back_to_list()}
-          title={m.archive_back_to_list()}
-          className={buttonVariants({ variant: 'outline', size: 'icon' })}
-        >
-          <IconArrowLeft aria-hidden="true" />
-        </Link>
-        <h1 className="heading-1">{m.archive_detail_title({ number })}</h1>
-      </div>
-
+    <InvoiceDetailFrame title={m.archive_detail_title({ number })}>
       {query.isPending ? (
-        <p className="paragraph" aria-live="polite">
-          {m.archive_loading()}
-        </p>
+        <ArchiveLoading />
       ) : query.isError ? (
         <p role="alert" className="paragraph text-destructive">
           {m.archive_storage_error()}
@@ -283,6 +314,6 @@ export default function InvoiceDetailPage({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </InvoiceDetailFrame>
   )
 }

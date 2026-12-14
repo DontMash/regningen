@@ -151,6 +151,7 @@
   "archive_delete_confirm_title": "Delete invoice {number} permanently?",
   "archive_delete_confirm_description": "This cannot be undone. All versions of this invoice will be removed.",
   "archive_detail_title": "Invoice {number}",
+  "archive_detail_title_pending": "Invoice",
   "archive_back_to_list": "Back to the archive",
   "archive_version_heading": "Version {version}",
   "archive_created_at": "Created: {date}",

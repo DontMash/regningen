@@ -130,6 +130,7 @@ function applicationBuildOutputRevision(
   return hash.digest('hex').slice(0, 20)
 }
 
+const routeParameter = /:[^/]+/g
 const hasNoRouteParameter = (path: string) => !path.includes(':')
 const ssrDocumentPaths = [
   '/',
@@ -137,6 +138,51 @@ const ssrDocumentPaths = [
     [page.de, page.en].flatMap((path) => [path, `${path}/`]),
   ),
 ].filter(hasNoRouteParameter)
+/**
+ * Pages with a route parameter render their content in the client, so one
+ * prepared document per page and language stands in for every parameter value.
+ */
+const shellDocuments = localizedPages
+  .flatMap((page) => [page.de, page.en])
+  .filter((path) => !hasNoRouteParameter(path))
+  .map((path) => ({
+    pattern: `^${path.replace(routeParameter, '[^/]+')}/?$`,
+    shell: path.replace(routeParameter, 'offline'),
+  }))
+const preparedDocumentPaths = [
+  ...ssrDocumentPaths,
+  ...shellDocuments.map(({ shell }) => shell),
+]
+
+type RuntimeCachingEntry = NonNullable<
+  NonNullable<
+    NonNullable<Parameters<typeof VitePWA>[0]>['workbox']
+  >['runtimeCaching']
+>[number]
+
+/**
+ * Navigations to a parameterised page get its prepared shell document. Workbox
+ * copies route callbacks into the worker as source text, so the shell table is
+ * written into that source instead of being closed over.
+ */
+function shellDocumentRoute(): RuntimeCachingEntry {
+  const shells = JSON.stringify(shellDocuments)
+  const findShell = `${shells}.find((entry) => new RegExp(entry.pattern).test(url.pathname))`
+  return {
+    // Function source is the only form workbox can embed; see above.
+    urlPattern: new Function(
+      '{ request, url }',
+      `return request.mode === 'navigate' && ${findShell} !== undefined`,
+    ) as RuntimeCachingEntry['urlPattern'],
+    handler: new Function(
+      '{ request, url }',
+      `const entry = ${findShell}
+      return caches
+        .match(entry.shell, { ignoreSearch: true })
+        .then((response) => response || fetch(request))`,
+    ) as RuntimeCachingEntry['handler'],
+  }
+}
 const baseManifest = {
   id: '/',
   name: 'regningen',
@@ -205,11 +251,13 @@ function preparePwaWorker(
     options.workbox.additionalManifestEntries ?? []
   ).filter(
     (entry) =>
-      !ssrDocumentPaths.includes(typeof entry === 'string' ? entry : entry.url),
+      !preparedDocumentPaths.includes(
+        typeof entry === 'string' ? entry : entry.url,
+      ),
   )
   options.workbox.additionalManifestEntries = [
     ...generatedEntries,
-    ...ssrDocumentPaths.map((url) => ({ url, revision })),
+    ...preparedDocumentPaths.map((url) => ({ url, revision })),
   ]
 }
 
@@ -282,6 +330,7 @@ const config = defineConfig(({ command, mode }) => {
         },
         workbox: {
           navigateFallback: null,
+          runtimeCaching: [shellDocumentRoute()],
           // VitePWA already injects the base manifest with its own revision.
           // Include localized manifests via globbing, but never the base twice.
           globIgnores: ['**/manifest.webmanifest'],

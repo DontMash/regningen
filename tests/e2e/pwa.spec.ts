@@ -11,6 +11,7 @@ import {
   openFontLicense,
 } from '../scenarios/license-notices'
 import { ArtifactSupport } from '../support/playwright/artifacts'
+import { BrowserControls } from '../support/playwright/browser'
 import { PwaBrowserControls } from '../support/playwright/pwa-browser'
 import { PwaBrowserCapabilities } from '../support/playwright/pwa-capabilities'
 import { PwaDeployment } from '../support/playwright/pwa-deployment'
@@ -837,6 +838,23 @@ test('one prepared worker opens both languages offline and exports a real Englis
     const germanPdf = await artifacts.readPdf(germanDownload)
     for (const text of scenario.expected.pdfText)
       expect(germanPdf.text).toContain(text)
+    // No invoice detail was opened online. One prepared document per language
+    // must open and reload any archived invoice offline without errors.
+    const pageErrors = await new BrowserControls(
+      page,
+      page.context(),
+    ).observePageErrors()
+    for (const [path, locale] of [
+      ['/de/rechnungen/2026-001', 'de'],
+      ['/en/invoices/2026-001', 'en'],
+    ] as const) {
+      await page.goto(`${deployment.baseUrl}${path}`)
+      await archive.expectDetail('2026-001', locale)
+      await page.reload()
+      await archive.expectDetail('2026-001', locale)
+      await archive.expectVersions(2, 1)
+    }
+    expect(pageErrors).toEqual([])
     const offlineManifest = await controls.fetchResource(
       page,
       '/manifest.webmanifest',
