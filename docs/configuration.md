@@ -171,7 +171,7 @@ The release App only prepares PRs and must not have package-publishing or branch
 
 Release artifact identity is captured at build time from the package/changelog and validated source commit. `/healthz` reports the built version and commit, not a runtime declaration or the newest GitHub release. Development/non-release builds remain usable without fabricated production identity; do not try to relabel an old image through runtime variables.
 
-The CI/container toolchain pins Node 26.8.1 and pnpm 11.25.0 and uses frozen dependency installation. These are delivery-toolchain controls, not application environment inputs.
+The CI/container toolchain pins Node through `.node-version` and pnpm through `packageManager` in `package.json`, and uses frozen dependency installation. These are delivery-toolchain controls, not application environment inputs.
 
 ## Framework and tooling controls
 

@@ -186,7 +186,8 @@ function validatePosition(position: InvoiceLineDraft): ValidationFailure[] {
 export const invoiceEditingDomain: InvoiceEditing = {
   hasWorkingData(draft, unfinished, defaults) {
     return Boolean(
-      draft.number.trim() ||
+      (draft.number.trim() !== '' &&
+        draft.number.trim() !== defaults.number.trim()) ||
       draft.subject.trim() ||
       draft.company.trim() ||
       draft.name.trim() ||

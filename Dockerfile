@@ -1,6 +1,8 @@
 # Assemble only an already validated output. Build it outside Docker using
-# Node 26.8.1 / pnpm 11.25.0 and the intended deployment configuration.
-FROM node:26.8.1-bookworm-slim
+# the Node version in .node-version, the pnpm version in package.json's
+# packageManager, and the intended deployment configuration.
+ARG NODE_VERSION
+FROM node:${NODE_VERSION}-bookworm-slim
 
 ARG SOURCE
 ARG COMMIT

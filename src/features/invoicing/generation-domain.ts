@@ -1,7 +1,14 @@
-import type { BusinessValidation } from './validation-contract'
 import type {
+  BusinessProfileDraft,
+  BusinessValidation,
+  EntryLanguage,
+  InvoiceValidationInput,
+} from './validation-contract'
+import type {
+  InvoiceDocument,
   InvoiceGeneration,
   InvoicePdfCapability,
+  InvoiceValidationOutcome,
 } from './generation-contract'
 import { calculateInvoiceTotals } from './validation-domain'
 
@@ -9,31 +16,34 @@ export function createInvoiceGeneration(
   validation: BusinessValidation,
   pdf: InvoicePdfCapability,
 ): InvoiceGeneration {
-  return {
-    async generate(profile, invoice, language) {
-      const issuer = validation.validateBusinessProfile(profile)
-      const document = validation.validateInvoice(invoice)
-      if (!issuer.valid || !document.valid)
-        return {
-          status: 'invalid',
-          profileFailures: issuer.valid ? [] : issuer.failures,
-          invoiceFailures: document.valid ? [] : document.failures,
-        }
-      const bytes = await pdf.render({
-        profile: issuer.data,
-        invoice: document.data,
-        totals: calculateInvoiceTotals(
-          document.data.positions.map((position) => position.grossAmount),
-          document.data.draft.rate,
-        ),
-        language,
-      })
+  function validateSync(
+    profile: BusinessProfileDraft,
+    invoice: InvoiceValidationInput,
+    language: EntryLanguage,
+  ): InvoiceValidationOutcome {
+    const issuer = validation.validateBusinessProfile(profile)
+    const validated = validation.validateInvoice(invoice)
+    if (!issuer.valid || !validated.valid)
       return {
-        status: 'generated',
-        bytes,
-        number: document.data.draft.number,
-        date: document.data.draft.date,
+        status: 'invalid',
+        profileFailures: issuer.valid ? [] : issuer.failures,
+        invoiceFailures: validated.valid ? [] : validated.failures,
       }
-    },
+    const document: InvoiceDocument = {
+      profile: issuer.data,
+      invoice: validated.data,
+      totals: calculateInvoiceTotals(
+        validated.data.positions.map((position) => position.grossAmount),
+        validated.data.draft.rate,
+      ),
+      language,
+    }
+    return { status: 'valid', document }
+  }
+
+  return {
+    validate: async (profile, invoice, language) =>
+      validateSync(profile, invoice, language),
+    render: (document) => pdf.render(document),
   }
 }

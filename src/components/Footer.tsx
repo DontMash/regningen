@@ -36,6 +36,14 @@ export default function Footer() {
             <ul className="flex flex-col gap-2 text-right">
               <li>
                 <Link
+                  to="/invoices"
+                  className="paragraph-small text-foreground underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  {m.shell_invoices()}
+                </Link>
+              </li>
+              <li>
+                <Link
                   to="/invoice"
                   className="paragraph-small text-foreground underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
                 >

@@ -10,10 +10,15 @@ import { createInvoiceScenario } from '../../../tests/scenarios/invoice'
 import { createInvoiceGeneration } from './generation-domain'
 import { businessValidation } from './validation-composition'
 import { InvoicePdfFailure } from './generation-contract'
+import type { InvoiceDocument } from './generation-contract'
 import {
   pdfFailureMessage,
   useInvoiceGeneration,
 } from './invoice-generation-state'
+import type { InvoiceArchiveAccess } from './invoice-generation-state'
+import { archivedPdfFilename } from './invoice-archive-domain'
+import type { BusinessProfileVersion } from './profile-contract'
+import { InvoiceArchiveFailure } from './invoice-archive-contract'
 
 const originalLocale = getLocale
 // Hook tests observe the UI-facing operation; real PDF content has separate
@@ -24,6 +29,14 @@ afterEach(() => {
   window.localStorage.clear()
   overwriteGetLocale(originalLocale)
 })
+function currentProfile(): BusinessProfileVersion {
+  return {
+    id: 'profile-v9',
+    createdAt: '2026-06-01T08:00:00.000Z',
+    profile: createBusinessProfileScenario(),
+  }
+}
+
 function draft() {
   const { input } = createInvoiceScenario()
   return {
@@ -34,6 +47,49 @@ function draft() {
   }
 }
 
+function createArchiveAccess(
+  markIssued: InvoiceArchiveAccess['markIssued'] = async () => null,
+) {
+  const creations: Array<{ number: string; profileVersionId: string }> = []
+  const issued: Array<{ number: string; version: number }> = []
+  let version = 0
+  return {
+    creations,
+    issued,
+    archive: {
+      pdfFilename: archivedPdfFilename,
+      markIssued: async (number: string, issuedVersion: number) => {
+        issued.push({ number, version: issuedVersion })
+        return markIssued(number, issuedVersion)
+      },
+      recordCreation: async (
+        document: InvoiceDocument,
+        profileVersionId: string,
+      ) => {
+        version += 1
+        creations.push({
+          number: document.invoice.draft.number,
+          profileVersionId,
+        })
+        return {
+          status: 'created' as const,
+          kind: version === 1 ? ('new' as const) : ('version' as const),
+          record: { number: document.invoice.draft.number, versions: [] },
+          version: {
+            version,
+            createdAt: '2026-06-15T10:00:00.000Z',
+            contentHash: `h${version}`,
+            language: 'de' as const,
+            profileVersionId: 'profile-v9',
+            invoice: document.invoice,
+            totals: document.totals,
+          },
+        }
+      },
+    },
+  }
+}
+
 describe('UI-facing Invoice generation', () => {
   it('reports invalid input without downloading or discarding the failure details', async () => {
     const generation = createInvoiceGeneration(businessValidation, {
@@ -41,16 +97,16 @@ describe('UI-facing Invoice generation', () => {
     })
     const download = vi.fn()
     const { result } = renderHook(() =>
-      useInvoiceGeneration(generation, download),
+      useInvoiceGeneration(generation, download, createArchiveAccess().archive),
     )
     await act(async () => {
       expect(
         await result.current.generate(
-          createBusinessProfileScenario(),
+          currentProfile(),
           { ...draft(), items: [] },
           'de',
         ),
-      ).toBe(false)
+      ).toBe('failed')
     })
     expect(download).not.toHaveBeenCalled()
     expect(result.current.failure).toMatchObject({
@@ -71,16 +127,12 @@ describe('UI-facing Invoice generation', () => {
     })
     const download = vi.fn()
     const { result } = renderHook(() =>
-      useInvoiceGeneration(generation, download),
+      useInvoiceGeneration(generation, download, createArchiveAccess().archive),
     )
     await act(async () => {
       expect(
-        await result.current.generate(
-          createBusinessProfileScenario(),
-          draft(),
-          'en',
-        ),
-      ).toBe(false)
+        await result.current.generate(currentProfile(), draft(), 'en'),
+      ).toBe('failed')
     })
     expect(download).not.toHaveBeenCalled()
     expect(result.current.failure).toBe(failure)
@@ -111,16 +163,18 @@ describe('UI-facing Invoice generation', () => {
       })
       const download = vi.fn()
       const { result, unmount } = renderHook(() =>
-        useInvoiceGeneration(generation, download, () => revision),
+        useInvoiceGeneration(
+          generation,
+          download,
+          createArchiveAccess().archive,
+          () => revision,
+        ),
       )
       let pending!: ReturnType<typeof result.current.generate>
       let working = draft()
-      act(() => {
-        pending = result.current.generate(
-          createBusinessProfileScenario(),
-          working,
-          'de',
-        )
+      // Let validation finish so the snapshot is waiting on the renderer.
+      await act(async () => {
+        pending = result.current.generate(currentProfile(), working, 'de')
       })
       if (action === 'edit')
         working = { ...working, number: 'new working number' }
@@ -131,7 +185,7 @@ describe('UI-facing Invoice generation', () => {
       await act(async () => {
         if (rejected) reject(new TypeError('obsolete renderer'))
         else resolve(new Uint8Array([1]))
-        expect(await pending).toBe(action === 'edit' ? true : 'canceled')
+        expect(await pending).toBe(action === 'edit' ? 'created' : 'canceled')
       })
       expect(download).toHaveBeenCalledTimes(action === 'edit' ? 1 : 0)
       expect(notify).toHaveBeenCalledTimes(action === 'edit' ? 1 : 0)
@@ -187,4 +241,208 @@ describe('UI-facing Invoice generation', () => {
       expect(pdfFailureMessage(new TypeError('defect'))).not.toBe('defect')
     },
   )
+})
+
+describe('UI-facing generation with archiving', () => {
+  it('archives the validated document before rendering and suffixes versioned filenames', async () => {
+    const { archive, creations } = createArchiveAccess()
+    const render = vi.fn(async () => new Uint8Array([1]))
+    const generation = createInvoiceGeneration(businessValidation, { render })
+    const download = vi.fn()
+    const { result } = renderHook(() =>
+      useInvoiceGeneration(generation, download, archive),
+    )
+    const { input } = createInvoiceScenario({ number: '2026-001' })
+    const working = {
+      ...input,
+      ...input.recipient,
+      rate: input.vatRate,
+      items: input.positions,
+    }
+    await act(async () => {
+      expect(
+        await result.current.generate(currentProfile(), working, 'de'),
+      ).toBe('created')
+    })
+    expect(creations).toEqual([
+      { number: '2026-001', profileVersionId: 'profile-v9' },
+    ])
+    expect(download.mock.calls[0]?.[1]).toBe('Rechnung_2026-001_2026-06-15.pdf')
+    await act(async () => {
+      await result.current.generate(currentProfile(), working, 'de')
+    })
+    expect(download.mock.calls[1]?.[1]).toBe(
+      'Rechnung_2026-001_2026-06-15-v2.pdf',
+    )
+  })
+
+  it('marks the archived version issued once its PDF is downloaded', async () => {
+    const { archive, issued } = createArchiveAccess()
+    const generation = createInvoiceGeneration(businessValidation, {
+      render: async () => new Uint8Array([1]),
+    })
+    const download = vi.fn()
+    const { result } = renderHook(() =>
+      useInvoiceGeneration(generation, download, archive),
+    )
+    const { input } = createInvoiceScenario({ number: '2026-001' })
+    await act(async () => {
+      await result.current.generate(
+        currentProfile(),
+        {
+          ...input,
+          ...input.recipient,
+          rate: input.vatRate,
+          items: input.positions,
+        },
+        'de',
+      )
+    })
+    expect(download).toHaveBeenCalledOnce()
+    expect(issued).toEqual([{ number: '2026-001', version: 1 }])
+  })
+
+  it('still delivers the PDF and reports it when storing the issued marker fails', async () => {
+    overwriteGetLocale(() => 'de')
+    const notify = vi.spyOn(toast, 'add')
+    const { archive } = createArchiveAccess(async () => {
+      throw new InvoiceArchiveFailure('storage', 'Speicher voll')
+    })
+    const generation = createInvoiceGeneration(businessValidation, {
+      render: async () => new Uint8Array([1]),
+    })
+    const download = vi.fn()
+    const { result } = renderHook(() =>
+      useInvoiceGeneration(generation, download, archive),
+    )
+    const { input } = createInvoiceScenario({ number: '2026-001' })
+    await act(async () => {
+      expect(
+        await result.current.generate(
+          currentProfile(),
+          {
+            ...input,
+            ...input.recipient,
+            rate: input.vatRate,
+            items: input.positions,
+          },
+          'de',
+        ),
+      ).toBe('created')
+    })
+    expect(download).toHaveBeenCalledOnce()
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'PDF wurde erstellt', type: 'success' }),
+    )
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Ausstellung konnte nicht gespeichert werden',
+        description: 'Speicher voll',
+        type: 'error',
+      }),
+    )
+  })
+
+  it('keeps the archived invoice when PDF rendering fails and reports the PDF failure', async () => {
+    const { archive, creations } = createArchiveAccess()
+    const failure = new InvoicePdfFailure('characters')
+    const generation = createInvoiceGeneration(businessValidation, {
+      render: async () => {
+        throw failure
+      },
+    })
+    const download = vi.fn()
+    const { result } = renderHook(() =>
+      useInvoiceGeneration(generation, download, archive),
+    )
+    const { input } = createInvoiceScenario({ number: '2026-001' })
+    const working = {
+      ...input,
+      ...input.recipient,
+      rate: input.vatRate,
+      items: input.positions,
+    }
+    await act(async () => {
+      expect(
+        await result.current.generate(currentProfile(), working, 'de'),
+      ).toBe('failed')
+    })
+    expect(creations).toEqual([
+      { number: '2026-001', profileVersionId: 'profile-v9' },
+    ])
+    expect(download).not.toHaveBeenCalled()
+    expect(result.current.failure).toBe(failure)
+  })
+
+  it('saves a valid invoice to the archive without rendering, downloading or issuing a PDF', async () => {
+    overwriteGetLocale(() => 'de')
+    const { archive, creations, issued } = createArchiveAccess()
+    const render = vi.fn(async () => new Uint8Array([1]))
+    const generation = createInvoiceGeneration(businessValidation, { render })
+    const download = vi.fn()
+    const notify = vi.spyOn(toast, 'add')
+    const { result } = renderHook(() =>
+      useInvoiceGeneration(generation, download, archive),
+    )
+    const { input } = createInvoiceScenario({ number: '2026-002' })
+    const working = {
+      ...input,
+      ...input.recipient,
+      rate: input.vatRate,
+      items: input.positions,
+    }
+    await act(async () => {
+      expect(
+        await result.current.archiveWithoutPdf(currentProfile(), working, 'de'),
+      ).toBe('archived')
+    })
+    expect(creations).toEqual([
+      { number: '2026-002', profileVersionId: 'profile-v9' },
+    ])
+    expect(render).not.toHaveBeenCalled()
+    expect(issued).toEqual([])
+    expect(download).not.toHaveBeenCalled()
+    expect(result.current.isSaving).toBe(false)
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Rechnung gespeichert',
+        description: 'Rechnung wurde als Version 1 archiviert.',
+        type: 'success',
+      }),
+    )
+  })
+
+  it('reports invalid input on save without archiving, rendering or downloading', async () => {
+    overwriteGetLocale(() => 'de')
+    const { archive, creations } = createArchiveAccess()
+    const render = vi.fn(async () => new Uint8Array([1]))
+    const generation = createInvoiceGeneration(businessValidation, { render })
+    const download = vi.fn()
+    const notify = vi.spyOn(toast, 'add')
+    const { result } = renderHook(() =>
+      useInvoiceGeneration(generation, download, archive),
+    )
+    await act(async () => {
+      expect(
+        await result.current.archiveWithoutPdf(
+          currentProfile(),
+          { ...draft(), items: [] },
+          'de',
+        ),
+      ).toBe('failed')
+    })
+    expect(creations).toEqual([])
+    expect(render).not.toHaveBeenCalled()
+    expect(download).not.toHaveBeenCalled()
+    expect(result.current.failure).toMatchObject({
+      status: 'invalid',
+      invoiceFailures: [{ reason: 'position-required' }],
+    })
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Rechnung konnte nicht gespeichert werden',
+        type: 'error',
+      }),
+    )
+  })
 })

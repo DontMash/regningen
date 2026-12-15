@@ -122,9 +122,12 @@ test('fixed Invoice Language persists across UI switches and returning to automa
   await harness.reload()
   await language.expectPreferences('de', 'en')
   await harness.open('/de/rechnung')
+  await invoice.expectReady()
+  await invoice.enterInvoice(scenario.input)
   const englishDownload = await artifacts.captureDownload(() =>
     invoice.createPdf(),
   )
+  // Identical content in another Invoice Language adds no Invoice Version.
   expect(englishDownload.suggestedFilename()).toBe(
     'Invoice_2026-001_2026-06-15.pdf',
   )
@@ -153,6 +156,8 @@ test('fixed Invoice Language persists across UI switches and returning to automa
   await language.chooseInvoiceLanguage('auto')
   await language.expectPreferences('de', 'auto')
   await appShell.navigateToInvoice()
+  await invoice.expectReady()
+  await invoice.enterInvoice(scenario.input)
   const automaticDownload = await artifacts.captureDownload(() =>
     invoice.createPdf(),
   )

@@ -18,11 +18,15 @@ export function createProfileOperations(
     },
     async save(input, generation) {
       const result = validation.validateBusinessProfile(input)
-      if (result.valid) await persistence.saveProfile(result.data, generation)
-      return result
+      if (!result.valid) return result
+      return {
+        valid: true,
+        version: await persistence.saveProfile(result.data, generation),
+      }
     },
     load: () => persistence.loadProfile(),
     delete: (generation) => persistence.deleteProfile(generation),
     export: () => persistence.exportProfile(),
+    loadProfileVersion: (id) => persistence.loadProfileVersion(id),
   }
 }

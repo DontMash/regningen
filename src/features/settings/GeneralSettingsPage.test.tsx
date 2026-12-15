@@ -17,7 +17,10 @@ import GeneralSettingsPage from './GeneralSettingsPage'
 import ThemeToggle from '@/components/ThemeToggle'
 import { Toaster } from '@/components/ui/toast'
 import { setLocale } from '@/paraglide/runtime'
-import { saveBusinessProfile } from '../../../tests/support/vitest/business-profile'
+import {
+  saveBusinessProfile,
+  profileDraftOf,
+} from '../../../tests/support/vitest/business-profile'
 import { createBusinessProfileScenario } from '../../../tests/scenarios/business-profile'
 import { createBrowserBusinessProfileRepository } from '@/features/invoicing/business-profile-repository'
 
@@ -60,9 +63,11 @@ it('focuses Cancel and preserves the saved Business Profile when application res
   await waitFor(() => expect(cancel).toHaveFocus())
   await user.click(cancel)
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-  expect(await createBrowserBusinessProfileRepository().loadProfile()).toEqual(
-    profile,
-  )
+  expect(
+    await createBrowserBusinessProfileRepository()
+      .loadProfile()
+      .then(profileDraftOf),
+  ).toEqual(profile)
 })
 
 it('reports an incomplete reset without losing the settings page and permits retry', async () => {
@@ -107,7 +112,9 @@ it('reports an incomplete reset without losing the settings page and permits ret
   )
   await waitFor(async () =>
     expect(
-      await createBrowserBusinessProfileRepository().loadProfile(),
+      await createBrowserBusinessProfileRepository()
+        .loadProfile()
+        .then(profileDraftOf),
     ).toBeNull(),
   )
 })

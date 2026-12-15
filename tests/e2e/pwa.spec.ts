@@ -11,6 +11,7 @@ import {
   openFontLicense,
 } from '../scenarios/license-notices'
 import { ArtifactSupport } from '../support/playwright/artifacts'
+import { BrowserControls } from '../support/playwright/browser'
 import { PwaBrowserControls } from '../support/playwright/pwa-browser'
 import { PwaBrowserCapabilities } from '../support/playwright/pwa-capabilities'
 import { PwaDeployment } from '../support/playwright/pwa-deployment'
@@ -226,6 +227,7 @@ test('generated production workers prepare offline routes and prompt for same-ve
     // Capability controls are document-local; inject the failure only after
     // the last full navigation, so this really exercises notification failure.
     await capabilities.failNotificationDelivery(pageA)
+    await invoiceA.expectSummaryTotals(offlineInvoice.expected.totals)
     const download = await new ArtifactSupport(pageA).captureDownload(() =>
       invoiceA.createPdf(),
     )
@@ -237,9 +239,9 @@ test('generated production workers prepare offline routes and prompt for same-ve
     for (const text of offlineInvoice.expected.pdfText) {
       expect(pdf.text).toContain(text)
     }
-    await invoiceA.expectSummaryTotals(offlineInvoice.expected.totals)
     await invoiceA.expectPdfCreated()
-    await invoiceA.expectInvoiceNumber('draft-tab-a')
+    await invoiceA.expectInvoiceNumber('')
+    await invoiceA.expectEmptyPositions()
     await expect
       .poll(
         async () =>
@@ -256,6 +258,8 @@ test('generated production workers prepare offline routes and prompt for same-ve
     expect(notification.body).toContain(
       'Sie finden die Datei in den Downloads.',
     )
+    await invoiceA.enterInvoice(offlineInvoice.input)
+    await invoiceA.enterNewPosition(unfinishedPosition)
     await shellA.navigateToSettings()
     await pwaA.expectNotificationsEnabled()
     await settingsA.openProfile()
@@ -729,6 +733,7 @@ test('one prepared worker opens both languages offline and exports a real Englis
     appShell,
     settings,
     landing,
+    invoiceArchive,
   } = robotsForPage(page)
   const requests = new RequestObserver(page).observeRequests()
   try {
@@ -745,8 +750,10 @@ test('one prepared worker opens both languages offline and exports a real Englis
       ['/de', 'de'],
       ['/de/einstellungen', 'de'],
       ['/de/einstellungen/profil', 'de'],
+      ['/de/rechnungen', 'de'],
       ['/en', 'en'],
       ['/en/invoice', 'en'],
+      ['/en/invoices', 'en'],
       ['/en/settings', 'en'],
       ['/en/settings/profile', 'en'],
     ] as const) {
@@ -760,7 +767,13 @@ test('one prepared worker opens both languages offline and exports a real Englis
       const expected = [
         ...landingVisibilityExamples,
         ...applicationVisibilityExamples,
-      ].find((entry) => entry.path === path)!
+      ].find((entry) => entry.path === path) ?? {
+        title: 'regningen',
+        description:
+          locale === 'de'
+            ? 'Rechnungen erstellen und als PDF herunterladen. Direkt im Browser.'
+            : 'Create invoices and download PDFs. Directly in your browser.',
+      }
       expect(document.title).toBe(expected.title)
       expect(document.metas.description).toEqual([expected.description])
       expect(document.metas.robots).toEqual([
@@ -772,6 +785,8 @@ test('one prepared worker opens both languages offline and exports a real Englis
       if (path.endsWith('/profile'))
         await businessProfile.expectEditorReady('en')
       if (path === '/en/settings') await settings.expectGeneralPage('en')
+      if (path === '/de/rechnungen' || path === '/en/invoices')
+        await invoiceArchive.expectArchiveHeading(locale)
     }
     await page.goto(`${deployment.baseUrl}/de/einstellungen/profil`)
     await businessProfile.configureBusinessProfile(
@@ -810,16 +825,37 @@ test('one prepared worker opens both languages offline and exports a real Englis
     await language.chooseInvoiceLanguage('de')
     await page.reload()
     await language.expectPreferences('en', 'de')
-    await page.goto(`${deployment.baseUrl}/en/invoice`)
+    await page.goto(`${deployment.baseUrl}/en/invoices`)
+    await invoiceArchive.loadIntoEditor('2026-001')
+    await invoice.expectReady('en')
+    await invoice.expectInvoiceNumber('2026-001')
     const germanDownload = await artifacts.captureDownload(() =>
       invoice.createPdf(),
     )
+    // Identical content in another Invoice Language is the same Invoice Version.
     expect(germanDownload.suggestedFilename()).toBe(
       'Rechnung_2026-001_2026-06-15.pdf',
     )
     const germanPdf = await artifacts.readPdf(germanDownload)
     for (const text of scenario.expected.pdfText)
       expect(germanPdf.text).toContain(text)
+    // No invoice detail was opened online. One prepared document per language
+    // must open and reload any archived invoice offline without errors.
+    const pageErrors = await new BrowserControls(
+      page,
+      page.context(),
+    ).observePageErrors()
+    for (const [path, locale] of [
+      ['/de/rechnungen/2026-001', 'de'],
+      ['/en/invoices/2026-001', 'en'],
+    ] as const) {
+      await page.goto(`${deployment.baseUrl}${path}`)
+      await invoiceArchive.expectDetail('2026-001', locale)
+      await page.reload()
+      await invoiceArchive.expectDetail('2026-001', locale)
+      await invoiceArchive.expectVersions(1)
+    }
+    expect(pageErrors).toEqual([])
     const offlineManifest = await controls.fetchResource(
       page,
       '/manifest.webmanifest',

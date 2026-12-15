@@ -1,5 +1,6 @@
 import { landingVisibility } from '@/features/landing/visibility'
 import { invoiceVisibility } from '@/features/invoicing/invoice-visibility'
+import { invoiceArchiveVisibility } from '@/features/invoicing/invoice-archive-visibility'
 import { profileVisibility } from '@/features/invoicing/profile-visibility'
 import {
   licensesVisibility,
@@ -15,6 +16,7 @@ import type { Locale } from '@/paraglide/runtime'
 export const pageDeclarations = [
   landingVisibility,
   invoiceVisibility,
+  invoiceArchiveVisibility,
   settingsVisibility,
   profileVisibility,
   licensesVisibility,

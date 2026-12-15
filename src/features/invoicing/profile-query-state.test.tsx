@@ -38,6 +38,7 @@ it.each(['storage', 'defect'] as const)(
       },
       deleteProfile: async () => {},
       exportProfile: async () => '',
+      loadProfileVersion: async () => null,
     })
     const hooks = createProfileQueryHooks(operations, () => () => {})
     const client = new QueryClient({
@@ -70,11 +71,16 @@ it('retains an unexpected export defect and reports failure without storage repa
   const notify = vi.spyOn(toast, 'add')
   const operations = createProfileOperations(businessValidation, {
     loadProfile: async () => null,
-    saveProfile: async () => {},
+    saveProfile: async (profile) => ({
+      id: 'unused',
+      createdAt: '2026-06-01T08:00:00.000Z',
+      profile,
+    }),
     deleteProfile: async () => {},
     exportProfile: async () => {
       throw cause
     },
+    loadProfileVersion: async () => null,
   })
   const download = vi.fn()
   const hooks = createProfileQueryHooks(operations, () => () => {})

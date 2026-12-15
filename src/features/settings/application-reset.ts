@@ -1,6 +1,7 @@
 import { cookieName } from '@/paraglide/runtime'
 import { THEME_STORAGE_KEY } from '@/lib/theme-policy'
 import { BUSINESS_PROFILE_STORAGE_KEY } from '../invoicing/business-profile-repository'
+import { INVOICE_ARCHIVE_STORAGE_KEY } from '../invoicing/invoice-archive-repository'
 import { PDF_NOTIFICATION_PREFERENCE_KEY } from '../pwa/notification-preference'
 import { ACKNOWLEDGMENT_STORAGE_KEY } from '../release-notes/browser-acknowledgment-persistence'
 import {
@@ -25,6 +26,7 @@ export {
 const USER_DATA_KEYS = [
   INVOICE_LANGUAGE_KEY,
   BUSINESS_PROFILE_STORAGE_KEY,
+  INVOICE_ARCHIVE_STORAGE_KEY,
   THEME_STORAGE_KEY,
   PDF_NOTIFICATION_PREFERENCE_KEY,
   ACKNOWLEDGMENT_STORAGE_KEY,

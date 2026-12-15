@@ -24,6 +24,7 @@ export function createInvoiceEditorState({
   editing,
   validation,
   freshInvoice,
+  isRestored,
   clearPersisted,
 }: {
   invoice: Store<InvoiceDraft>
@@ -31,6 +32,7 @@ export function createInvoiceEditorState({
   editing: InvoiceEditing
   validation: BusinessValidation
   freshInvoice: () => InvoiceDraft
+  isRestored: () => boolean
   clearPersisted: () => Promise<void>
 }) {
   let exportGeneration = 0
@@ -45,14 +47,22 @@ export function createInvoiceEditorState({
         invoice.setState((current) => ({ ...current, rate }))
     },
     getExportGeneration: () => exportGeneration,
-    applyFreshDate() {
-      invoice.setState((current) => ({ ...current, date: freshInvoice().date }))
+    startUntouchedDraftWithFreshDefaults() {
+      if (isRestored() || invoice.state.date) return
+      invoice.setState((current) => {
+        const fresh = freshInvoice()
+        return {
+          ...current,
+          date: current.date || fresh.date,
+          number: current.number || fresh.number,
+        }
+      })
     },
     hasInvoiceData() {
       return editing.hasWorkingData(
         invoice.state,
         { description: '', amount: '' },
-        invoice.state,
+        { ...invoice.state, number: '' },
       )
     },
     requiresResetConfirmation() {
@@ -62,11 +72,28 @@ export function createInvoiceEditorState({
         freshInvoice(),
       )
     },
+    requiresLoadConfirmation() {
+      const fresh = freshInvoice()
+      const unsetDateTreatedAsFresh = {
+        ...invoice.state,
+        date: invoice.state.date || fresh.date,
+      }
+      return editing.hasWorkingData(
+        unsetDateTreatedAsFresh,
+        unfinished.state,
+        fresh,
+      )
+    },
     async reset() {
       // A confirmed new Invoice abandons snapshot exports, even if clearing fails.
       exportGeneration++
       await clearPersisted()
       invoice.setState(() => freshInvoice())
+      unfinished.setState(() => ({ description: '', amount: '' }))
+    },
+    /** Replaces the working draft; callers ask for confirmation first via requiresLoadConfirmation. */
+    loadArchivedDraft(draft: InvoiceDraft) {
+      invoice.setState(() => ({ ...draft }))
       unfinished.setState(() => ({ description: '', amount: '' }))
     },
     derive() {

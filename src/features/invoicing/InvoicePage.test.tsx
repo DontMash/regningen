@@ -6,6 +6,8 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PDFDocument } from 'pdf-lib'
 import InvoicePage from './invoice-page-composition'
+import { invoiceArchive } from './invoice-archive-composition'
+import { INVOICE_ARCHIVE_STORAGE_KEY } from './invoice-archive-repository'
 import { beginApplicationReset } from '@/lib/application-reset-generation'
 import {
   resetInvoiceLanguage,
@@ -26,7 +28,10 @@ import {
 import { initializeInvoiceDraftPersistence } from './invoice-draft'
 import { createBusinessProfileRepository } from './business-profile-repository'
 import { businessProfileStorageStatus } from './business-profile-storage-status'
-import { saveBusinessProfile } from '../../../tests/support/vitest/business-profile'
+import {
+  saveBusinessProfile,
+  profileDraftOf,
+} from '../../../tests/support/vitest/business-profile'
 import {
   disposeTestRouters,
   renderAtRoute,
@@ -192,6 +197,129 @@ describe('invoice editor', () => {
     await invoice.touchRecipient('street')
     await invoice.expectMessage('Straße und Hausnummer fehlen.')
     await invoice.expectPdfDisabled()
+  })
+
+  it('saves the invoice to the archive without a PDF and keeps the draft for a later export', async () => {
+    const invoice = new InvoiceRobot(userEvent.setup())
+    saveBusinessProfile(createBusinessProfileScenario())
+    await renderAtRoute('/invoice', InvoicePage)
+    await invoice.expectReady()
+    await invoice.enterInvoiceNumber('2026-100')
+    await invoice.enterSubject('Gespeicherte Rechnung')
+    await invoice.enterRecipient({
+      name: 'Max Mustermann',
+      street: 'Musterstraße 1',
+      postalCode: '20095',
+      town: 'Hamburg',
+    })
+    await invoice.addPosition({ description: 'Catering', amount: '107,00' })
+    await invoice.chooseVatRate(7)
+    invoice.expectSaveEnabled()
+    const downloads: Blob[] = []
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, {
+        createObjectURL: (blob: Blob) => {
+          downloads.push(blob)
+          return 'blob:invoice'
+        },
+        revokeObjectURL: vi.fn(),
+      }),
+    )
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    await invoice.saveInvoice()
+    await invoice.expectMessage('Rechnung gespeichert')
+    await invoice.expectMessage('Rechnung wurde als Version 1 archiviert.')
+    expect(downloads).toEqual([])
+    invoice.expectInvoiceNumber('2026-100')
+    expect((await invoiceArchive.get('2026-100'))?.versions).toHaveLength(1)
+  })
+
+  it('suggests the number after the saved invoice for the next fresh invoice', async () => {
+    const invoice = new InvoiceRobot(userEvent.setup())
+    saveBusinessProfile(createBusinessProfileScenario())
+    await renderAtRoute('/invoice', InvoicePage)
+    await invoice.expectReady()
+    await invoice.enterInvoiceNumber('2026-100')
+    await invoice.enterRecipient({
+      name: 'Max Mustermann',
+      street: 'Musterstraße 1',
+      postalCode: '20095',
+      town: 'Hamburg',
+    })
+    await invoice.addPosition({ description: 'Catering', amount: '107,00' })
+    await invoice.saveInvoice()
+    await invoice.expectMessage('Rechnung wurde als Version 1 archiviert.')
+
+    await invoice.startNewInvoice()
+    await invoice.confirmNewInvoice()
+
+    invoice.expectInvoiceNumber('2026-101')
+  })
+
+  it('reports an unreadable archive instead of creating when checking the number for the trash', async () => {
+    const invoice = new InvoiceRobot(userEvent.setup())
+    saveBusinessProfile(createBusinessProfileScenario())
+    await renderAtRoute('/invoice', InvoicePage)
+    await invoice.expectReady()
+    await invoice.enterInvoiceNumber('2026-300')
+    await invoice.enterRecipient({
+      name: 'Max Mustermann',
+      street: 'Musterstraße 1',
+      postalCode: '20095',
+      town: 'Hamburg',
+    })
+    await invoice.addPosition({ description: 'Catering', amount: '107,00' })
+    const downloads = vi.fn()
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(downloads)
+    window.localStorage.setItem(INVOICE_ARCHIVE_STORAGE_KEY, '{not json')
+
+    await invoice.createPdf()
+
+    await invoice.expectMessage('Archivierung fehlgeschlagen')
+    expect(downloads).not.toHaveBeenCalled()
+  })
+
+  it('restores a trashed number and then saves, not creates, when Save opened the dialog', async () => {
+    const invoice = new InvoiceRobot(userEvent.setup())
+    saveBusinessProfile(createBusinessProfileScenario())
+    await renderAtRoute('/invoice', InvoicePage)
+    await invoice.expectReady()
+    await invoice.enterInvoiceNumber('2026-200')
+    await invoice.enterSubject('Erste Fassung')
+    await invoice.enterRecipient({
+      name: 'Max Mustermann',
+      street: 'Musterstraße 1',
+      postalCode: '20095',
+      town: 'Hamburg',
+    })
+    await invoice.addPosition({ description: 'Catering', amount: '107,00' })
+    await invoice.saveInvoice()
+    await invoice.expectMessage('Rechnung wurde als Version 1 archiviert.')
+    await act(() => invoiceArchive.softDelete('2026-200'))
+    await invoice.enterSubject('Korrigierte Fassung')
+    const downloads: Blob[] = []
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, {
+        createObjectURL: (blob: Blob) => {
+          downloads.push(blob)
+          return 'blob:invoice'
+        },
+        revokeObjectURL: vi.fn(),
+      }),
+    )
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+
+    await invoice.saveInvoice()
+    await invoice.confirmTrashedNumberRestore('2026-200', 'save')
+
+    await invoice.expectMessage('Rechnung wurde als neue Version 2 archiviert.')
+    expect(downloads).toEqual([])
+    invoice.expectInvoiceNumber('2026-200')
+    const record = await invoiceArchive.get('2026-200')
+    expect(record?.deletedAt).toBeUndefined()
+    expect(record?.versions.map((version) => version.version)).toEqual([1, 2])
   })
 
   it('cannot resurrect pre-reset working values through a subsequent edit', async () => {
@@ -560,7 +688,7 @@ describe('invoice editor', () => {
         },
       ])
       expect(createObjectURL).toHaveBeenCalledWith(expect.any(Blob))
-      expect(invoiceDraftStore.state.number).toBe(input.number)
+      expect(invoiceDraftStore.state.number).toBe('2026/002')
       invoice.expectMessageAbsent('PDF konnte nicht erstellt werden')
     },
   )
@@ -644,7 +772,9 @@ describe('invoice editor', () => {
 
     const savedProfile = await createBusinessProfileRepository(
       window.localStorage,
-    ).loadProfile()
+    )
+      .loadProfile()
+      .then(profileDraftOf)
     expect(savedProfile).toEqual(profile)
   })
 })

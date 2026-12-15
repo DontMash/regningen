@@ -353,10 +353,8 @@ test('submits new positions with Enter without downloading or validating the inv
     expect(document.text).toContain(expectedText)
   }
   expect(document.text).not.toContain('Never added charge')
-  await invoice.expectNewPositionValues({
-    description: 'Never added charge',
-    amount: 'invalid',
-  })
+  await invoice.expectNewPositionValues({ description: '', amount: '' })
+  await invoice.expectInvoiceNumber('keyboard-002')
   expect(downloads.snapshot()).toHaveLength(1)
   await invoice.expectValidationMessageAbsent(
     'Einen positiven Bruttopreis eingeben.',
@@ -705,11 +703,14 @@ test('creates and downloads a one-page invoice PDF in the browser', async ({
   expect(document.text).toContain('Catering & Service')
   await invoice.expectPdfCreated()
 
-  await invoice.addPosition({ description: 'Removed charge', amount: '50,00' })
-  await invoice.editPosition(1, 'amount', '119,00')
-  await invoice.removePosition(2)
-  await invoice.chooseVatRate(19)
-  await invoice.enterInvoiceNumber('edited-002')
+  await invoice.expectInvoiceNumber('2026-002')
+  await invoice.enterInvoice(
+    createInvoiceScenario({
+      number: 'edited-002',
+      vatRate: 19,
+      positions: [{ description: 'Catering & Service', amount: '119,00' }],
+    }).input,
+  )
   await invoice.enterNewPosition({
     description: ' Unfinished charge ',
     amount: '1,',
@@ -755,13 +756,9 @@ test('creates and downloads a one-page invoice PDF in the browser', async ({
   expect(editedPdf.text).not.toContain('Unfinished charge')
   await language.changeInterfaceLanguage('de')
   await language.expectInterfaceLanguage('de')
-  await invoice.startNewInvoice()
-  await invoice.cancelNewInvoice()
-  await invoice.expectInvoiceNumber('edited-002')
-  await invoice.startNewInvoice()
-  await invoice.confirmNewInvoice()
+  await invoice.expectInvoiceNumber('edited-003')
   await harness.reload()
-  await invoice.expectNewInvoiceDraft()
+  await invoice.expectNewInvoiceDraft('edited-003')
   await invoice.expectNewPositionValues({ description: '', amount: '' })
   await invoice.expectPdfDisabled()
   expect(pageErrors).toEqual([])

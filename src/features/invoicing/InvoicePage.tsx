@@ -48,11 +48,8 @@ import {
   RequiredMark,
 } from './FormFields'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import type {
-  BusinessProfileDraft,
-  InvoiceDraft,
-  InvoiceLineDraft,
-} from './validation-contract'
+import type { InvoiceDraft, InvoiceLineDraft } from './validation-contract'
+import type { BusinessProfileVersion } from './profile-contract'
 import {
   useBusinessProfile,
   useProfileStorageSync,
@@ -74,14 +71,12 @@ import type {
   InvoicePdfDownload,
 } from './generation-contract'
 import { useInvoiceGeneration } from './invoice-generation-state'
-import {
-  IconCalendar,
-  IconEdit,
-  IconPlus,
-  IconTrash,
-} from '@tabler/icons-react'
+import type { InvoiceRecord } from './invoice-archive-contract'
+import type { createInvoiceArchiveHooks } from './invoice-archive-query'
+import { IconCalendar, IconPlus, IconTrash } from '@tabler/icons-react'
 
 type InvoiceFieldName = keyof InvoiceDraft
+type SubmitAction = 'create' | 'save'
 type InvoiceErrors = Record<string, string>
 
 function InvoiceInput({
@@ -392,10 +387,15 @@ type InvoiceGenerationDependencies = {
   downloadPdf: InvoicePdfDownload
 }
 
+type InvoiceArchiveDependencies = {
+  archiveHooks: ReturnType<typeof createInvoiceArchiveHooks>
+}
+
 function InvoicePage({
   generation,
   downloadPdf,
-}: InvoiceGenerationDependencies) {
+  archiveHooks,
+}: InvoiceGenerationDependencies & InvoiceArchiveDependencies) {
   const [mounted, setMounted] = useState(false)
   useEffect(() => setMounted(true), [])
   const { initialized: draftInitialized } = useSelector(
@@ -403,6 +403,7 @@ function InvoicePage({
     (state) => state,
   )
   const profileQuery = useBusinessProfile()
+  const nextNumberQuery = archiveHooks.useNextInvoiceNumber()
   useSelector(invoiceDraftStore, (state) => state)
   const storageError = useSelector(
     businessProfileStorageStatus,
@@ -411,14 +412,19 @@ function InvoicePage({
   const [profileChanged, setProfileChanged] = useState(false)
   useProfileStorageSync(() => setProfileChanged(true))
   const validProfile = profileQuery.readiness.ready
-    ? profileQuery.readiness.profile
+    ? (profileQuery.data ?? null)
     : null
 
   useEffect(() => {
     if (!profileQuery.isFetching && profileChanged) setProfileChanged(false)
   }, [profileChanged, profileQuery.data, profileQuery.isFetching])
 
-  if (!mounted || !draftInitialized || profileQuery.isPending) {
+  if (
+    !mounted ||
+    !draftInitialized ||
+    profileQuery.isPending ||
+    nextNumberQuery.isPending
+  ) {
     return (
       <div className="mx-auto max-w-4xl px-4 py-12">
         <p className="text-center" aria-live="polite">
@@ -472,6 +478,7 @@ function InvoicePage({
       storageError={storageError}
       generation={generation}
       downloadPdf={downloadPdf}
+      archiveHooks={archiveHooks}
     />
   )
 }
@@ -482,31 +489,70 @@ function InvoiceEditor({
   storageError,
   generation,
   downloadPdf,
+  archiveHooks,
 }: {
-  profile: BusinessProfileDraft | null
+  profile: BusinessProfileVersion | null
   profileChanged: boolean
   storageError: string | null
-} & InvoiceGenerationDependencies) {
+} & InvoiceGenerationDependencies &
+  InvoiceArchiveDependencies) {
   const draft = useSelector(invoiceDraftStore, (state) => state)
   const draftPersistence = useSelector(
     invoiceDraftPersistenceStore,
     (state) => state,
   )
-  const { generate, isGenerating } = useInvoiceGeneration(
-    generation,
-    downloadPdf,
-    invoiceEditorState.getExportGeneration,
-  )
+  const archiveOperations = archiveHooks.useArchiveOperations()
+  const { generate, archiveWithoutPdf, isGenerating, isSaving } =
+    useInvoiceGeneration(
+      generation,
+      downloadPdf,
+      archiveOperations,
+      invoiceEditorState.getExportGeneration,
+    )
   const [touched, setTouched] = useState<Set<string>>(() => new Set())
   const newItem = useSelector(invoicePositionDraftStore, (state) => state)
   const [newItemSubmitted, setNewItemSubmitted] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
+  const [trashedCollision, setTrashedCollision] = useState<{
+    record: InvoiceRecord
+    action: SubmitAction
+  } | null>(null)
+  const existingRecord =
+    archiveHooks.useActiveInvoiceRecord(draft.number.trim()).data ?? null
   const [blocker, setBlocker] = useState<
     'profile' | 'storage' | 'changed' | null
   >(!profile ? 'profile' : storageError ? 'storage' : null)
-  async function submitInvoice() {
+  /** Create renders and downloads a PDF, then resets; Save only archives and keeps the draft. */
+  async function submit(action: SubmitAction) {
     if (!profile || storageError || profileChanged) return
-    await generate(profile, invoiceDraftStore.state, getInvoiceLanguage())
+    const trashed = await archiveOperations.findTrashed(
+      invoiceDraftStore.state.number.trim(),
+    )
+    if (trashed === 'failed') return
+    if (trashed) {
+      setTrashedCollision({ record: trashed, action })
+      return
+    }
+    await perform(action)
+  }
+
+  async function perform(action: SubmitAction) {
+    if (!profile) return
+    const working = invoiceDraftStore.state
+    if (action === 'save') {
+      await archiveWithoutPdf(profile, working, getInvoiceLanguage())
+      return
+    }
+    const outcome = await generate(profile, working, getInvoiceLanguage())
+    if (outcome === 'created') await resetInvoice()
+  }
+
+  async function confirmTrashedCollision() {
+    if (!trashedCollision) return
+    const { record, action } = trashedCollision
+    if (!(await archiveOperations.restore(record.number))) return
+    setTrashedCollision(null)
+    await perform(action)
   }
 
   useEffect(() => {
@@ -516,14 +562,7 @@ function InvoiceEditor({
   }, [profile, profileChanged, storageError])
 
   useEffect(() => {
-    // The editor mounts only after hydration. Apply a fresh default once, not
-    // again when application-reset invalidation clears a previously restored draft.
-    if (
-      invoiceDraftPersistenceStore.state.restored ||
-      invoiceDraftStore.state.date
-    )
-      return
-    invoiceEditorState.applyFreshDate()
+    invoiceEditorState.startUntouchedDraftWithFreshDefaults()
   }, [])
 
   const touch = (name: string) =>
@@ -622,12 +661,14 @@ function InvoiceEditor({
   const submitDisabled =
     !validInvoice ||
     isGenerating ||
+    isSaving ||
     profileChanged ||
     !profile ||
     Boolean(storageError)
   const submitLabel = isGenerating
     ? m.invoice_generating_pdf()
     : m.invoice_generate_pdf()
+  const saveLabel = isSaving ? m.invoice_saving() : m.invoice_save()
 
   return (
     <div className="mx-auto grid w-full max-w-7xl gap-6 px-4 py-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:py-12">
@@ -639,10 +680,12 @@ function InvoiceEditor({
               {m.invoice_intro()}
             </p>
           </div>
-          <Button type="button" variant="outline" onClick={startNewInvoice}>
-            <IconEdit data-icon="inline-start" />
-            {m.invoice_new()}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" onClick={startNewInvoice}>
+              <IconPlus data-icon="inline-start" />
+              {m.invoice_new()}
+            </Button>
+          </div>
         </div>
 
         <AlertDialog
@@ -700,6 +743,33 @@ function InvoiceEditor({
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+        <AlertDialog
+          open={trashedCollision !== null}
+          onOpenChange={(open) => {
+            if (!open) setTrashedCollision(null)
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                {m.invoice_number_trashed_title({
+                  number: trashedCollision?.record.number ?? '',
+                })}
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                {m.invoice_number_trashed_description()}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{m.invoice_cancel()}</AlertDialogCancel>
+              <AlertDialogAction onClick={confirmTrashedCollision}>
+                {trashedCollision?.action === 'save'
+                  ? m.invoice_number_trashed_restore_save()
+                  : m.invoice_number_trashed_restore()}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
         {draftPersistence.error ? (
           <p role="alert" className="paragraph-small text-destructive">
@@ -715,16 +785,31 @@ function InvoiceEditor({
             </CardHeader>
             <CardContent>
               <FieldGroup className="grid gap-5 md:grid-cols-2">
-                <InvoiceInput
-                  id="invoice-number"
-                  label={m.invoice_number()}
-                  value={currentValues.number}
-                  onChange={(value) => updateField('number', value)}
-                  error={errors.number}
-                  onBlur={() => touch('number')}
-                  required
-                  maxLength={invoiceEditorState.fieldLimits.number}
-                />
+                <div className="flex min-w-0 flex-col gap-1">
+                  <InvoiceInput
+                    id="invoice-number"
+                    label={m.invoice_number()}
+                    value={currentValues.number}
+                    onChange={(value) => updateField('number', value)}
+                    error={errors.number}
+                    onBlur={() => touch('number')}
+                    required
+                    maxLength={invoiceEditorState.fieldLimits.number}
+                    aria-describedby={
+                      existingRecord ? 'invoice-number-exists-hint' : undefined
+                    }
+                  />
+                  {existingRecord ? (
+                    <p
+                      id="invoice-number-exists-hint"
+                      className="paragraph-small text-muted-foreground"
+                    >
+                      {m.invoice_number_exists_hint({
+                        version: existingRecord.versions.at(-1)?.version ?? 1,
+                      })}
+                    </p>
+                  ) : null}
+                </div>
                 <InvoiceDateField
                   value={currentValues.date}
                   onChange={(value) => updateField('date', value)}
@@ -1011,18 +1096,26 @@ function InvoiceEditor({
           onSubmit={(event) => {
             event.preventDefault()
             event.stopPropagation()
-            void submitInvoice()
+            void submit('create')
           }}
         >
           <Button type="submit" disabled={submitDisabled}>
             {submitLabel}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={submitDisabled}
+            onClick={() => void submit('save')}
+          >
+            {saveLabel}
           </Button>
         </form>
       </aside>
 
       <section
         aria-label={m.invoice_summary()}
-        className="sticky bottom-0 z-10 -mx-4 flex items-center justify-between gap-4 border-t bg-background px-4 py-3 lg:hidden"
+        className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-between gap-4 border-t bg-background px-4 py-3 lg:hidden"
       >
         <div className="flex min-w-0 items-baseline gap-2">
           <span className="paragraph-small text-muted-foreground">
@@ -1032,9 +1125,19 @@ function InvoiceEditor({
             {totals ? formatEuro(totals.gross) : '—'}
           </strong>
         </div>
-        <Button type="submit" form="invoice-form" disabled={submitDisabled}>
-          {submitLabel}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="submit" form="invoice-form" disabled={submitDisabled}>
+            {submitLabel}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={submitDisabled}
+            onClick={() => void submit('save')}
+          >
+            {saveLabel}
+          </Button>
+        </div>
       </section>
     </div>
   )

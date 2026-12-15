@@ -48,10 +48,13 @@ export function createProfileQueryHooks(
           ? ('storage' as const)
           : ('unexpected' as const)
         : null,
-      readiness: operations.readiness(query.data, query.isError),
+      readiness: operations.readiness(query.data?.profile, query.isError),
       async entryDestination() {
         const result = await query.refetch()
-        const readiness = operations.readiness(result.data, result.isError)
+        const readiness = operations.readiness(
+          result.data?.profile,
+          result.isError,
+        )
         return readiness.ready
           ? ('/invoice' as const)
           : readiness.reason === 'unavailable'
@@ -59,6 +62,16 @@ export function createProfileQueryHooks(
             : ('/settings/profile' as const)
       },
     }
+  }
+  /** A Business Profile Version referenced by an archived invoice; null when it no longer exists. */
+  function useBusinessProfileVersion(id: string) {
+    return useQuery({
+      networkMode: 'always',
+      queryKey: [...BUSINESS_PROFILE_QUERY_KEY, 'version', id],
+      queryFn: () => operations.loadProfileVersion(id),
+      staleTime: Infinity,
+      retry: false,
+    })
   }
   function useSaveBusinessProfile(generation: string) {
     const client = useQueryClient()
@@ -70,7 +83,7 @@ export function createProfileQueryHooks(
         if (!result.valid || generation !== getApplicationResetGeneration())
           return
         clearBusinessProfileStorageFailure()
-        client.setQueryData(BUSINESS_PROFILE_QUERY_KEY, result.data)
+        client.setQueryData(BUSINESS_PROFILE_QUERY_KEY, result.version)
       },
       onError: (error) => {
         if (
@@ -116,6 +129,7 @@ export function createProfileQueryHooks(
   }
   return {
     useBusinessProfile,
+    useBusinessProfileVersion,
     useSaveBusinessProfile,
     useDeleteBusinessProfile,
     useProfileStorageSync,

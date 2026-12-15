@@ -39,21 +39,29 @@ export class InvoicePdfFailure extends Error {
     this.name = 'InvoicePdfFailure'
   }
 }
-export type InvoiceGenerationOutcome =
+export type InvalidInvoiceOutcome = {
+  status: 'invalid'
+  profileFailures: ValidationFailure[]
+  invoiceFailures: ValidationFailure[]
+}
+export type InvoiceValidationOutcome =
+  | InvalidInvoiceOutcome
   | {
-      status: 'invalid'
-      profileFailures: ValidationFailure[]
-      invoiceFailures: ValidationFailure[]
+      status: 'valid'
+      document: InvoiceDocument
     }
-  | { status: 'generated'; bytes: Uint8Array; number: string; date: string }
 export type InvoiceGeneration = {
-  /** Reject invalid inputs before invoking PDF rendering; never add unfinished positions.
-   * Known capability failures and unexpected defects reject rather than claim success.
+  /** Validate inputs and return the normalized document; never add unfinished positions.
+   * Only a valid document can be archived or rendered.
    */
-  generate: (
+  validate: (
     profile: BusinessProfileDraft,
     invoice: InvoiceValidationInput,
     language: EntryLanguage,
-  ) => Promise<InvoiceGenerationOutcome>
+  ) => Promise<InvoiceValidationOutcome>
+  /** Render a validated document to PDF bytes. Known capability failures and
+   * unexpected defects reject rather than claim success.
+   */
+  render: (document: InvoiceDocument) => Promise<Uint8Array>
 }
 export type InvoicePdfDownload = (bytes: Uint8Array, filename: string) => void

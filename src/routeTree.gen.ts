@@ -12,10 +12,13 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as HealthzRouteImport } from './routes/healthz'
 import { Route as InvoiceRouteImport } from './routes/invoice'
+import { Route as InvoicesRouteImport } from './routes/invoices'
 import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as InvoicesIndexRouteImport } from './routes/invoices.index'
+import { Route as InvoicesNumberRouteImport } from './routes/invoices.$number'
 import { Route as SettingsIndexRouteImport } from './routes/settings.index'
 import { Route as SettingsLicensesRouteImport } from './routes/settings.licenses'
 import { Route as SettingsProfileRouteImport } from './routes/settings.profile'
@@ -33,6 +36,11 @@ const HealthzRoute = HealthzRouteImport.update({
 const InvoiceRoute = InvoiceRouteImport.update({
   id: '/invoice',
   path: '/invoice',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InvoicesRoute = InvoicesRouteImport.update({
+  id: '/invoices',
+  path: '/invoices',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
@@ -55,6 +63,16 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
+const InvoicesIndexRoute = InvoicesIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => InvoicesRoute,
+} as any)
+const InvoicesNumberRoute = InvoicesNumberRouteImport.update({
+  id: '/$number',
+  path: '/$number',
+  getParentRoute: () => InvoicesRoute,
+} as any)
 const SettingsIndexRoute = SettingsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -75,12 +93,15 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/healthz': typeof HealthzRoute
   '/invoice': typeof InvoiceRoute
+  '/invoices': typeof InvoicesRouteWithChildren
   '/llms.txt': typeof LlmsDottxtRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/settings': typeof SettingsRouteWithChildren
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/invoices/$number': typeof InvoicesNumberRoute
   '/settings/licenses': typeof SettingsLicensesRoute
   '/settings/profile': typeof SettingsProfileRoute
+  '/invoices/': typeof InvoicesIndexRoute
   '/settings/': typeof SettingsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -90,8 +111,10 @@ export interface FileRoutesByTo {
   '/llms.txt': typeof LlmsDottxtRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/invoices/$number': typeof InvoicesNumberRoute
   '/settings/licenses': typeof SettingsLicensesRoute
   '/settings/profile': typeof SettingsProfileRoute
+  '/invoices': typeof InvoicesIndexRoute
   '/settings': typeof SettingsIndexRoute
 }
 export interface FileRoutesById {
@@ -99,12 +122,15 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/healthz': typeof HealthzRoute
   '/invoice': typeof InvoiceRoute
+  '/invoices': typeof InvoicesRouteWithChildren
   '/llms.txt': typeof LlmsDottxtRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/settings': typeof SettingsRouteWithChildren
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/invoices/$number': typeof InvoicesNumberRoute
   '/settings/licenses': typeof SettingsLicensesRoute
   '/settings/profile': typeof SettingsProfileRoute
+  '/invoices/': typeof InvoicesIndexRoute
   '/settings/': typeof SettingsIndexRoute
 }
 export interface FileRouteTypes {
@@ -113,12 +139,15 @@ export interface FileRouteTypes {
     | '/'
     | '/healthz'
     | '/invoice'
+    | '/invoices'
     | '/llms.txt'
     | '/robots.txt'
     | '/settings'
     | '/sitemap.xml'
+    | '/invoices/$number'
     | '/settings/licenses'
     | '/settings/profile'
+    | '/invoices/'
     | '/settings/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -128,20 +157,25 @@ export interface FileRouteTypes {
     | '/llms.txt'
     | '/robots.txt'
     | '/sitemap.xml'
+    | '/invoices/$number'
     | '/settings/licenses'
     | '/settings/profile'
+    | '/invoices'
     | '/settings'
   id:
     | '__root__'
     | '/'
     | '/healthz'
     | '/invoice'
+    | '/invoices'
     | '/llms.txt'
     | '/robots.txt'
     | '/settings'
     | '/sitemap.xml'
+    | '/invoices/$number'
     | '/settings/licenses'
     | '/settings/profile'
+    | '/invoices/'
     | '/settings/'
   fileRoutesById: FileRoutesById
 }
@@ -149,6 +183,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   HealthzRoute: typeof HealthzRoute
   InvoiceRoute: typeof InvoiceRoute
+  InvoicesRoute: typeof InvoicesRouteWithChildren
   LlmsDottxtRoute: typeof LlmsDottxtRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SettingsRoute: typeof SettingsRouteWithChildren
@@ -176,6 +211,13 @@ declare module '@tanstack/react-router' {
       path: '/invoice'
       fullPath: '/invoice'
       preLoaderRoute: typeof InvoiceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/invoices': {
+      id: '/invoices'
+      path: '/invoices'
+      fullPath: '/invoices'
+      preLoaderRoute: typeof InvoicesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/llms.txt': {
@@ -206,6 +248,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/invoices/': {
+      id: '/invoices/'
+      path: '/'
+      fullPath: '/invoices/'
+      preLoaderRoute: typeof InvoicesIndexRouteImport
+      parentRoute: typeof InvoicesRoute
+    }
+    '/invoices/$number': {
+      id: '/invoices/$number'
+      path: '/$number'
+      fullPath: '/invoices/$number'
+      preLoaderRoute: typeof InvoicesNumberRouteImport
+      parentRoute: typeof InvoicesRoute
+    }
     '/settings/': {
       id: '/settings/'
       path: '/'
@@ -230,6 +286,20 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface InvoicesRouteChildren {
+  InvoicesNumberRoute: typeof InvoicesNumberRoute
+  InvoicesIndexRoute: typeof InvoicesIndexRoute
+}
+
+const InvoicesRouteChildren: InvoicesRouteChildren = {
+  InvoicesNumberRoute: InvoicesNumberRoute,
+  InvoicesIndexRoute: InvoicesIndexRoute,
+}
+
+const InvoicesRouteWithChildren = InvoicesRoute._addFileChildren(
+  InvoicesRouteChildren,
+)
+
 interface SettingsRouteChildren {
   SettingsLicensesRoute: typeof SettingsLicensesRoute
   SettingsProfileRoute: typeof SettingsProfileRoute
@@ -250,6 +320,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   HealthzRoute: HealthzRoute,
   InvoiceRoute: InvoiceRoute,
+  InvoicesRoute: InvoicesRouteWithChildren,
   LlmsDottxtRoute: LlmsDottxtRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SettingsRoute: SettingsRouteWithChildren,

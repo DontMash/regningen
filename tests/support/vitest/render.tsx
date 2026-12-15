@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import {
   createMemoryHistory,
   createRootRoute,
@@ -10,18 +10,27 @@ import {
 import type { RouteComponent } from '@tanstack/react-router'
 import { render } from '@testing-library/react'
 import { Toaster } from '@/components/ui/toast'
+import { getQueryClient } from '@/integrations/tanstack-query/query-client'
 
-type TestPath = '/' | '/settings/profile' | '/settings' | '/invoice'
+type TestPath =
+  | '/'
+  | '/settings/profile'
+  | '/settings'
+  | '/invoice'
+  | '/invoices'
+  | `/invoices/${string}`
 
 const disposeHistories: Array<() => void> = []
 
+/** The app's browser client, emptied per render so module-level compositions read this test's cache. */
 function createTestQueryClient() {
-  return new QueryClient({
-    defaultOptions: {
-      queries: { retry: false },
-      mutations: { retry: false },
-    },
+  const queryClient = getQueryClient()
+  queryClient.clear()
+  queryClient.setDefaultOptions({
+    queries: { retry: false },
+    mutations: { retry: false },
   })
+  return queryClient
 }
 
 function destinationPage(title: string) {
@@ -67,12 +76,27 @@ export async function renderAtRoute(path: TestPath, page: RouteComponent) {
         ? page
         : destinationPage('Allgemeine Einstellungen geöffnet'),
   })
+  const invoicesRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/invoices',
+    component:
+      path === '/invoices' ? page : destinationPage('Archivseite geöffnet'),
+  })
+  const invoiceDetailRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/invoices/$number',
+    component: path.startsWith('/invoices/')
+      ? page
+      : destinationPage('Rechnungsdetail geöffnet'),
+  })
   const router = createRouter({
     routeTree: rootRoute.addChildren([
       homeRoute,
       profileRoute,
       settingsRoute,
       invoiceRoute,
+      invoicesRoute,
+      invoiceDetailRoute,
     ]),
     history: createMemoryHistory({ initialEntries: [path] }),
   })
@@ -84,4 +108,5 @@ export async function renderAtRoute(path: TestPath, page: RouteComponent) {
 
 export function disposeTestRouters() {
   disposeHistories.splice(0).forEach((dispose) => dispose())
+  getQueryClient().clear()
 }

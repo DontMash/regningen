@@ -1,5 +1,6 @@
 {
-  "shell_invoice": "Invoice",
+  "shell_invoice": "Create",
+  "shell_invoices": "Invoices",
   "shell_settings": "Settings",
   "shell_main_navigation": "Main navigation",
   "shell_open_menu": "Open menu",
