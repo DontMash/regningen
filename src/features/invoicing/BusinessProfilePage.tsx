@@ -26,7 +26,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import * as m from '@/paraglide/messages'
 import type { BusinessProfileDraft } from './validation-contract'
 import { useBusinessProfile, useProfileEditor } from './business-profile-query'
-import { LoadingPlaceholder } from './LoadingPlaceholder'
+import { FormCardSkeleton, LoadingPlaceholder } from './LoadingPlaceholder'
 import {
   IconDeviceFloppy,
   IconDownload,
@@ -63,20 +63,7 @@ function BusinessProfileSkeleton() {
           <Skeleton className="h-8 w-56" />
           <Skeleton className="h-5 w-full max-w-xl" />
         </div>
-        <Card>
-          <CardHeader className="flex flex-col gap-2">
-            <Skeleton className="h-6 w-48" />
-            <Skeleton className="h-4 w-full max-w-md" />
-          </CardHeader>
-          <CardContent className="grid gap-5 md:grid-cols-2">
-            {Array.from({ length: 8 }, (_, field) => (
-              <div key={field} className="flex flex-col gap-2">
-                <Skeleton className="h-4 w-32" />
-                <Skeleton className="h-9 w-full" />
-              </div>
-            ))}
-          </CardContent>
-        </Card>
+        <FormCardSkeleton fields={8} />
         <Card>
           <CardHeader className="flex flex-col gap-2">
             <Skeleton className="h-6 w-40" />

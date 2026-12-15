@@ -53,8 +53,8 @@ function InvoiceArchiveSkeleton() {
     <LoadingPlaceholder label={m.archive_loading()}>
       <div className="flex flex-col">
         <Skeleton className="h-10 w-full" />
-        {[0, 1, 2].map((row) => (
-          <div key={row} className="flex items-center gap-4 border-b py-3">
+        {[0, 1, 2].map((index) => (
+          <div key={index} className="flex items-center gap-4 border-b py-3">
             <Skeleton className="h-4 w-20" />
             <Skeleton className="h-4 w-20" />
             <Skeleton className="h-4 flex-1" />

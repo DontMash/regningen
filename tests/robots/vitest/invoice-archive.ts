@@ -131,9 +131,7 @@ export class InvoiceArchiveRobot {
   /** Version cards are replaced by a skeleton under the page heading. */
   expectDetailLoading(heading: string) {
     expectAccessibleSkeletonLoading('Archiv wird lokal geladen …')
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-      new RegExp(`^${heading}$`),
-    )
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(heading)
   }
 
   async expectDetailReady(number: string) {

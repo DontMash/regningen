@@ -5,6 +5,9 @@ import type { Page } from '@playwright/test'
  * What a page shows while its content loads: a visible skeleton hidden from
  * assistive technology inside a busy area, and the loading text in a visually
  * hidden status region next to it.
+ *
+ * The same placeholder serves every invoicing page, so its markup is checked
+ * here once; each robot adds what the loading page must not offer yet.
  */
 export async function expectAccessibleSkeletonLoading(
   page: Page,
@@ -18,6 +21,8 @@ export async function expectAccessibleSkeletonLoading(
 
   const busy = page.locator('[aria-busy="true"]')
   await expect(busy).toHaveCount(1)
-  await expect(busy).toHaveAttribute('aria-hidden', 'true')
-  await expect(busy.locator('[data-slot="skeleton"]').first()).toBeVisible()
+  await expect(busy).not.toHaveAttribute('aria-hidden')
+  await expect(
+    busy.locator('[aria-hidden="true"] [data-slot="skeleton"]').first(),
+  ).toBeVisible()
 }

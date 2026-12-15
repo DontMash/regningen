@@ -62,7 +62,7 @@ import {
   invoicePositionDraftStore,
 } from './invoice-draft-store'
 import { invoiceEditorState } from './invoice-editor-composition'
-import { LoadingPlaceholder } from './LoadingPlaceholder'
+import { FormCardSkeleton, LoadingPlaceholder } from './LoadingPlaceholder'
 import * as m from '@/paraglide/messages'
 import { getLocale } from '@/paraglide/runtime'
 import type { Locale } from '@/paraglide/runtime'
@@ -384,25 +384,6 @@ function InvoiceDateField({
   )
 }
 
-function SkeletonCard({ fields }: { fields: number }) {
-  return (
-    <Card>
-      <CardHeader className="flex flex-col gap-2">
-        <Skeleton className="h-6 w-40" />
-        <Skeleton className="h-4 w-full max-w-sm" />
-      </CardHeader>
-      <CardContent className="grid gap-5 md:grid-cols-2">
-        {Array.from({ length: fields }, (_, field) => (
-          <div key={field} className="flex flex-col gap-2">
-            <Skeleton className="h-4 w-28" />
-            <Skeleton className="h-9 w-full" />
-          </div>
-        ))}
-      </CardContent>
-    </Card>
-  )
-}
-
 /** Heading, the details, recipient and positions cards, and the summary sidebar, roughly. */
 function InvoiceEditorSkeleton() {
   return (
@@ -419,9 +400,9 @@ function InvoiceEditorSkeleton() {
             </div>
             <Skeleton className="h-9 w-40" />
           </div>
-          <SkeletonCard fields={4} />
-          <SkeletonCard fields={6} />
-          <SkeletonCard fields={2} />
+          <FormCardSkeleton fields={4} />
+          <FormCardSkeleton fields={6} />
+          <FormCardSkeleton fields={2} />
         </div>
         <div className="hidden lg:block">
           <Card>
