@@ -6,6 +6,7 @@ import type {
   InvoiceRecipientInput,
   InvoiceScenarioExpected,
 } from '../../scenarios/invoice'
+import { expectAccessibleSkeletonLoading } from '../../support/vitest/loading'
 
 export class InvoiceRobot {
   constructor(private readonly user: UserEvent) {}
@@ -186,8 +187,12 @@ export class InvoiceRobot {
   }
 
   async expectPositionCount(text: string) {
-    const status = await screen.findByRole('status')
-    expect(status).toHaveTextContent(new RegExp(`^${text}$`))
+    // The loading status precedes the editor's position count.
+    const status = await waitFor(() => {
+      const current = screen.getByRole('status')
+      expect(current).toHaveTextContent(new RegExp(`^${text}$`))
+      return current
+    })
     expect(status).toBeVisible()
     expect(status).toHaveAttribute('aria-live', 'polite')
   }
@@ -443,10 +448,10 @@ export class InvoiceRobot {
     if (value) await this.user.type(field, value)
   }
 
+  /** The editor is a skeleton until the draft and Business Profile have loaded. */
   expectProfileLoading() {
-    expect(
-      screen.getByText('Unternehmensprofil wird lokal geladen …'),
-    ).toBeVisible()
+    expectAccessibleSkeletonLoading('Unternehmensprofil wird lokal geladen …')
+    expect(screen.queryAllByRole('textbox')).toEqual([])
   }
 
   async expectProfileSetupPrompt() {

@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import type { UserEvent } from '@testing-library/user-event'
 import { expect } from 'vitest'
 import type { BusinessProfileScenarioInput } from '../../scenarios/business-profile'
+import { expectAccessibleSkeletonLoading } from '../../support/vitest/loading'
 
 export class BusinessProfileRobot {
   private readonly fieldLabels: Record<
@@ -135,6 +136,12 @@ export class BusinessProfileRobot {
         name: 'Unternehmensprofil ersetzen?',
       }),
     ).toBeVisible()
+  }
+
+  /** The whole editor is a skeleton; no field can be edited yet. */
+  expectLoading() {
+    expectAccessibleSkeletonLoading('Unternehmensprofil wird lokal geladen …')
+    expect(screen.queryAllByRole('textbox')).toEqual([])
   }
 
   async expectReady() {

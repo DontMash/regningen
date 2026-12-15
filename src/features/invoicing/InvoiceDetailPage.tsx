@@ -8,6 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
   TableBody,
@@ -23,6 +24,7 @@ import type { createInvoiceArchiveHooks } from './invoice-archive-query'
 import type { BusinessProfileDraft } from './validation-contract'
 import { LoadIntoEditorDialog, useLoadIntoEditor } from './invoice-archive-load'
 import type { ArchivedDraftLoading } from './invoice-archive-load'
+import { LoadingPlaceholder } from './LoadingPlaceholder'
 import { IconArrowLeft, IconDownload, IconEdit } from '@tabler/icons-react'
 
 export type InvoiceDetailPageDependencies = {
@@ -181,11 +183,39 @@ function InvoiceDetailFrame({
   )
 }
 
-function ArchiveLoading() {
+/** Roughly one version card: metadata, facts, positions, totals and actions. */
+function InvoiceDetailSkeleton() {
   return (
-    <p className="paragraph" aria-live="polite">
-      {m.archive_loading()}
-    </p>
+    <LoadingPlaceholder label={m.archive_loading()}>
+      <Card>
+        <CardHeader className="flex flex-col gap-2">
+          <Skeleton className="h-6 w-32" />
+          <Skeleton className="h-4 w-56" />
+          <Skeleton className="h-4 w-44" />
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Skeleton className="h-10" />
+            <Skeleton className="h-10" />
+            <Skeleton className="h-10 sm:col-span-2" />
+            <Skeleton className="h-16 sm:col-span-2" />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-8" />
+            <Skeleton className="h-8" />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Skeleton className="h-10" />
+            <Skeleton className="h-10" />
+            <Skeleton className="h-10" />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Skeleton className="h-9 w-48" />
+            <Skeleton className="h-9 w-48" />
+          </div>
+        </CardContent>
+      </Card>
+    </LoadingPlaceholder>
   )
 }
 
@@ -196,7 +226,7 @@ function ArchiveLoading() {
 export function InvoiceDetailPending() {
   return (
     <InvoiceDetailFrame title={m.archive_detail_title_pending()}>
-      <ArchiveLoading />
+      <InvoiceDetailSkeleton />
     </InvoiceDetailFrame>
   )
 }
@@ -217,7 +247,7 @@ export default function InvoiceDetailPage({
   return (
     <InvoiceDetailFrame title={m.archive_detail_title({ number })}>
       {query.isPending ? (
-        <ArchiveLoading />
+        <InvoiceDetailSkeleton />
       ) : query.isError ? (
         <p role="alert" className="paragraph text-destructive">
           {m.archive_storage_error()}

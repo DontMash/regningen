@@ -48,6 +48,16 @@ afterEach(() => {
 })
 
 describe('business profile settings', () => {
+  it('announces the loading Business Profile while showing a skeleton of the editor', async () => {
+    saveBusinessProfile(createBusinessProfileScenario())
+    const businessProfile = new BusinessProfileRobot(userEvent.setup())
+    await renderAtRoute('/settings/profile', BusinessProfilePage)
+
+    businessProfile.expectLoading()
+    await businessProfile.expectReady()
+    businessProfile.expectFieldValue('businessName', 'Nordlicht Catering')
+  })
+
   it('advertises the field-specific character ceilings when editing a Business Profile', async () => {
     const businessProfile = new BusinessProfileRobot(userEvent.setup())
     await renderAtRoute('/settings/profile', BusinessProfilePage)

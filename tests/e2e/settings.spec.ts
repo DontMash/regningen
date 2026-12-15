@@ -609,3 +609,15 @@ test('requests PDF notification permission only after explicit settings interact
   await appShell.navigateToInvoice()
   await invoice.expectInvoiceNumber('keep-after-notification-opt-in')
 })
+
+test.describe('before scripts run', () => {
+  test.use({ javaScriptEnabled: false })
+
+  test('shows a skeleton of the Business Profile editor and announces that it is loading', async ({
+    harness,
+    businessProfile,
+  }) => {
+    await harness.open('/settings/profile')
+    await businessProfile.expectLoadingSkeleton()
+  })
+})
