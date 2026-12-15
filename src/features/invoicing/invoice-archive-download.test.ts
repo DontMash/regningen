@@ -157,22 +157,12 @@ describe('archive version download', () => {
 
   it('keeps a render failure typed so callers can explain it', async () => {
     const failure = new InvoicePdfFailure('characters')
-    const { downloadVersion } = createHarness({
+    const { render, download, downloadVersion } = createHarness({
       versions: { 'profile-old': olderProfile },
     })
-    const rejecting = createArchiveVersionDownload({
-      pdf: {
-        render: async () => {
-          throw failure
-        },
-      },
-      download: vi.fn(),
-      validation: businessValidation,
-      loadProfileVersion: async () => olderProfile,
-      loadCurrentProfile: async () => profile,
-      invoiceLanguage: () => 'de',
-    })
-    await expect(rejecting(createVersion())).rejects.toBe(failure)
+    render.mockRejectedValueOnce(failure)
+    await expect(downloadVersion(createVersion())).rejects.toBe(failure)
+    expect(download).not.toHaveBeenCalled()
     expect((await downloadVersion(createVersion())).status).toBe('downloaded')
   })
 })

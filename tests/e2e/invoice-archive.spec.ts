@@ -110,6 +110,15 @@ test.describe('invoice archive', () => {
     await invoiceArchive.openArchive()
     await invoiceArchive.openDetail('2026-020')
     await invoiceArchive.expectVersions(1)
+    const detailDownload = await artifacts.captureDownload(() =>
+      invoiceArchive.downloadVersion(1),
+    )
+    expect(detailDownload.suggestedFilename()).toBe(
+      'Invoice_2026-020_2026-06-15.pdf',
+    )
+    expect((await artifacts.readPdf(detailDownload)).text).toContain(
+      'Invoice number 2026-020',
+    )
   })
 
   test('downloads the latest version from the list and soft-deletes, restores and permanently deletes via the trash', async ({
