@@ -98,6 +98,9 @@ jobs:
   e2e:
     name: E2E
     needs: build
+    # Ordinary PRs skip the browser suite; the release preparation PR and
+    # every commit on main run it.
+    if: github.event_name == 'push' || github.event.pull_request.head.ref == 'automation/release'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -135,8 +138,13 @@ jobs:
           BUILD_RESULT: ${{ needs.build.result }}
           COVERAGE_RESULT: ${{ needs.coverage.result }}
           E2E_RESULT: ${{ needs.e2e.result }}
+          E2E_REQUIRED: ${{ github.event_name == 'push' || github.event.pull_request.head.ref == 'automation/release' }}
         run: |
           status=0
+          if [ "$E2E_REQUIRED" != "true" ] && [ "$E2E_RESULT" = "skipped" ]; then
+            echo "E2E is not run for ordinary PRs"
+            E2E_RESULT=success
+          fi
           for result in "$FORMAT_RESULT" "$LINT_RESULT" "$TYPECHECK_RESULT" "$BUILD_RESULT" "$COVERAGE_RESULT" "$E2E_RESULT"; do
             echo "Validation job result: $result"
             if [ "$result" != "success" ]; then

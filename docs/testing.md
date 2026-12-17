@@ -4,7 +4,7 @@ This guide is the source of truth for test architecture and contribution. Packag
 
 ## CI and release gates
 
-Ordinary PRs, preparation-PR updates and every push to `main` use `.github/workflows/validate.yml`: `pnpm format`, `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm test:coverage`, and the full Chromium `pnpm test:e2e` suite. Preserve coverage thresholds and localization prerequisites. Its aggregate **Validation** check is required before a PR can merge into `main`; pushes to `main` are never cancelled by a later push, so each merge commit gets its own result.
+PRs and every push to `main` use `.github/workflows/validate.yml`: `pnpm format`, `pnpm lint`, `pnpm typecheck`, `pnpm build`, and `pnpm test:coverage`. The full Chromium `pnpm test:e2e` suite also runs there for the release preparation PR (`automation/release`) and every push to `main`; ordinary PRs skip it. Preserve coverage thresholds and localization prerequisites. Its aggregate **Validation** check is required before a PR can merge into `main`; pushes to `main` are never cancelled by a later push, so each merge commit gets its own result.
 
 The post-merge `.github/workflows/release.yml` validates the exact authorized merged release commit with those same checks again before any publication. An unrelated failed PR does not block another candidate that passes its own gates. No skip-validation option or production browser suite replaces this release gate. Node (`.node-version`) and pnpm (`packageManager` in `package.json`) are pinned; dependency installation is frozen. Lighthouse/vitals remains separate, not part of this initial CI gate.
 
