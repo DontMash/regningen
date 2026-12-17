@@ -13,9 +13,14 @@ import type {
   InvoiceDocument,
   InvoicePdfDownload,
   InvoicePdfPrint,
+  PdfPrintOutcome,
 } from './generation-contract'
-import { printPdf, usePdfPrintAvailable } from './invoice-pdf-dialog'
-import type { PreparedPdf } from './invoice-pdf-dialog'
+import {
+  printPdf,
+  usePdfPrintAvailable,
+  usePreparedPdfDelivery,
+} from './pdf-delivery-state'
+import type { PreparedPdf } from './pdf-delivery-state'
 import { ProfileFailure } from './profile-contract'
 import { pdfFailureMessage } from './invoice-generation-state'
 import { subscribeToApplicationReset } from '@/lib/application-reset-generation'
@@ -206,7 +211,11 @@ export function createInvoiceArchiveHooks({
    */
   function useVersionDelivery(
     failedTitle: () => string,
-    deliver: (rendered: { bytes: Uint8Array; filename: string }) => unknown,
+    /** Resolves 'failed' once it has reported a failure itself. */
+    deliver: (rendered: {
+      bytes: Uint8Array
+      filename: string
+    }) => void | Promise<PdfPrintOutcome | 'failed'>,
   ) {
     const client = useQueryClient()
     return async function deliverVersion(
@@ -261,6 +270,7 @@ export function createInvoiceArchiveHooks({
   function useVersionPrint() {
     const available = usePdfPrintAvailable(print)
     const [ready, setReady] = useState<PreparedPdf | null>(null)
+    const delivery = usePreparedPdfDelivery(download, print)
     const printVersion = useVersionDelivery(
       m.pdf_print_failed,
       async ({ bytes, filename }) => {
@@ -278,7 +288,7 @@ export function createInvoiceArchiveHooks({
     return {
       available,
       printVersion,
-      dialog: { pdf: ready, onClose: () => setReady(null), download, print },
+      dialog: { pdf: ready, onClose: () => setReady(null), delivery },
     }
   }
 

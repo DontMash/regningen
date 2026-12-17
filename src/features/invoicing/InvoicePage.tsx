@@ -74,8 +74,12 @@ import type {
   InvoicePdfPrint,
 } from './generation-contract'
 import { useInvoiceGeneration } from './invoice-generation-state'
-import { InvoicePdfDialog, usePdfPrintAvailable } from './invoice-pdf-dialog'
-import type { PreparedPdf } from './invoice-pdf-dialog'
+import { InvoicePdfDialog } from './invoice-pdf-dialog'
+import {
+  usePdfPrintAvailable,
+  usePreparedPdfDelivery,
+} from './pdf-delivery-state'
+import type { PreparedPdf } from './pdf-delivery-state'
 import type { InvoiceRecord } from './invoice-archive-contract'
 import type { createInvoiceArchiveHooks } from './invoice-archive-query'
 import { IconCalendar, IconPlus, IconTrash } from '@tabler/icons-react'
@@ -553,6 +557,7 @@ function InvoiceEditor({
     )
   const printAvailable = usePdfPrintAvailable(printPdf)
   const [createdPdf, setCreatedPdf] = useState<PreparedPdf | null>(null)
+  const createdPdfDelivery = usePreparedPdfDelivery(downloadPdf, printPdf)
   const [touched, setTouched] = useState<Set<string>>(() => new Set())
   const newItem = useSelector(invoicePositionDraftStore, (state) => state)
   const [newItemSubmitted, setNewItemSubmitted] = useState(false)
@@ -823,8 +828,7 @@ function InvoiceEditor({
         <InvoicePdfDialog
           pdf={createdPdf}
           onClose={() => setCreatedPdf(null)}
-          download={downloadPdf}
-          print={printPdf}
+          delivery={createdPdfDelivery}
         />
 
         {draftPersistence.error ? (

@@ -20,7 +20,7 @@ import type {
   RecordCreation,
 } from './invoice-archive-contract'
 import { validationMessage } from './validation-feedback'
-import type { PreparedPdf } from './invoice-pdf-dialog'
+import type { PreparedPdf } from './pdf-delivery-state'
 import { toast } from '@/components/ui/toast'
 import * as m from '@/paraglide/messages'
 import { useOptionalPwa } from '@/features/pwa/PwaProvider'
@@ -191,14 +191,14 @@ export function useInvoiceGeneration(
 
   /**
    * Validate, archive, then render: a render failure still leaves the archived
-   * version. With `present`, the Issued PDF is handed over instead of
+   * version. With `presentForPrint`, the Issued PDF is handed over instead of
    * downloaded, without the download's toast and notification.
    */
   function generate(
     profile: BusinessProfileVersion,
     invoice: InvoiceValidationInput,
     language: EntryLanguage,
-    present?: (pdf: PreparedPdf) => void,
+    presentForPrint?: (pdf: PreparedPdf) => void,
   ) {
     return runRequest(
       setIsGenerating,
@@ -218,9 +218,9 @@ export function useInvoiceGeneration(
         const filename = archive.pdfFilename(creation.version, (parts) =>
           m.pdf_filename(parts, { locale: language }),
         )
-        if (present) {
+        if (presentForPrint) {
           await markIssued(creation)
-          present({
+          presentForPrint({
             bytes,
             filename,
             title: m.invoice_created_title({

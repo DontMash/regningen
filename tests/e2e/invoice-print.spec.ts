@@ -91,14 +91,16 @@ test.describe('invoice Print on a mobile device', () => {
 
     await invoiceArchive.openDetail('2026-001')
     await invoiceArchive.expectDetail('2026-001')
+    // Client-side navigation can keep the list page's share request.
+    const before = (await shareMenu.requests()).length
     await invoicePrint.printVersion(1)
     await expect
-      .poll(async () =>
-        (await shareMenu.requests()).flatMap(({ files }) =>
-          files.map(({ name }) => name),
-        ),
-      )
-      .toEqual(['Rechnung_2026-001_2026-06-15.pdf'])
+      .poll(async () => (await shareMenu.requests()).length)
+      .toBe(before + 1)
+    const detail = (await shareMenu.requests()).at(-1)
+    expect(detail?.files.map(({ name }) => name)).toEqual([
+      'Rechnung_2026-001_2026-06-15.pdf',
+    ])
   })
 
   test('asks for another tap when the share menu refuses a print that waited for rendering', async ({
