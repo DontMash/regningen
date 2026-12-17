@@ -29,6 +29,11 @@ export class ArtifactSupport {
   readPdf(download: Download) {
     return readDownloadedPdf(download)
   }
+
+  /** Reads a PDF handed over in memory, such as a shared file. */
+  readPdfBytes(bytes: Uint8Array) {
+    return readPdfData(bytes)
+  }
 }
 
 export async function readDownloadedText(download: Download) {
@@ -40,11 +45,11 @@ export async function readDownloadedText(download: Download) {
 export async function readDownloadedPdf(download: Download) {
   const path = await download.path()
   if (!path) throw new Error('The downloaded PDF is not available.')
+  return readPdfData(new Uint8Array(await readFile(path)))
+}
 
-  const loadingTask = getDocument({
-    data: new Uint8Array(await readFile(path)),
-    standardFontDataUrl,
-  })
+async function readPdfData(data: Uint8Array) {
+  const loadingTask = getDocument({ data, standardFontDataUrl })
   const pdf = await loadingTask.promise
   try {
     const pages: string[] = []

@@ -40,7 +40,7 @@ One archived state of an Invoice's content, identified by its version number, cr
 _Avoid_: Invoice Draft (the editable working inputs), revision (when referring to the archived state)
 
 **Issued**:
-An Invoice Version is issued once a PDF has been produced from it. Saving alone does not issue it.
+An Invoice Version is issued once a PDF has been produced from it. Saving alone does not issue it. What happens to the PDF afterwards (downloaded, shared, printed, or dismissed) does not change it.
 _Avoid_: Sent (whether the recipient received it is not tracked), finalised
 
 **Trash**:

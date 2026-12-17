@@ -25,7 +25,13 @@ import type { BusinessProfileDraft } from './validation-contract'
 import { LoadIntoEditorDialog, useLoadIntoEditor } from './invoice-archive-load'
 import type { ArchivedDraftLoading } from './invoice-archive-load'
 import { LoadingPlaceholder } from './LoadingPlaceholder'
-import { IconArrowLeft, IconDownload, IconEdit } from '@tabler/icons-react'
+import {
+  IconArrowLeft,
+  IconDownload,
+  IconEdit,
+  IconPrinter,
+} from '@tabler/icons-react'
+import { InvoicePdfDialog } from './invoice-pdf-dialog'
 
 export type InvoiceDetailPageDependencies = {
   archiveHooks: ReturnType<typeof createInvoiceArchiveHooks>
@@ -58,11 +64,14 @@ function VersionCard({
   useProfileVersion,
   onLoad,
   onDownload,
+  onPrint,
 }: {
   version: InvoiceVersion
   useProfileVersion: InvoiceDetailPageDependencies['useProfileVersion']
   onLoad: (version: InvoiceVersion) => void
   onDownload: (version: InvoiceVersion) => Promise<void>
+  /** Offered only on mobile devices that can share files. */
+  onPrint: ((version: InvoiceVersion) => Promise<void>) | null
 }) {
   const profile = useProfileVersion(version.profileVersionId).data
   const draft = version.invoice.draft
@@ -144,6 +153,16 @@ function VersionCard({
             <IconDownload data-icon="inline-start" />
             {m.archive_download_version({ version: version.version })}
           </Button>
+          {onPrint ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void onPrint(version)}
+            >
+              <IconPrinter data-icon="inline-start" />
+              {m.archive_print_version({ version: version.version })}
+            </Button>
+          ) : null}
           <Button
             type="button"
             variant="outline"
@@ -242,6 +261,7 @@ export default function InvoiceDetailPage({
   archiveHooks.useNextInvoiceNumber()
   const load = useLoadIntoEditor(editor)
   const downloadVersion = archiveHooks.useVersionDownload()
+  const versionPrint = archiveHooks.useVersionPrint()
   const record: InvoiceRecord | null = query.data ?? null
 
   return (
@@ -265,12 +285,18 @@ export default function InvoiceDetailPage({
               useProfileVersion={useProfileVersion}
               onLoad={load.request}
               onDownload={(selected) => downloadVersion(number, selected)}
+              onPrint={
+                versionPrint.available
+                  ? (selected) => versionPrint.printVersion(number, selected)
+                  : null
+              }
             />
           ))}
         </div>
       )}
 
       <LoadIntoEditorDialog load={load} />
+      <InvoicePdfDialog {...versionPrint.dialog} />
     </InvoiceDetailFrame>
   )
 }

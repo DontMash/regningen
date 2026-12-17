@@ -71,8 +71,11 @@ import { getInvoiceLanguage } from '@/lib/invoice-language'
 import type {
   InvoiceGeneration,
   InvoicePdfDownload,
+  InvoicePdfPrint,
 } from './generation-contract'
 import { useInvoiceGeneration } from './invoice-generation-state'
+import { InvoicePdfDialog, usePdfPrintAvailable } from './invoice-pdf-dialog'
+import type { PreparedPdf } from './invoice-pdf-dialog'
 import type { InvoiceRecord } from './invoice-archive-contract'
 import type { createInvoiceArchiveHooks } from './invoice-archive-query'
 import { IconCalendar, IconPlus, IconTrash } from '@tabler/icons-react'
@@ -427,6 +430,7 @@ function InvoiceEditorSkeleton() {
 type InvoiceGenerationDependencies = {
   generation: InvoiceGeneration
   downloadPdf: InvoicePdfDownload
+  printPdf: InvoicePdfPrint
 }
 
 type InvoiceArchiveDependencies = {
@@ -436,6 +440,7 @@ type InvoiceArchiveDependencies = {
 function InvoicePage({
   generation,
   downloadPdf,
+  printPdf,
   archiveHooks,
 }: InvoiceGenerationDependencies & InvoiceArchiveDependencies) {
   const [mounted, setMounted] = useState(false)
@@ -513,6 +518,7 @@ function InvoicePage({
       storageError={storageError}
       generation={generation}
       downloadPdf={downloadPdf}
+      printPdf={printPdf}
       archiveHooks={archiveHooks}
     />
   )
@@ -524,6 +530,7 @@ function InvoiceEditor({
   storageError,
   generation,
   downloadPdf,
+  printPdf,
   archiveHooks,
 }: {
   profile: BusinessProfileVersion | null
@@ -544,6 +551,8 @@ function InvoiceEditor({
       archiveOperations,
       invoiceEditorState.getExportGeneration,
     )
+  const printAvailable = usePdfPrintAvailable(printPdf)
+  const [createdPdf, setCreatedPdf] = useState<PreparedPdf | null>(null)
   const [touched, setTouched] = useState<Set<string>>(() => new Set())
   const newItem = useSelector(invoicePositionDraftStore, (state) => state)
   const [newItemSubmitted, setNewItemSubmitted] = useState(false)
@@ -578,7 +587,13 @@ function InvoiceEditor({
       await archiveWithoutPdf(profile, working, getInvoiceLanguage())
       return
     }
-    const outcome = await generate(profile, working, getInvoiceLanguage())
+    const outcome = await generate(
+      profile,
+      working,
+      getInvoiceLanguage(),
+      // Mobile devices print through the share menu, which needs a fresh tap.
+      printAvailable ? setCreatedPdf : undefined,
+    )
     if (outcome === 'created') await resetInvoice()
   }
 
@@ -805,6 +820,12 @@ function InvoiceEditor({
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+        <InvoicePdfDialog
+          pdf={createdPdf}
+          onClose={() => setCreatedPdf(null)}
+          download={downloadPdf}
+          print={printPdf}
+        />
 
         {draftPersistence.error ? (
           <p role="alert" className="paragraph-small text-destructive">

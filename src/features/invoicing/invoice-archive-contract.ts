@@ -48,15 +48,15 @@ export class InvoiceArchiveFailure extends Error {
   }
 }
 
-export type ArchiveVersionDownloadOutcome =
-  | { status: 'downloaded'; filename: string }
+export type ArchiveVersionPdfOutcome =
+  | { status: 'rendered'; bytes: Uint8Array; filename: string }
   /** Neither the referenced nor the current Business Profile can render the version. */
   | { status: 'profile-invalid' }
 
-/** Re-renders and downloads an archived version; PDF failures reject with InvoicePdfFailure. */
-export type ArchiveVersionDownload = (
+/** Re-renders an archived version; PDF failures reject with InvoicePdfFailure. */
+export type ArchiveVersionPdf = (
   version: InvoiceVersion,
-) => Promise<ArchiveVersionDownloadOutcome>
+) => Promise<ArchiveVersionPdfOutcome>
 
 export type ContentHash = (value: unknown) => Promise<string>
 

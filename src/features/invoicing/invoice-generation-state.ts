@@ -20,6 +20,7 @@ import type {
   RecordCreation,
 } from './invoice-archive-contract'
 import { validationMessage } from './validation-feedback'
+import type { PreparedPdf } from './invoice-pdf-dialog'
 import { toast } from '@/components/ui/toast'
 import * as m from '@/paraglide/messages'
 import { useOptionalPwa } from '@/features/pwa/PwaProvider'
@@ -32,6 +33,8 @@ export function pdfFailureMessage(error: unknown): string {
   switch (error.reason) {
     case 'unavailable':
       return m.pdf_error_unavailable()
+    case 'share':
+      return m.pdf_error_share()
     case 'characters':
       return m.pdf_error_characters()
     case 'business-name':
@@ -186,11 +189,16 @@ export function useInvoiceGeneration(
     }
   }
 
-  /** Validate, archive, then render: a render failure still leaves the archived version. */
+  /**
+   * Validate, archive, then render: a render failure still leaves the archived
+   * version. With `present`, the Issued PDF is handed over instead of
+   * downloaded, without the download's toast and notification.
+   */
   function generate(
     profile: BusinessProfileVersion,
     invoice: InvoiceValidationInput,
     language: EntryLanguage,
+    present?: (pdf: PreparedPdf) => void,
   ) {
     return runRequest(
       setIsGenerating,
@@ -210,6 +218,18 @@ export function useInvoiceGeneration(
         const filename = archive.pdfFilename(creation.version, (parts) =>
           m.pdf_filename(parts, { locale: language }),
         )
+        if (present) {
+          await markIssued(creation)
+          present({
+            bytes,
+            filename,
+            title: m.invoice_created_title({
+              number: creation.record.number,
+            }),
+            description: archivedDescription(creation),
+          })
+          return 'created'
+        }
         download(bytes, filename)
         toast.add({
           title: m.invoice_pdf_created(),

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getLocale, overwriteGetLocale } from '@/paraglide/runtime'
-import { createArchiveVersionDownload } from './invoice-archive-download'
+import { createArchiveVersionPdf } from './invoice-archive-pdf'
 import { businessValidation } from './validation-composition'
 import type { InvoiceVersion } from './invoice-archive-contract'
 import type { InvoiceDocument } from './generation-contract'
@@ -69,53 +69,52 @@ function createHarness({
   const render = vi.fn(
     async (_document: InvoiceDocument) => new Uint8Array([1]),
   )
-  const download = vi.fn()
-  const downloadVersion = createArchiveVersionDownload({
+  const renderVersion = createArchiveVersionPdf({
     pdf: { render },
-    download,
     validation: businessValidation,
     loadProfileVersion: async (id) => versions[id] ?? null,
     loadCurrentProfile: async () => current,
     invoiceLanguage: () => language,
   })
-  return { render, download, downloadVersion }
+  /** The filename of a rendered version, or the outcome status otherwise. */
+  async function filenameOf(version: InvoiceVersion) {
+    const outcome = await renderVersion(version)
+    return outcome.status === 'rendered' ? outcome.filename : outcome.status
+  }
+  return { render, renderVersion, filenameOf }
 }
 
-describe('archive version download', () => {
+describe('archive version PDF', () => {
   it('re-renders the stored version with its referenced profile version', async () => {
-    const { render, download, downloadVersion } = createHarness({
+    const { render, renderVersion } = createHarness({
       versions: { 'profile-old': olderProfile },
     })
-    const outcome = await downloadVersion(createVersion())
+    const outcome = await renderVersion(createVersion())
     expect(render).toHaveBeenCalledTimes(1)
     const document = render.mock.calls[0][0]
     expect(document.profile.businessName).toBe('Nordlicht Alt')
     expect(document.invoice.draft.number).toBe('2026-001')
     expect(document.totals).toEqual({ gross: 10700, net: 10000, tax: 700 })
-    expect(download).toHaveBeenCalledWith(
-      expect.any(Uint8Array),
-      'Rechnung_2026-001_2026-06-15.pdf',
-    )
     expect(outcome).toEqual({
-      status: 'downloaded',
+      status: 'rendered',
+      bytes: new Uint8Array([1]),
       filename: 'Rechnung_2026-001_2026-06-15.pdf',
     })
   })
 
   it('falls back to the current profile when the referenced version is missing', async () => {
-    const { render, downloadVersion } = createHarness({ versions: {} })
-    await downloadVersion(createVersion())
+    const { render, renderVersion } = createHarness({ versions: {} })
+    await renderVersion(createVersion())
     expect(render.mock.calls[0][0].profile.businessName).toBe(
       'Nordlicht Catering',
     )
   })
 
   it('adds a -vN suffix only for versions greater than 1', async () => {
-    const { download, downloadVersion } = createHarness({
+    const { filenameOf } = createHarness({
       versions: { 'profile-old': olderProfile },
     })
-    await downloadVersion(createVersion({ version: 2 }))
-    expect(download.mock.calls[0][1]).toBe(
+    expect(await filenameOf(createVersion({ version: 2 }))).toBe(
       'Rechnung_2026-001_2026-06-15-v2.pdf',
     )
   })
@@ -127,13 +126,12 @@ describe('archive version download', () => {
     'renders and names the PDF in the current $language Invoice Language regardless of the interface',
     async ({ language, filename }) => {
       overwriteGetLocale(() => (language === 'de' ? 'en' : 'de'))
-      const { render, download, downloadVersion } = createHarness({
+      const { render, filenameOf } = createHarness({
         versions: { 'profile-old': olderProfile },
         language,
       })
-      await downloadVersion(createVersion({ version: 3 }))
+      expect(await filenameOf(createVersion({ version: 3 }))).toBe(filename)
       expect(render.mock.calls[0][0].language).toBe(language)
-      expect(download.mock.calls[0][1]).toBe(filename)
     },
   )
 
@@ -143,26 +141,24 @@ describe('archive version download', () => {
   ])(
     'reports an invalid profile without rendering when %s',
     async (_case, current) => {
-      const { render, download, downloadVersion } = createHarness({
+      const { render, renderVersion } = createHarness({
         versions: {},
         current,
       })
-      expect(await downloadVersion(createVersion())).toEqual({
+      expect(await renderVersion(createVersion())).toEqual({
         status: 'profile-invalid',
       })
       expect(render).not.toHaveBeenCalled()
-      expect(download).not.toHaveBeenCalled()
     },
   )
 
   it('keeps a render failure typed so callers can explain it', async () => {
     const failure = new InvoicePdfFailure('characters')
-    const { render, download, downloadVersion } = createHarness({
+    const { render, renderVersion } = createHarness({
       versions: { 'profile-old': olderProfile },
     })
     render.mockRejectedValueOnce(failure)
-    await expect(downloadVersion(createVersion())).rejects.toBe(failure)
-    expect(download).not.toHaveBeenCalled()
-    expect((await downloadVersion(createVersion())).status).toBe('downloaded')
+    await expect(renderVersion(createVersion())).rejects.toBe(failure)
+    expect((await renderVersion(createVersion())).status).toBe('rendered')
   })
 })

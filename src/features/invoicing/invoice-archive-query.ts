@@ -1,15 +1,21 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type {
   ArchiveFilter,
-  ArchiveVersionDownload,
+  ArchiveVersionPdf,
   InvoiceArchive,
   InvoiceRecord,
   InvoiceVersion,
   RecordCreation,
 } from './invoice-archive-contract'
 import { InvoiceArchiveFailure } from './invoice-archive-contract'
-import type { InvoiceDocument } from './generation-contract'
+import type {
+  InvoiceDocument,
+  InvoicePdfDownload,
+  InvoicePdfPrint,
+} from './generation-contract'
+import { printPdf, usePdfPrintAvailable } from './invoice-pdf-dialog'
+import type { PreparedPdf } from './invoice-pdf-dialog'
 import { ProfileFailure } from './profile-contract'
 import { pdfFailureMessage } from './invoice-generation-state'
 import { subscribeToApplicationReset } from '@/lib/application-reset-generation'
@@ -34,12 +40,16 @@ export function createInvoiceArchiveHooks({
   archive,
   subscribe,
   numberLimit,
+  pdf,
   download,
+  print,
 }: {
   archive: InvoiceArchive
   subscribe: (listener: () => void) => () => void
   numberLimit: number
-  download: ArchiveVersionDownload
+  pdf: ArchiveVersionPdf
+  download: InvoicePdfDownload
+  print: InvoicePdfPrint
 }) {
   function useArchiveEvents() {
     const client = useQueryClient()
@@ -189,26 +199,34 @@ export function createInvoiceArchiveHooks({
     }
   }
 
-  /** Downloads an archived version, marks it issued and reports every non-success as a toast. */
-  function useVersionDownload() {
+  /**
+   * Renders an archived version in the current Invoice Language and hands it
+   * to `deliver`. Every non-success becomes a toast titled `failedTitle`; the
+   * version is marked issued only once the PDF has been delivered.
+   */
+  function useVersionDelivery(
+    failedTitle: () => string,
+    deliver: (rendered: { bytes: Uint8Array; filename: string }) => unknown,
+  ) {
     const client = useQueryClient()
-    return async function downloadVersion(
+    return async function deliverVersion(
       number: string,
       version: InvoiceVersion,
     ) {
       try {
-        const outcome = await download(version)
+        const outcome = await pdf(version)
         if (outcome.status === 'profile-invalid') {
           toast.add({
-            title: m.archive_download_failed(),
+            title: failedTitle(),
             description: m.archive_profile_invalid(),
             type: 'error',
           })
           return
         }
+        if ((await deliver(outcome)) === 'failed') return
       } catch (error) {
         toast.add({
-          title: m.archive_download_failed(),
+          title: failedTitle(),
           description:
             error instanceof ProfileFailure
               ? error.message
@@ -227,8 +245,46 @@ export function createInvoiceArchiveHooks({
     }
   }
 
+  /** Downloads an archived version, marks it issued and reports every non-success as a toast. */
+  function useVersionDownload() {
+    return useVersionDelivery(
+      m.archive_download_failed,
+      ({ bytes, filename }) => download(bytes, filename),
+    )
+  }
+
+  /**
+   * Prints an archived version through the share menu. When rendering took
+   * too long for the browser to accept the tap, the rendered PDF waits in a
+   * dialog for another tap; its props are `dialog`.
+   */
+  function useVersionPrint() {
+    const available = usePdfPrintAvailable(print)
+    const [ready, setReady] = useState<PreparedPdf | null>(null)
+    const printVersion = useVersionDelivery(
+      m.pdf_print_failed,
+      async ({ bytes, filename }) => {
+        const outcome = await printPdf(print, bytes, filename)
+        if (outcome === 'needs-gesture')
+          setReady({
+            bytes,
+            filename,
+            title: m.pdf_ready_title(),
+            description: m.pdf_ready_description(),
+          })
+        return outcome
+      },
+    )
+    return {
+      available,
+      printVersion,
+      dialog: { pdf: ready, onClose: () => setReady(null), download, print },
+    }
+  }
+
   return {
     useVersionDownload,
+    useVersionPrint,
     useInvoiceArchive,
     useInvoiceRecord,
     useActiveInvoiceRecord,
