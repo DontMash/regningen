@@ -15,6 +15,7 @@
     "prelint": "pnpm i18n:compile",
     "pretest": "pnpm i18n:compile",
     "pretest:coverage": "pnpm i18n:compile",
+    "pretest:e2e": "pnpm i18n:compile",
     "build": "node scripts/build.mjs",
     "build:routes": "tsr generate",
     "preview": "node scripts/preview.mjs",
