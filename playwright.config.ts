@@ -7,6 +7,9 @@ export default defineConfig({
   fullyParallel: true,
   // Browser journeys and isolated production builds share CPU and memory.
   workers: 4,
+  // Longer journeys take 20-30s on a 4-vCPU CI runner while isolated
+  // production builds run beside them; 30s left no headroom.
+  timeout: 60_000,
   reporter: 'list',
   use: {
     baseURL: 'http://127.0.0.1:3000',
