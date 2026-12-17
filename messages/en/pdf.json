@@ -25,5 +25,6 @@
   "pdf_error_description": "A position description is too long for one page.",
   "pdf_error_positions": "Too many long positions for one page. Please shorten the descriptions.",
   "pdf_error_invoice": "The invoice details are too long for one page.",
-  "pdf_error_characters": "The PDF does not support some entered characters. Please check special characters in the details."
+  "pdf_error_characters": "The PDF does not support some entered characters. Please check special characters in the details.",
+  "pdf_error_share": "The share menu could not be opened. Please download the PDF instead."
 }

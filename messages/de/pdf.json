@@ -25,5 +25,6 @@
   "pdf_error_description": "Eine Positionsbeschreibung ist zu lang für eine Seite.",
   "pdf_error_positions": "Zu viele lange Positionen für eine Seite. Bitte Beschreibungen kürzen.",
   "pdf_error_invoice": "Die Rechnungsdaten sind zu umfangreich für eine Seite.",
-  "pdf_error_characters": "Das PDF unterstützt einige eingegebene Zeichen nicht. Bitte Sonderzeichen in den Angaben prüfen."
+  "pdf_error_characters": "Das PDF unterstützt einige eingegebene Zeichen nicht. Bitte Sonderzeichen in den Angaben prüfen.",
+  "pdf_error_share": "Das Teilen-Menü konnte nicht geöffnet werden. Bitte das PDF stattdessen herunterladen."
 }

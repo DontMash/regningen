@@ -7,29 +7,27 @@ import type {
 import type {
   InvoiceDocument,
   InvoicePdfCapability,
-  InvoicePdfDownload,
 } from './generation-contract'
-import type { ArchiveVersionDownload } from './invoice-archive-contract'
+import type { ArchiveVersionPdf } from './invoice-archive-contract'
 import { archivedPdfFilename } from './invoice-archive-domain'
 
-export function createArchiveVersionDownload({
+/** Renders archived versions for Download and Print alike. */
+export function createArchiveVersionPdf({
   pdf,
-  download,
   validation,
   loadProfileVersion,
   loadCurrentProfile,
   invoiceLanguage,
 }: {
   pdf: InvoicePdfCapability
-  download: InvoicePdfDownload
   validation: BusinessValidation
   loadProfileVersion: (id: string) => Promise<BusinessProfileDraft | null>
   loadCurrentProfile: () => Promise<BusinessProfileDraft | null>
-  /** The Invoice Language at download time; archived versions do not fix it. */
+  /** The Invoice Language when rendering; archived versions do not fix it. */
   invoiceLanguage: () => EntryLanguage
 }) {
   /** Render failures reject with InvoicePdfFailure; a missing or incomplete profile is an outcome. */
-  const downloadArchiveVersion: ArchiveVersionDownload = async (version) => {
+  const renderArchiveVersion: ArchiveVersionPdf = async (version) => {
     const profileDraft =
       (await loadProfileVersion(version.profileVersionId)) ??
       (await loadCurrentProfile())
@@ -48,8 +46,7 @@ export function createArchiveVersionDownload({
     const filename = archivedPdfFilename(version, (parts) =>
       m.pdf_filename(parts, { locale: language }),
     )
-    download(bytes, filename)
-    return { status: 'downloaded', filename }
+    return { status: 'rendered', bytes, filename }
   }
-  return downloadArchiveVersion
+  return renderArchiveVersion
 }

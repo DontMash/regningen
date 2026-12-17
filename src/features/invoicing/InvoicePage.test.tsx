@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest'
-import { act, cleanup } from '@testing-library/react'
+import { act, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PDFDocument } from 'pdf-lib'
@@ -36,6 +36,12 @@ import {
   disposeTestRouters,
   renderAtRoute,
 } from '../../../tests/support/vitest/render'
+import {
+  emulateDevice,
+  emulateMobileSharing,
+  restoreDevice,
+  userAgents,
+} from '../../../tests/support/vitest/device'
 
 beforeEach(async () => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
@@ -776,5 +782,123 @@ describe('invoice editor', () => {
       .loadProfile()
       .then(profileDraftOf)
     expect(savedProfile).toEqual(profile)
+  })
+})
+
+describe('Print on a mobile device', () => {
+  afterEach(() => restoreDevice())
+
+  /** Filenames of initiated downloads; jsdom cannot prove file contents. */
+  function interceptDownloads() {
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, {
+        createObjectURL: vi.fn(() => 'blob:invoice'),
+        revokeObjectURL: vi.fn(),
+      }),
+    )
+    const downloads: string[] = []
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      downloads.push(this.download)
+    })
+    return downloads
+  }
+
+  async function enterCompleteInvoice(invoice: InvoiceRobot) {
+    const { input } = createInvoiceScenario()
+    saveBusinessProfile(createBusinessProfileScenario())
+    invoiceDraftStore.setState((current) => ({ ...current, date: input.date }))
+    await renderAtRoute('/invoice', InvoicePage)
+    await invoice.expectReady()
+    await invoice.enterInvoiceNumber(input.number)
+    await invoice.enterRecipient(input.recipient)
+    await invoice.addPosition(input.positions[0])
+  }
+
+  it('opens the created dialog instead of downloading, with the Invoice archived, Issued and the draft reset', async () => {
+    const invoice = new InvoiceRobot(userEvent.setup())
+    emulateMobileSharing()
+    const downloads = interceptDownloads()
+    await enterCompleteInvoice(invoice)
+
+    await invoice.createPdf()
+    await invoice.expectCreatedDialog(
+      '2026-001',
+      'Rechnung wurde als Version 1 archiviert.',
+    )
+    expect(downloads).toEqual([])
+    invoice.expectMessageAbsent('PDF wurde erstellt')
+    expect(
+      (await invoiceArchive.get('2026-001'))?.versions[0].issuedAt,
+    ).toBeTruthy()
+    expect(invoiceDraftStore.state.number).toBe('2026-002')
+  })
+
+  it('prints the created PDF and also downloads it, keeping the dialog open until closed', async () => {
+    const invoice = new InvoiceRobot(userEvent.setup())
+    const device = emulateMobileSharing()
+    const downloads = interceptDownloads()
+    await enterCompleteInvoice(invoice)
+    await invoice.createPdf()
+    await invoice.expectCreatedDialog(
+      '2026-001',
+      'Rechnung wurde als Version 1 archiviert.',
+    )
+
+    await invoice.printFromDialog()
+    await waitFor(() => expect(device.requests).toHaveLength(1))
+    const [request] = device.requests
+    expect(request.keys).toEqual(['files'])
+    expect(request.files.map(({ name, type }) => ({ name, type }))).toEqual([
+      { name: 'Rechnung_2026-001_2026-06-15.pdf', type: 'application/pdf' },
+    ])
+    const pdf = await PDFDocument.load(request.files[0].bytes)
+    expect(pdf.getPageCount()).toBe(1)
+
+    await invoice.downloadFromDialog()
+    expect(downloads).toEqual(['Rechnung_2026-001_2026-06-15.pdf'])
+    await invoice.expectCreatedDialog(
+      '2026-001',
+      'Rechnung wurde als Version 1 archiviert.',
+    )
+    await invoice.closePdfDialog()
+  })
+
+  it('stays silent when the share menu is dismissed and explains any other share failure', async () => {
+    const invoice = new InvoiceRobot(userEvent.setup())
+    const device = emulateMobileSharing()
+    interceptDownloads()
+    await enterCompleteInvoice(invoice)
+    await invoice.createPdf()
+    await invoice.expectCreatedDialog(
+      '2026-001',
+      'Rechnung wurde als Version 1 archiviert.',
+    )
+
+    device.nextShare('dismiss')
+    await invoice.printFromDialog()
+    await waitFor(() => expect(device.requests).toHaveLength(1))
+    invoice.expectMessageAbsent('PDF konnte nicht gedruckt werden')
+
+    device.nextShare({ reject: new DOMException('Bad data', 'DataError') })
+    await invoice.printFromDialog()
+    await invoice.expectMessage('PDF konnte nicht gedruckt werden')
+    await invoice.expectMessage(
+      'Das Teilen-Menü konnte nicht geöffnet werden. Bitte das PDF stattdessen herunterladen.',
+    )
+  })
+
+  it('keeps downloading on a desktop that can share files', async () => {
+    const invoice = new InvoiceRobot(userEvent.setup())
+    emulateDevice({ userAgent: userAgents.macintosh })
+    const downloads = interceptDownloads()
+    await enterCompleteInvoice(invoice)
+
+    await invoice.createPdf()
+    await invoice.expectMessage('PDF wurde erstellt')
+    expect(downloads).toEqual(['Rechnung_2026-001_2026-06-15.pdf'])
+    invoice.expectNoPdfDialog()
   })
 })

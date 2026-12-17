@@ -295,6 +295,45 @@ export class InvoiceRobot {
     await this.user.click(this.saveButtons()[0])
   }
 
+  /** The dialog Create opens on mobile devices instead of downloading. */
+  async expectCreatedDialog(number: string, description: string) {
+    const dialog = await screen.findByRole('alertdialog', {
+      name: `Rechnung ${number} erstellt`,
+    })
+    expect(dialog).toHaveAccessibleDescription(description)
+  }
+
+  expectNoPdfDialog() {
+    expect(
+      screen.queryByRole('alertdialog', { name: /erstellt$/ }),
+    ).not.toBeInTheDocument()
+  }
+
+  async printFromDialog() {
+    await this.user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', {
+        name: 'Drucken',
+      }),
+    )
+  }
+
+  async downloadFromDialog() {
+    await this.user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', {
+        name: 'PDF herunterladen',
+      }),
+    )
+  }
+
+  async closePdfDialog() {
+    await this.user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', {
+        name: 'Schließen',
+      }),
+    )
+    await waitFor(() => this.expectNoPdfDialog())
+  }
+
   /** Confirms the dialog shown when the entered number belongs to a trashed Invoice. */
   async confirmTrashedNumberRestore(number: string, action: 'create' | 'save') {
     const dialog = await screen.findByRole('alertdialog', {

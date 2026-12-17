@@ -6,6 +6,7 @@ import { BusinessProfileRobot } from '../../robots/playwright/business-profile'
 import { FooterRobot } from '../../robots/playwright/footer'
 import { InvoiceRobot } from '../../robots/playwright/invoice'
 import { InvoiceArchiveRobot } from '../../robots/playwright/invoice-archive'
+import { InvoicePrintRobot } from '../../robots/playwright/invoice-print'
 import { LanguageRobot } from '../../robots/playwright/language'
 import { PwaRobot } from '../../robots/playwright/pwa'
 import { ReleaseNotesRobot } from '../../robots/playwright/release-notes'
@@ -15,6 +16,7 @@ import { ArtifactSupport } from './artifacts'
 import { BrowserControls } from './browser'
 import { LayoutMeasurements } from './layout'
 import { RequestObserver } from './requests'
+import { ShareMenu } from './share-menu'
 import { StorageFaults } from './storage-faults'
 
 export type PlaywrightRobots = {
@@ -24,6 +26,7 @@ export type PlaywrightRobots = {
   footer: FooterRobot
   invoice: InvoiceRobot
   invoiceArchive: InvoiceArchiveRobot
+  invoicePrint: InvoicePrintRobot
   language: LanguageRobot
   releaseNotes: ReleaseNotesRobot
   pwa: PwaRobot
@@ -36,6 +39,7 @@ export type TestFixtures = PlaywrightRobots & {
   artifacts: ArtifactSupport
   layout: LayoutMeasurements
   requests: RequestObserver
+  shareMenu: ShareMenu
   storageFaults: StorageFaults
   robotsForPage: (page: Page) => PlaywrightRobots
 }
@@ -58,6 +62,9 @@ export const test = base.extend<TestFixtures>({
   },
   invoiceArchive: async ({ page }, use) => {
     await use(new InvoiceArchiveRobot(page))
+  },
+  invoicePrint: async ({ page }, use) => {
+    await use(new InvoicePrintRobot(page))
   },
   language: async ({ page }, use) => {
     await use(new LanguageRobot(page))
@@ -86,6 +93,9 @@ export const test = base.extend<TestFixtures>({
   requests: async ({ page }, use) => {
     await use(new RequestObserver(page))
   },
+  shareMenu: async ({ page }, use) => {
+    await use(new ShareMenu(page))
+  },
   storageFaults: async ({ page }, use) => {
     await use(new StorageFaults(page))
   },
@@ -102,6 +112,7 @@ export function createRobotsForPage(page: Page): PlaywrightRobots {
     footer: new FooterRobot(page),
     invoice: new InvoiceRobot(page),
     invoiceArchive: new InvoiceArchiveRobot(page),
+    invoicePrint: new InvoicePrintRobot(page),
     language: new LanguageRobot(page),
     pwa: new PwaRobot(page),
     releaseNotes: new ReleaseNotesRobot(page),

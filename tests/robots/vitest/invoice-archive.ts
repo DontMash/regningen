@@ -3,13 +3,14 @@ import type { UserEvent } from '@testing-library/user-event'
 import { expect } from 'vitest'
 import { expectAccessibleSkeletonLoading } from '../../support/vitest/loading'
 
-type RowAction = 'trash' | 'restore' | 'delete' | 'download' | 'load'
+type RowAction = 'trash' | 'restore' | 'delete' | 'download' | 'print' | 'load'
 
 const rowActionLabels: Record<RowAction, string> = {
   trash: 'In den Papierkorb verschieben',
   restore: 'Wiederherstellen',
   delete: 'Endgültig löschen',
   download: 'PDF herunterladen',
+  print: 'Drucken',
   load: 'In Editor laden',
 }
 
@@ -102,7 +103,7 @@ export class InvoiceArchiveRobot {
     ).toBeInTheDocument()
   }
 
-  async confirm(action: Exclude<RowAction, 'download'>) {
+  async confirm(action: Exclude<RowAction, 'download' | 'print'>) {
     const dialog = await screen.findByRole('alertdialog')
     await this.user.click(
       within(dialog).getByRole('button', { name: rowActionLabels[action] }),
@@ -162,6 +163,44 @@ export class InvoiceArchiveRobot {
   async expectNotIssuedVersions(count: number) {
     await waitFor(() =>
       expect(screen.queryAllByText('Nicht ausgestellt')).toHaveLength(count),
+    )
+  }
+
+  /** Print appears only on mobile devices that can share files. */
+  async expectNoPrintAction(number: string) {
+    const row = await this.listedRow(number)
+    expect(
+      within(row).queryByRole('button', { name: rowActionLabels.print }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /^PDF Version \d+ drucken$/ }),
+    ).not.toBeInTheDocument()
+  }
+
+  /** Shown when the share menu needed a fresh tap after rendering. */
+  async expectPdfReadyDialog() {
+    const dialog = await screen.findByRole('alertdialog', {
+      name: 'PDF bereit',
+    })
+    expect(dialog).toHaveAccessibleDescription(
+      'Das PDF ist bereit zum Drucken oder Herunterladen.',
+    )
+  }
+
+  async printFromReadyDialog() {
+    await this.user.click(
+      within(screen.getByRole('alertdialog', { name: 'PDF bereit' })).getByRole(
+        'button',
+        { name: 'Drucken' },
+      ),
+    )
+  }
+
+  async printVersion(version: number) {
+    await this.user.click(
+      await screen.findByRole('button', {
+        name: `PDF Version ${version} drucken`,
+      }),
     )
   }
 

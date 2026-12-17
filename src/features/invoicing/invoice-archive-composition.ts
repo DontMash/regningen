@@ -9,9 +9,10 @@ import {
 import { sha256ContentHash } from './invoice-archive-hash'
 import { createInvoiceArchiveHooks } from './invoice-archive-query'
 import { businessValidation } from './validation-composition'
-import { createArchiveVersionDownload } from './invoice-archive-download'
+import { createArchiveVersionPdf } from './invoice-archive-pdf'
 import { invoicePdfCapability } from './pdf'
 import { downloadInvoicePdf } from './pdf-download'
+import { invoicePdfPrint } from './pdf-print'
 import { profileHistory } from './business-profile-query'
 import type { InvoiceArchive } from './invoice-archive-contract'
 import { getInvoiceLanguage } from '@/lib/invoice-language'
@@ -54,9 +55,10 @@ export const invoiceArchiveHooks = createInvoiceArchiveHooks({
   archive: invoiceArchive,
   subscribe: subscribeToArchiveStorage,
   numberLimit: businessValidation.invoiceFieldLimits.number,
-  download: createArchiveVersionDownload({
+  download: downloadInvoicePdf,
+  print: invoicePdfPrint,
+  pdf: createArchiveVersionPdf({
     pdf: invoicePdfCapability,
-    download: downloadInvoicePdf,
     validation: businessValidation,
     loadProfileVersion: profileHistory.loadVersion,
     loadCurrentProfile: profileHistory.loadCurrent,

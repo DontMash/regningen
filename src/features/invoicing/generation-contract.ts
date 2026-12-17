@@ -22,6 +22,7 @@ export type InvoicePdfCapability = {
 }
 export type PdfFailureReason =
   | 'unavailable'
+  | 'share'
   | 'characters'
   | 'business-name'
   | 'service'
@@ -65,3 +66,17 @@ export type InvoiceGeneration = {
   render: (document: InvoiceDocument) => Promise<Uint8Array>
 }
 export type InvoicePdfDownload = (bytes: Uint8Array, filename: string) => void
+
+/**
+ * How a Print ended: the share menu was used, dismissed, or refused because the
+ * tap that asked for it is no longer recent enough to open the share menu.
+ */
+export type PdfPrintOutcome = 'shared' | 'dismissed' | 'needs-gesture'
+
+/** Hands a PDF to the device's share menu, which offers printing on mobile devices. */
+export type InvoicePdfPrint = {
+  /** Whether Print is offered: a mobile device whose browser can share a PDF file. */
+  isAvailable: () => boolean
+  /** Any failure other than the outcomes rejects with InvoicePdfFailure('share'). */
+  print: (bytes: Uint8Array, filename: string) => Promise<PdfPrintOutcome>
+}

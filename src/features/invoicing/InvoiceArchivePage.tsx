@@ -33,11 +33,13 @@ import type { createInvoiceArchiveHooks } from './invoice-archive-query'
 import { LoadIntoEditorDialog, useLoadIntoEditor } from './invoice-archive-load'
 import type { ArchivedDraftLoading } from './invoice-archive-load'
 import { LoadingPlaceholder } from './LoadingPlaceholder'
+import { InvoicePdfDialog } from './invoice-pdf-dialog'
 import {
   IconDownload,
   IconEdit,
   IconEye,
   IconPlus,
+  IconPrinter,
   IconRestore,
   IconTrash,
 } from '@tabler/icons-react'
@@ -91,6 +93,7 @@ export default function InvoiceArchivePage({
   archiveHooks.useNextInvoiceNumber()
   const operations = archiveHooks.useArchiveOperations()
   const downloadVersion = archiveHooks.useVersionDownload()
+  const versionPrint = archiveHooks.useVersionPrint()
   const entries = query.data ?? []
 
   async function deletePermanently() {
@@ -242,6 +245,23 @@ export default function InvoiceArchivePage({
                             >
                               <IconDownload aria-hidden="true" />
                             </Button>
+                            {versionPrint.available ? (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                aria-label={m.archive_print()}
+                                title={m.archive_print()}
+                                onClick={() =>
+                                  void versionPrint.printVersion(
+                                    record.number,
+                                    latest,
+                                  )
+                                }
+                              >
+                                <IconPrinter aria-hidden="true" />
+                              </Button>
+                            ) : null}
                             <Button
                               type="button"
                               variant="ghost"
@@ -376,6 +396,7 @@ export default function InvoiceArchivePage({
       </AlertDialog>
 
       <LoadIntoEditorDialog load={load} />
+      <InvoicePdfDialog {...versionPrint.dialog} />
     </div>
   )
 }

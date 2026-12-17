@@ -169,5 +169,13 @@
   "archive_issue_marker_failed": "Ausstellung konnte nicht gespeichert werden",
   "archive_column_issued": "Ausgestellt",
   "archive_issued_at": "Ausgestellt am {date}",
-  "archive_not_issued": "Nicht ausgestellt"
+  "archive_not_issued": "Nicht ausgestellt",
+  "pdf_print": "Drucken",
+  "pdf_download": "PDF herunterladen",
+  "pdf_print_failed": "PDF konnte nicht gedruckt werden",
+  "invoice_created_title": "Rechnung {number} erstellt",
+  "pdf_ready_title": "PDF bereit",
+  "pdf_ready_description": "Das PDF ist bereit zum Drucken oder Herunterladen.",
+  "archive_print": "Drucken",
+  "archive_print_version": "PDF Version {version} drucken"
 }

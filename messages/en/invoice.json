@@ -169,5 +169,13 @@
   "archive_issue_marker_failed": "Could not record that the invoice was issued",
   "archive_column_issued": "Issued",
   "archive_issued_at": "Issued on {date}",
-  "archive_not_issued": "Not issued"
+  "archive_not_issued": "Not issued",
+  "pdf_print": "Print",
+  "pdf_download": "Download PDF",
+  "pdf_print_failed": "PDF could not be printed",
+  "invoice_created_title": "Invoice {number} created",
+  "pdf_ready_title": "PDF ready",
+  "pdf_ready_description": "The PDF is ready to print or download.",
+  "archive_print": "Print",
+  "archive_print_version": "Print PDF version {version}"
 }
