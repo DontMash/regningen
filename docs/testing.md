@@ -4,15 +4,15 @@ This guide is the source of truth for test architecture and contribution. Packag
 
 ## CI and release gates
 
-Ordinary PRs and pushes use `.github/workflows/validate.yml`: `pnpm format`, `pnpm lint`, `pnpm typecheck`, `pnpm build`, and `pnpm test:coverage`. Preserve coverage thresholds and localization prerequisites. Routine validation, including preparation-PR updates, does not install Playwright browsers/system dependencies or run browser tests.
+PRs and every push to `main` use `.github/workflows/validate.yml`: `pnpm format`, `pnpm lint`, `pnpm typecheck`, `pnpm build`, and `pnpm test:coverage`. The full Chromium `pnpm test:e2e` suite also runs there for the release preparation PR (`automation/release`) and every push to `main`; ordinary PRs skip it. Preserve coverage thresholds and localization prerequisites. Its aggregate **Validation** check is required before a PR can merge into `main`; pushes to `main` are never cancelled by a later push, so each merge commit gets its own result.
 
-The post-merge `.github/workflows/release.yml` validates the exact authorized merged release commit with those checks **and** `pnpm test:e2e` before any publication. An unrelated failed PR does not block another candidate that passes its own gates. No skip-validation option or production browser suite replaces this release gate. Node (`.node-version`) and pnpm (`packageManager` in `package.json`) are pinned; dependency installation is frozen. Lighthouse/vitals remains separate, not part of this initial CI gate.
+The post-merge `.github/workflows/release.yml` validates the exact authorized merged release commit with those same checks again before any publication. An unrelated failed PR does not block another candidate that passes its own gates. No skip-validation option or production browser suite replaces this release gate. Node (`.node-version`) and pnpm (`packageManager` in `package.json`) are pinned; dependency installation is frozen. Lighthouse/vitals remains separate, not part of this initial CI gate.
 
 CI executes build and tests directly, without a network-isolation wrapper, and does not enforce outbound network isolation during test execution. Dependency/browser/system setup downloads, container base-image retrieval/publication, GitHub operations, and bounded public HTTPS release observation are ordinary runner network uses.
 
 Tests must not contact production, Dokploy, GHCR, GitHub, or third-party services. Fixtures and resources must already be local, so tests run once and are valid within themselves; the rule above is a test-design requirement, not an enforced sandbox. Ordinary local test commands remain usable without production credentials.
 
-All six repository checks remain required after code/tooling changes locally: `pnpm format`, `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm test:coverage`, and `pnpm test:e2e`. Omitting browser tests from routine Actions does not waive contribution verification.
+All six repository checks remain required after code/tooling changes locally: `pnpm format`, `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm test:coverage`, and `pnpm test:e2e`. Running them in Actions does not waive local contribution verification.
 
 ## Release automation evidence
 

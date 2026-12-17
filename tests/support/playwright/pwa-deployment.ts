@@ -270,8 +270,12 @@ export class PwaDeployment {
     const server = this.server
     // Never render an application page to establish readiness: lazy validation
     // must not make an otherwise reachable static worker look like a failure.
-    const readinessPath = command === 'dev' ? '/favicon.svg' : '/sw.js'
-    for (let attempt = 0; attempt < 100; attempt += 1) {
+    // Development serves public files before its server environment can answer
+    // (503 "Vite environment nitro is unavailable"), so it waits for the
+    // page-free health route instead of a static file.
+    const readinessPath = command === 'dev' ? '/healthz' : '/sw.js'
+    const deadline = Date.now() + 90_000
+    while (Date.now() < deadline) {
       if (server.child.exitCode !== null || server.child.signalCode !== null) {
         return { ...(await server.completed), ready: false }
       }

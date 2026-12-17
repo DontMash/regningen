@@ -13,7 +13,8 @@ permissions:
 
 concurrency:
   group: validate-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Superseded PR pushes are cancelled; every commit on main is validated.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CI: 'true'
@@ -94,9 +95,37 @@ jobs:
       - name: Unit and module integration coverage
         run: pnpm test:coverage
 
+  e2e:
+    name: E2E
+    needs: build
+    # Ordinary PRs skip the browser suite; the release preparation PR and
+    # every commit on main run it.
+    if: github.event_name == 'push' || github.event.pull_request.head.ref == 'automation/release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - name: Install Chromium and its system dependencies
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Browser journeys
+        run: pnpm test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-evidence
+          overwrite: true
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 14
+
   validation:
     name: Validation
-    needs: [format, lint, typecheck, build, coverage]
+    needs: [format, lint, typecheck, build, coverage, e2e]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -108,9 +137,15 @@ jobs:
           TYPECHECK_RESULT: ${{ needs.typecheck.result }}
           BUILD_RESULT: ${{ needs.build.result }}
           COVERAGE_RESULT: ${{ needs.coverage.result }}
+          E2E_RESULT: ${{ needs.e2e.result }}
+          E2E_REQUIRED: ${{ github.event_name == 'push' || github.event.pull_request.head.ref == 'automation/release' }}
         run: |
           status=0
-          for result in "$FORMAT_RESULT" "$LINT_RESULT" "$TYPECHECK_RESULT" "$BUILD_RESULT" "$COVERAGE_RESULT"; do
+          if [ "$E2E_REQUIRED" != "true" ] && [ "$E2E_RESULT" = "skipped" ]; then
+            echo "E2E is not run for ordinary PRs"
+            E2E_RESULT=success
+          fi
+          for result in "$FORMAT_RESULT" "$LINT_RESULT" "$TYPECHECK_RESULT" "$BUILD_RESULT" "$COVERAGE_RESULT" "$E2E_RESULT"; do
             echo "Validation job result: $result"
             if [ "$result" != "success" ]; then
               status=1
