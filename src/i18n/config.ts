@@ -17,6 +17,11 @@ export const localizedPages = [
     en: '/en/settings/profile',
   },
   {
+    internal: '/settings/invoices',
+    de: '/de/einstellungen/rechnungen',
+    en: '/en/settings/invoices',
+  },
+  {
     internal: '/settings/licenses',
     de: '/de/einstellungen/lizenzen',
     en: '/en/settings/licenses',

@@ -23,6 +23,37 @@ export class SettingsRobot {
       .click()
   }
 
+  async openInvoices() {
+    await this.navigation()
+      .getByRole('link', { name: /^(Rechnungen|Invoices)$/ })
+      .click()
+  }
+
+  async expectInvoicesPage(locale: 'de' | 'en' = 'de') {
+    await expect(this.page).toHaveURL(
+      locale === 'de'
+        ? /\/de\/einstellungen\/rechnungen$/
+        : /\/en\/settings\/invoices$/,
+    )
+    await expect(
+      this.page.getByRole('combobox', {
+        name: locale === 'de' ? 'Rechnungssprache' : 'Invoice language',
+        exact: true,
+      }),
+    ).toBeVisible()
+    await expect(
+      this.page.getByText(
+        locale === 'de' ? 'Rechnungen sichern' : 'Back up invoices',
+        { exact: true },
+      ),
+    ).toBeVisible()
+    await expect(this.page).toHaveTitle(
+      locale === 'de'
+        ? 'Rechnungseinstellungen – regningen'
+        : 'Invoice settings – regningen',
+    )
+  }
+
   async openLicenses() {
     await this.navigation()
       .getByRole('link', { name: /^(Lizenz|License)$/ })
@@ -83,6 +114,7 @@ export class SettingsRobot {
     await general.focus()
     await this.page.keyboard.press('Tab')
     await this.page.keyboard.press('Tab')
+    await this.page.keyboard.press('Tab')
     await this.page.keyboard.press('Enter')
   }
 
@@ -95,6 +127,12 @@ export class SettingsRobot {
     await expect(
       this.navigation().getByRole('link', {
         name: /^(Unternehmensprofil|Business profile)$/,
+      }),
+    ).toBeFocused()
+    await this.page.keyboard.press('Tab')
+    await expect(
+      this.navigation().getByRole('link', {
+        name: /^(Rechnungen|Invoices)$/,
       }),
     ).toBeFocused()
     await this.page.keyboard.press('Tab')
@@ -195,8 +233,10 @@ export class SettingsRobot {
     name:
       | 'Allgemein'
       | 'Unternehmensprofil'
+      | 'Rechnungen'
       | 'Lizenz'
       | 'Business profile'
+      | 'Invoices'
       | 'License',
     locale: 'de' | 'en' = 'de',
   ) {
@@ -219,6 +259,15 @@ export class SettingsRobot {
     )
     await expect(
       navigation.getByRole('link', {
+        name: locale === 'de' ? 'Rechnungen' : 'Invoices',
+        exact: true,
+      }),
+    ).toHaveAttribute(
+      'href',
+      `${base}/${locale === 'de' ? 'rechnungen' : 'invoices'}`,
+    )
+    await expect(
+      navigation.getByRole('link', {
         name: locale === 'de' ? 'Lizenz' : 'License',
         exact: true,
       }),
@@ -226,7 +275,7 @@ export class SettingsRobot {
       'href',
       `${base}/${locale === 'de' ? 'lizenzen' : 'licenses'}`,
     )
-    await expect(navigation.getByRole('link')).toHaveCount(3)
+    await expect(navigation.getByRole('link')).toHaveCount(4)
     await expect(
       navigation.getByRole('link', { name, exact: true }),
     ).toHaveAttribute('aria-current', 'page')
@@ -346,6 +395,30 @@ export class SettingsRobot {
         exact: true,
       })
       .click()
+  }
+
+  async requestInvoiceExport() {
+    await this.page
+      .getByRole('button', { name: 'Rechnungen exportieren', exact: true })
+      .click()
+  }
+
+  async importInvoices(file: { name: string; contents: string }) {
+    await this.page
+      .getByLabel('Rechnungen importieren', { exact: true })
+      .setInputFiles({
+        name: file.name,
+        mimeType: 'application/json',
+        buffer: Buffer.from(file.contents),
+      })
+  }
+
+  async expectInvoicesImported(added: number, skipped: number) {
+    await expect(
+      this.page.getByText(
+        `Rechnungen hinzugefügt: ${added}. Übersprungen: ${skipped}.`,
+      ),
+    ).toBeVisible()
   }
 
   async importFullBackup(file: { name: string; contents: string }) {

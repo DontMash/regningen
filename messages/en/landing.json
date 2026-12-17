@@ -72,5 +72,5 @@
   "landing_offline_step_work": "Continue working in the prepared browser without a connection.",
   "landing_start_title": "Your next invoice starts here.",
   "landing_start_description": "Start with your business profile. If a complete profile is already saved, you will go straight to the invoice.",
-  "landing_backup_more": "Back up all invoices, including the trash and every version, on the invoice archive page. A full backup in the settings adds the business profile with its history and your preferences; only the invoice draft is left out. Importing these backups only adds data: invoices whose number already exists here are skipped."
+  "landing_backup_more": "Back up all invoices, including the trash and every version, under “Invoices” in the settings. A full backup in the general settings adds the business profile with its history and your preferences; only the invoice draft is left out. Importing these backups only adds data: invoices whose number already exists here are skipped."
 }

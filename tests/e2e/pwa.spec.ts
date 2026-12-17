@@ -744,12 +744,13 @@ test('one prepared worker opens both languages offline and exports a real Englis
     const manifest = await readManifest(deployment.baseUrl)
     await expectGeneratedWorker(deployment.baseUrl, deployment, 'a')
     await controls.setOffline(true)
-    // These seven documents have not been visited online. Preparation, not
+    // These documents have not been visited online. Preparation, not
     // incidental navigation caching, must make direct entry and reload work.
     for (const [path, locale] of [
       ['/de', 'de'],
       ['/de/einstellungen', 'de'],
       ['/de/einstellungen/profil', 'de'],
+      ['/de/einstellungen/rechnungen', 'de'],
       ['/de/rechnungen', 'de'],
       ['/en', 'en'],
       ['/en/invoice', 'en'],
@@ -785,6 +786,8 @@ test('one prepared worker opens both languages offline and exports a real Englis
       if (path.endsWith('/profile'))
         await businessProfile.expectEditorReady('en')
       if (path === '/en/settings') await settings.expectGeneralPage('en')
+      if (path === '/de/einstellungen/rechnungen')
+        await settings.expectInvoicesPage()
       if (path === '/de/rechnungen' || path === '/en/invoices')
         await invoiceArchive.expectArchiveHeading(locale)
     }
@@ -820,11 +823,12 @@ test('one prepared worker opens both languages offline and exports a real Englis
       expect(pdf.text).toContain(text)
     expect(pdf.text).not.toContain('Rechnungsnummer')
     await invoice.expectPdfCreated()
-    await page.goto(`${deployment.baseUrl}/en/settings`)
-    await language.expectPreferences('en', 'auto')
+    await page.goto(`${deployment.baseUrl}/en/settings/invoices`)
+    await settings.expectInvoicesPage('en')
+    await language.expectInvoiceLanguagePreference('en', 'auto')
     await language.chooseInvoiceLanguage('de')
     await page.reload()
-    await language.expectPreferences('en', 'de')
+    await language.expectInvoiceLanguagePreference('en', 'de')
     await page.goto(`${deployment.baseUrl}/en/invoices`)
     await invoiceArchive.loadIntoEditor('2026-001')
     await invoice.expectReady('en')

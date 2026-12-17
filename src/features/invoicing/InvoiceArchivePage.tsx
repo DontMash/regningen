@@ -34,8 +34,6 @@ import { LoadIntoEditorDialog, useLoadIntoEditor } from './invoice-archive-load'
 import type { ArchivedDraftLoading } from './invoice-archive-load'
 import { LoadingPlaceholder } from './LoadingPlaceholder'
 import { InvoicePdfDialog } from './invoice-pdf-dialog'
-import { BackupCard } from './BackupCard'
-import type { createBackupHooks } from './backup-state'
 import {
   IconDownload,
   IconEdit,
@@ -49,7 +47,6 @@ import {
 export type InvoiceArchivePageDependencies = {
   archiveHooks: ReturnType<typeof createInvoiceArchiveHooks>
   editor: ArchivedDraftLoading
-  backupHooks: ReturnType<typeof createBackupHooks>
 }
 
 /** Header and a few rows, roughly the shape of the archive table. */
@@ -82,7 +79,6 @@ function recipientOf(version: InvoiceVersion): string {
 export default function InvoiceArchivePage({
   archiveHooks,
   editor,
-  backupHooks,
 }: InvoiceArchivePageDependencies) {
   const [view, setView] = useState<ArchiveFilter>('active')
   const [pendingDelete, setPendingDelete] = useState<InvoiceRecord | null>(null)
@@ -99,11 +95,6 @@ export default function InvoiceArchivePage({
   const downloadVersion = archiveHooks.useVersionDownload()
   const versionPrint = archiveHooks.useVersionPrint()
   const entries = query.data ?? []
-  const backup = backupHooks.useBackup('archive')
-  // The export covers the Trash too, so it is available while either list has Invoices.
-  const activeEntries = archiveHooks.useInvoiceArchive('active').data ?? []
-  const trashedEntries = archiveHooks.useInvoiceArchive('trash').data ?? []
-  const archiveEmpty = activeEntries.length + trashedEntries.length === 0
 
   async function deletePermanently() {
     const record = pendingDelete
@@ -403,15 +394,6 @@ export default function InvoiceArchivePage({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-      <BackupCard
-        controls={backup}
-        title={m.backup_archive_title()}
-        description={m.backup_archive_description()}
-        exportLabel={m.backup_archive_export()}
-        importLabel={m.backup_archive_import()}
-        exportDisabled={archiveEmpty}
-      />
 
       <LoadIntoEditorDialog load={load} />
       <InvoicePdfDialog {...versionPrint.dialog} />

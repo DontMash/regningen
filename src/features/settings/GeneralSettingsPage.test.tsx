@@ -120,34 +120,7 @@ it('reports an incomplete reset without losing the settings page and permits ret
   )
 })
 
-it('retains a fixed Invoice Language across remounts and can restore automatic following', async () => {
-  const user = userEvent.setup()
-  const settings = () =>
-    render(
-      <PwaProvider>
-        <GeneralSettingsPage />
-      </PwaProvider>,
-    )
-  settings()
-  const invoiceLanguage = () =>
-    screen.getByRole('combobox', { name: 'Rechnungssprache' })
-  expect(invoiceLanguage()).toHaveTextContent('Oberflächensprache folgen')
-  await user.click(invoiceLanguage())
-  await user.click(await screen.findByRole('option', { name: 'English' }))
-  expect(invoiceLanguage()).toHaveTextContent('English')
-  cleanup()
-  settings()
-  await waitFor(() => expect(invoiceLanguage()).toHaveTextContent('English'))
-  await user.click(invoiceLanguage())
-  await user.click(
-    await screen.findByRole('option', {
-      name: 'Oberflächensprache folgen',
-    }),
-  )
-  expect(invoiceLanguage()).toHaveTextContent('Oberflächensprache folgen')
-})
-
-it('presents General Settings and both language choices in English', async () => {
+it('presents General Settings in English and leaves the Invoice Language to the invoice settings', async () => {
   setLocale('en', { reload: false })
   render(
     <PwaProvider>
@@ -161,8 +134,8 @@ it('presents General Settings and both language choices in English', async () =>
     screen.getByRole('combobox', { name: 'Interface language' }),
   ).toHaveTextContent('English')
   expect(
-    screen.getByRole('combobox', { name: 'Invoice language' }),
-  ).toHaveTextContent('Follow interface language')
+    screen.queryByRole('combobox', { name: 'Invoice language' }),
+  ).not.toBeInTheDocument()
 })
 
 for (const locale of ['de', 'en'] as const) {

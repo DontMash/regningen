@@ -85,13 +85,15 @@ test.describe('invoice archive', () => {
     invoiceArchive,
     language,
     artifacts,
+    settings,
   }) => {
     await appShell.navigateToInvoice()
     await createInvoice(invoice, { number: '2026-020' })
 
     await appShell.navigateToSettings()
+    await settings.openInvoices()
     await language.chooseInvoiceLanguage('en')
-    await language.expectPreferences('de', 'en')
+    await language.expectInvoiceLanguagePreference('de', 'en')
 
     await invoiceArchive.openArchive()
     const download = await artifacts.captureDownload(() =>
@@ -331,8 +333,10 @@ test.describe('invoice archive', () => {
     await invoiceArchive.openArchive()
     await invoiceArchive.softDelete('2026-002')
 
+    await appShell.navigateToSettings()
+    await settings.openInvoices()
     const exported = await artifacts.captureDownload(() =>
-      invoiceArchive.requestInvoiceExport(),
+      settings.requestInvoiceExport(),
     )
     expect(exported.suggestedFilename()).toMatch(
       /^regningen-rechnungen-\d{4}-\d{2}-\d{2}\.json$/,
@@ -360,16 +364,19 @@ test.describe('invoice archive', () => {
     await invoiceArchive.openArchive()
     await invoiceArchive.expectEmptyActive()
 
-    await invoiceArchive.importInvoices({
+    await appShell.navigateToSettings()
+    await settings.openInvoices()
+    await settings.importInvoices({
       name: exported.suggestedFilename(),
       contents,
     })
-    await invoiceArchive.expectImportReview([
+    await settings.expectImportReview([
       'Rechnungen: 2 (davon im Papierkorb: 1)',
       'Versionen des Unternehmensprofils: 1',
     ])
-    await invoiceArchive.confirmImport()
-    await invoiceArchive.expectImported(2, 0)
+    await settings.confirmImport()
+    await settings.expectInvoicesImported(2, 0)
+    await invoiceArchive.openArchive()
     await invoiceArchive.expectListed('2026-001')
     await invoiceArchive.expectIssued('2026-001', true)
     await invoiceArchive.switchToTrash()
@@ -379,17 +386,18 @@ test.describe('invoice archive', () => {
   test('imports an Invoice Archive Backup into a separate browser and skips a number that already exists there', async ({
     appShell,
     invoice,
-    invoiceArchive,
     artifacts,
     harness,
     robotsForPage,
+    settings,
   }) => {
     await appShell.navigateToInvoice()
     await createInvoice(invoice, { number: '2026-001' })
     await createInvoice(invoice, { number: '2026-002' })
-    await invoiceArchive.openArchive()
+    await appShell.navigateToSettings()
+    await settings.openInvoices()
     const exported = await artifacts.captureDownload(() =>
-      invoiceArchive.requestInvoiceExport(),
+      settings.requestInvoiceExport(),
     )
     const contents = await artifacts.readText(exported)
 
@@ -407,16 +415,19 @@ test.describe('invoice archive', () => {
     })
     await other.invoiceArchive.openArchive()
     await other.invoiceArchive.expectListed('2026-001')
-    await other.invoiceArchive.importInvoices({
+    await other.appShell.navigateToSettings()
+    await other.settings.openInvoices()
+    await other.settings.importInvoices({
       name: exported.suggestedFilename(),
       contents,
     })
-    await other.invoiceArchive.expectImportReview([
+    await other.settings.expectImportReview([
       'Rechnungen: 1 (davon im Papierkorb: 0)',
       'Diese Rechnungsnummern existieren hier bereits und werden nicht importiert: 2026-001',
     ])
-    await other.invoiceArchive.confirmImport()
-    await other.invoiceArchive.expectImported(1, 1)
+    await other.settings.confirmImport()
+    await other.settings.expectInvoicesImported(1, 1)
+    await other.invoiceArchive.openArchive()
     await other.invoiceArchive.expectListed('2026-001', '2026-002')
     await other.invoiceArchive.openDetail('2026-001')
     await other.invoiceArchive.expectVersions(1)

@@ -20,6 +20,7 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as InvoicesIndexRouteImport } from './routes/invoices.index'
 import { Route as InvoicesNumberRouteImport } from './routes/invoices.$number'
 import { Route as SettingsIndexRouteImport } from './routes/settings.index'
+import { Route as SettingsInvoicesRouteImport } from './routes/settings.invoices'
 import { Route as SettingsLicensesRouteImport } from './routes/settings.licenses'
 import { Route as SettingsProfileRouteImport } from './routes/settings.profile'
 
@@ -78,6 +79,11 @@ const SettingsIndexRoute = SettingsIndexRouteImport.update({
   path: '/',
   getParentRoute: () => SettingsRoute,
 } as any)
+const SettingsInvoicesRoute = SettingsInvoicesRouteImport.update({
+  id: '/invoices',
+  path: '/invoices',
+  getParentRoute: () => SettingsRoute,
+} as any)
 const SettingsLicensesRoute = SettingsLicensesRouteImport.update({
   id: '/licenses',
   path: '/licenses',
@@ -99,6 +105,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRouteWithChildren
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/invoices/$number': typeof InvoicesNumberRoute
+  '/settings/invoices': typeof SettingsInvoicesRoute
   '/settings/licenses': typeof SettingsLicensesRoute
   '/settings/profile': typeof SettingsProfileRoute
   '/invoices/': typeof InvoicesIndexRoute
@@ -112,6 +119,7 @@ export interface FileRoutesByTo {
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/invoices/$number': typeof InvoicesNumberRoute
+  '/settings/invoices': typeof SettingsInvoicesRoute
   '/settings/licenses': typeof SettingsLicensesRoute
   '/settings/profile': typeof SettingsProfileRoute
   '/invoices': typeof InvoicesIndexRoute
@@ -128,6 +136,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRouteWithChildren
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/invoices/$number': typeof InvoicesNumberRoute
+  '/settings/invoices': typeof SettingsInvoicesRoute
   '/settings/licenses': typeof SettingsLicensesRoute
   '/settings/profile': typeof SettingsProfileRoute
   '/invoices/': typeof InvoicesIndexRoute
@@ -145,6 +154,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sitemap.xml'
     | '/invoices/$number'
+    | '/settings/invoices'
     | '/settings/licenses'
     | '/settings/profile'
     | '/invoices/'
@@ -158,6 +168,7 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/sitemap.xml'
     | '/invoices/$number'
+    | '/settings/invoices'
     | '/settings/licenses'
     | '/settings/profile'
     | '/invoices'
@@ -173,6 +184,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sitemap.xml'
     | '/invoices/$number'
+    | '/settings/invoices'
     | '/settings/licenses'
     | '/settings/profile'
     | '/invoices/'
@@ -269,6 +281,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsIndexRouteImport
       parentRoute: typeof SettingsRoute
     }
+    '/settings/invoices': {
+      id: '/settings/invoices'
+      path: '/invoices'
+      fullPath: '/settings/invoices'
+      preLoaderRoute: typeof SettingsInvoicesRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/settings/licenses': {
       id: '/settings/licenses'
       path: '/licenses'
@@ -301,12 +320,14 @@ const InvoicesRouteWithChildren = InvoicesRoute._addFileChildren(
 )
 
 interface SettingsRouteChildren {
+  SettingsInvoicesRoute: typeof SettingsInvoicesRoute
   SettingsLicensesRoute: typeof SettingsLicensesRoute
   SettingsProfileRoute: typeof SettingsProfileRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
 }
 
 const SettingsRouteChildren: SettingsRouteChildren = {
+  SettingsInvoicesRoute: SettingsInvoicesRoute,
   SettingsLicensesRoute: SettingsLicensesRoute,
   SettingsProfileRoute: SettingsProfileRoute,
   SettingsIndexRoute: SettingsIndexRoute,

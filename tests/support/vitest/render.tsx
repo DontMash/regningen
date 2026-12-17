@@ -15,6 +15,7 @@ import { getQueryClient } from '@/integrations/tanstack-query/query-client'
 type TestPath =
   | '/'
   | '/settings/profile'
+  | '/settings/invoices'
   | '/settings'
   | '/invoice'
   | '/invoices'
@@ -62,6 +63,14 @@ export async function renderAtRoute(path: TestPath, page: RouteComponent) {
         ? page
         : destinationPage('Profilseite geöffnet'),
   })
+  const invoiceSettingsRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/settings/invoices',
+    component:
+      path === '/settings/invoices'
+        ? page
+        : destinationPage('Rechnungseinstellungen geöffnet'),
+  })
   const invoiceRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/invoice',
@@ -93,6 +102,7 @@ export async function renderAtRoute(path: TestPath, page: RouteComponent) {
     routeTree: rootRoute.addChildren([
       homeRoute,
       profileRoute,
+      invoiceSettingsRoute,
       settingsRoute,
       invoiceRoute,
       invoicesRoute,
