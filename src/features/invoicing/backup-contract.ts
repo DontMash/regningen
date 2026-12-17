@@ -1,22 +1,24 @@
+import type { InvoiceLanguagePreference } from '@/lib/invoice-language'
+import type { ThemeMode } from '@/lib/theme-policy'
+import { InvoiceArchiveFailure } from './invoice-archive-contract'
 import type {
   InvoiceArchiveStorage,
   InvoiceRecord,
 } from './invoice-archive-contract'
+import { ProfileFailure } from './profile-contract'
 import type { BusinessProfileVersion } from './profile-contract'
-import type { BusinessProfileDraft } from './validation-contract'
+import type { BusinessProfileDraft, EntryLanguage } from './validation-contract'
 
 /** The two Backups this module exports and imports; the Business Profile Backup keeps its own flow. */
 export type BackupKind = 'archive' | 'full'
 
-export type InvoiceLanguagePreference = 'auto' | 'de' | 'en'
-export type InterfaceLanguage = 'de' | 'en'
-export type ThemePreference = 'auto' | 'light' | 'dark'
+export type InterfaceLanguage = EntryLanguage
 
 /** Everything outside the invoicing data that a reset deletes, except the Invoice Draft. */
 export type BackupPreferences = {
   invoiceLanguage: InvoiceLanguagePreference
   interfaceLanguage: InterfaceLanguage
-  theme: ThemePreference
+  theme: ThemeMode
   pdfNotifications: boolean
   acknowledgedReleaseNotes: string[]
 }
@@ -92,9 +94,19 @@ export class BackupPreferenceFailure extends Error {
   }
 }
 
+/** Expected storage failures end a Backup operation with a report; defects propagate. */
+export function isBackupStorageFailure(error: unknown): error is Error {
+  return (
+    error instanceof InvoiceArchiveFailure ||
+    error instanceof ProfileFailure ||
+    error instanceof BackupPreferenceFailure
+  )
+}
+
+/** Preferences an import can change; the notification preference always stays local. */
 export type PreferenceChange = Exclude<
   keyof BackupPreferences,
-  'pdfNotifications' | 'acknowledgedReleaseNotes'
+  'pdfNotifications'
 >
 
 export type ImportSummary = {
@@ -132,6 +144,7 @@ export type ImportOutcome =
   | {
       status: 'imported'
       addedInvoices: number
+      addedProfileVersions: number
       skippedNumbers: string[]
       /** Set when the import changed the interface language; the caller switches to it. */
       interfaceLanguage?: InterfaceLanguage

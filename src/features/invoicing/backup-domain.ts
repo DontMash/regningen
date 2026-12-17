@@ -11,10 +11,8 @@ import type {
   InvoiceArchiveBackup,
   PreferenceChange,
 } from './backup-contract'
-import { BackupPreferenceFailure } from './backup-contract'
-import { InvoiceArchiveFailure } from './invoice-archive-contract'
+import { isBackupStorageFailure } from './backup-contract'
 import type { InvoiceRecord } from './invoice-archive-contract'
-import { ProfileFailure } from './profile-contract'
 import type { BusinessProfileVersion } from './profile-contract'
 
 const IMPORTED_PREFERENCES: PreferenceChange[] = [
@@ -22,15 +20,6 @@ const IMPORTED_PREFERENCES: PreferenceChange[] = [
   'interfaceLanguage',
   'theme',
 ]
-
-/** Expected storage failures end an import with partial progress; defects propagate. */
-export function isBackupStorageFailure(error: unknown): error is Error {
-  return (
-    error instanceof InvoiceArchiveFailure ||
-    error instanceof ProfileFailure ||
-    error instanceof BackupPreferenceFailure
-  )
-}
 
 function mergePreferences(
   local: BackupPreferences,
@@ -181,11 +170,12 @@ export function createBackups({
       plan.summary.changedPreferences = IMPORTED_PREFERENCES.filter(
         (key) => local[key] !== next[key],
       )
-      const acknowledgmentsChange =
+      if (
         next.acknowledgedReleaseNotes.length !==
         local.acknowledgedReleaseNotes.length
-      if (plan.summary.changedPreferences.length > 0 || acknowledgmentsChange)
-        plan.preferences = next
+      )
+        plan.summary.changedPreferences.push('acknowledgedReleaseNotes')
+      if (plan.summary.changedPreferences.length > 0) plan.preferences = next
     }
 
     plan.summary.unchanged =
@@ -279,6 +269,9 @@ export function createBackups({
       return {
         status: 'imported',
         addedInvoices,
+        addedProfileVersions: completed.includes('profile-versions')
+          ? plan.profileVersions.length
+          : 0,
         skippedNumbers,
         ...(plan.summary.changedPreferences.includes('interfaceLanguage') &&
         plan.preferences

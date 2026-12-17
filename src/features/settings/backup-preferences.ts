@@ -3,9 +3,9 @@ import { THEME_STORAGE_KEY, normalizeThemeMode } from '@/lib/theme-policy'
 import { applyThemeMode, themeStore } from '@/lib/theme-store'
 import {
   INVOICE_LANGUAGE_KEY,
+  parseInvoiceLanguagePreference,
   setInvoiceLanguage,
 } from '@/lib/invoice-language'
-import type { InvoiceLanguagePreference } from '@/lib/invoice-language'
 import { BackupPreferenceFailure } from '@/features/invoicing/backup-contract'
 import type {
   BackupPreferenceStore,
@@ -14,10 +14,6 @@ import type {
 import { PDF_NOTIFICATION_PREFERENCE_KEY } from '../pwa/notification-preference'
 import { AcknowledgmentPersistenceError } from '../release-notes/acknowledgment-persistence'
 import type { OpenAcknowledgmentPersistence } from '../release-notes/acknowledgment-persistence'
-
-function parseInvoiceLanguage(value: string | null): InvoiceLanguagePreference {
-  return value === 'de' || value === 'en' ? value : 'auto'
-}
 
 /** Expected browser storage refusals become preference failures; defects propagate. */
 async function preferenceOperation<T>(
@@ -61,7 +57,7 @@ export function createBrowserBackupPreferences(
       preferenceOperation('read', async () => {
         const storage = window.localStorage
         const preferences: BackupPreferences = {
-          invoiceLanguage: parseInvoiceLanguage(
+          invoiceLanguage: parseInvoiceLanguagePreference(
             storage.getItem(INVOICE_LANGUAGE_KEY),
           ),
           interfaceLanguage: getLocale(),

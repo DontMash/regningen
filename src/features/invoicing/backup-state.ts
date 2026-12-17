@@ -7,7 +7,7 @@ import type {
   ImportPlan,
   ImportStep,
 } from './backup-contract'
-import { isBackupStorageFailure } from './backup-domain'
+import { isBackupStorageFailure } from './backup-contract'
 import { toast } from '@/components/ui/toast'
 import * as m from '@/paraglide/messages'
 
@@ -83,6 +83,7 @@ export function reportImportOutcome(outcome: ImportOutcome) {
     description: m.backup_imported_summary({
       added: String(outcome.addedInvoices),
       skipped: String(outcome.skippedNumbers.length),
+      versions: String(outcome.addedProfileVersions),
     }),
     type: 'success',
   })

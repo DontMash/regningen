@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest'
-import { cleanup, screen, waitFor } from '@testing-library/react'
+import { cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import InvoiceArchivePage from './invoice-archive-page-composition'
@@ -22,6 +22,7 @@ import {
   openTestInvoiceArchive,
 } from '../../../tests/support/vitest/invoice-archive'
 import { InvoiceArchiveRobot } from '../../../tests/robots/vitest/invoice-archive'
+import { interceptBackupDownloads } from '../../../tests/support/vitest/backup-downloads'
 import { createBusinessProfileScenario } from '../../../tests/scenarios/business-profile'
 import { createInvoiceScenario } from '../../../tests/scenarios/invoice'
 import type { InvoiceScenarioOverrides } from '../../../tests/scenarios/invoice'
@@ -380,28 +381,6 @@ describe('archive Print on a mobile device', () => {
   })
 })
 
-/** Initiated JSON downloads with the Blob handed to the browser; jsdom cannot prove the saved file. */
-function interceptBackupFiles() {
-  const files: { name: string; blob: Blob }[] = []
-  let handed: Blob | undefined
-  vi.stubGlobal(
-    'URL',
-    Object.assign(URL, {
-      createObjectURL: vi.fn((blob: Blob) => {
-        handed = blob
-        return 'blob:backup'
-      }),
-      revokeObjectURL: vi.fn(),
-    }),
-  )
-  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
-    this: HTMLAnchorElement,
-  ) {
-    if (handed) files.push({ name: this.download, blob: handed })
-  })
-  return files
-}
-
 async function archiveInvoices(numbers: string[], subject?: string) {
   const archive = openTestInvoiceArchive()
   for (const number of numbers)
@@ -427,13 +406,13 @@ describe('Invoice Archive Backup', () => {
 
   it('moves invoices into another browser after a reviewed import that skips existing numbers', async () => {
     const archive = new InvoiceArchiveRobot(userEvent.setup())
-    const files = interceptBackupFiles()
+    const downloads = interceptBackupDownloads()
     const source = await archiveInvoices(['2026-001', '2026-002'])
     await renderAtRoute('/invoices', InvoiceArchivePage)
     await archive.expectInvoiceExportAvailable(true)
     await archive.exportInvoices()
     await archive.expectMessage('Sicherung erstellt.')
-    expect(files.map((file) => file.name)).toEqual([
+    expect(downloads.names()).toEqual([
       expect.stringMatching(/^regningen-rechnungen-\d{4}-\d{2}-\d{2}\.json$/),
     ])
     const exported = await source.get('2026-002')
@@ -445,7 +424,7 @@ describe('Invoice Archive Backup', () => {
     const local = await target.get('2026-001')
     await renderAtRoute('/invoices', InvoiceArchivePage)
     await archive.expectListReady()
-    const backup = new File([await files[0].blob.text()], files[0].name)
+    const backup = await downloads.asFile()
 
     await archive.importInvoices(backup)
     await archive.expectImportReview('Sicherung importieren?', [
@@ -461,7 +440,9 @@ describe('Invoice Archive Backup', () => {
 
     await archive.importInvoices(backup)
     await archive.confirmImport()
-    await archive.expectMessage('Rechnungen hinzugefügt: 1. Übersprungen: 1.')
+    await archive.expectMessage(
+      'Rechnungen hinzugefügt: 1. Übersprungen: 1. Versionen des Unternehmensprofils hinzugefügt: 0.',
+    )
     await archive.expectRowShows('2026-002', [])
     expect(await target.get('2026-002')).toEqual(exported)
     expect(await target.get('2026-001')).toEqual(local)
@@ -481,7 +462,7 @@ describe('Invoice Archive Backup', () => {
       ),
     )
     await archive.expectMessage('Die Datei ist keine Sicherung dieser Art.')
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    archive.expectNoImportReview()
     expect(await openTestInvoiceArchive().list('active')).toEqual([])
   })
 })

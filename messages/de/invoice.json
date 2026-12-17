@@ -220,11 +220,12 @@
   "backup_close": "Schließen",
   "backup_canceled": "Import abgebrochen. Es wurde nichts importiert.",
   "backup_imported": "Sicherung importiert",
-  "backup_imported_summary": "Rechnungen hinzugefügt: {added}. Übersprungen: {skipped}.",
+  "backup_imported_summary": "Rechnungen hinzugefügt: {added}. Übersprungen: {skipped}. Versionen des Unternehmensprofils hinzugefügt: {versions}.",
   "backup_import_incomplete": "Der Import wurde abgebrochen",
   "backup_import_storage_failed": "Der Browserspeicher ist voll oder nicht verfügbar, daher wurde nichts weiter importiert. Bereits hinzugefügt: {completed}.",
   "backup_step_profile_versions": "Versionen des Unternehmensprofils",
   "backup_step_archive": "Rechnungen",
   "backup_step_preferences": "Einstellungen",
-  "backup_step_nothing": "nichts"
+  "backup_step_nothing": "nichts",
+  "backup_changed_release_notes": "Gelesene Versionshinweise werden mit denen aus der Sicherung zusammengeführt"
 }

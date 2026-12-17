@@ -42,7 +42,7 @@ import {
 import { NotificationControl } from '@/features/pwa/PwaControls'
 import { BackupCard } from '@/features/invoicing/BackupCard'
 import { resetApplication } from './application-reset'
-import { useFullBackup } from './full-backup'
+import { useFullBackup } from './full-backup-composition'
 
 export default function GeneralSettingsPage() {
   const mode = useSelector(themeStore.store, (state) => state.mode)

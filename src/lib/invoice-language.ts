@@ -22,7 +22,10 @@ export function getInvoiceLanguage(): Locale {
   )
 }
 
-function parsePreference(value: string | null): InvoiceLanguagePreference {
+/** A stored preference; anything unrecognised follows the interface language. */
+export function parseInvoiceLanguagePreference(
+  value: string | null,
+): InvoiceLanguagePreference {
   return value === 'de' || value === 'en' ? value : 'auto'
 }
 
@@ -38,7 +41,7 @@ export function initializeInvoiceLanguagePreference() {
   const refresh = () => {
     try {
       invoiceLanguageStore.setState(() => ({
-        preference: parsePreference(
+        preference: parseInvoiceLanguagePreference(
           window.localStorage.getItem(INVOICE_LANGUAGE_KEY),
         ),
       }))

@@ -244,6 +244,10 @@ export class InvoiceArchiveRobot {
     for (const text of texts) expect(dialog).toHaveTextContent(text)
   }
 
+  expectNoImportReview() {
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  }
+
   async confirmImport() {
     const dialog = await screen.findByRole('alertdialog')
     await this.user.click(

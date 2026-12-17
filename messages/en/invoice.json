@@ -220,11 +220,12 @@
   "backup_close": "Close",
   "backup_canceled": "Import canceled. Nothing was imported.",
   "backup_imported": "Backup imported",
-  "backup_imported_summary": "Invoices added: {added}. Skipped: {skipped}.",
+  "backup_imported_summary": "Invoices added: {added}. Skipped: {skipped}. Business profile versions added: {versions}.",
   "backup_import_incomplete": "The import stopped",
   "backup_import_storage_failed": "The browser storage is full or unavailable, so nothing more was imported. Already added: {completed}.",
   "backup_step_profile_versions": "business profile versions",
   "backup_step_archive": "invoices",
   "backup_step_preferences": "preferences",
-  "backup_step_nothing": "nothing"
+  "backup_step_nothing": "nothing",
+  "backup_changed_release_notes": "Acknowledged release notes are combined with those from the backup"
 }

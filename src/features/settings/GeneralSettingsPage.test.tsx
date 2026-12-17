@@ -23,6 +23,7 @@ import {
 } from '../../../tests/support/vitest/business-profile'
 import { createBusinessProfileScenario } from '../../../tests/scenarios/business-profile'
 import { createBrowserBusinessProfileRepository } from '@/features/invoicing/business-profile-repository'
+import { interceptBackupDownloads } from '../../../tests/support/vitest/backup-downloads'
 
 beforeEach(() => {
   setLocale('de', { reload: false })
@@ -290,23 +291,7 @@ it('applies and persists explicit appearance choices and can return to System mo
 
 it('imports a Full Backup after reviewing its changes, keeping the local Business Profile', async () => {
   const user = userEvent.setup()
-  let handed: Blob | undefined
-  vi.stubGlobal(
-    'URL',
-    Object.assign(URL, {
-      createObjectURL: vi.fn((blob: Blob) => {
-        handed = blob
-        return 'blob:backup'
-      }),
-      revokeObjectURL: vi.fn(),
-    }),
-  )
-  const names: string[] = []
-  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
-    this: HTMLAnchorElement,
-  ) {
-    names.push(this.download)
-  })
+  const downloads = interceptBackupDownloads()
   saveBusinessProfile(createBusinessProfileScenario({ businessName: 'Quelle' }))
   window.localStorage.setItem('theme', 'dark')
   const view = render(
@@ -321,11 +306,10 @@ it('imports a Full Backup after reviewing its changes, keeping the local Busines
       name: 'Vollständige Sicherung exportieren',
     }),
   )
-  expect(names).toEqual([
+  expect(downloads.names()).toEqual([
     expect.stringMatching(/^regningen-daten-\d{4}-\d{2}-\d{2}\.json$/),
   ])
-  if (!handed) throw new Error('expected an exported Full Backup')
-  const backup = new File([await handed.text()], names[0])
+  const backup = await downloads.asFile()
   view.unmount()
 
   window.localStorage.clear()

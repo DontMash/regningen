@@ -15,6 +15,7 @@ import type {
 } from './invoice-archive-contract'
 import { InvoiceArchiveFailure } from './invoice-archive-contract'
 import { createBusinessProfileRepository } from './business-profile-repository'
+import { ProfileFailure } from './profile-contract'
 import {
   archivedInvoiceDocument,
   sequentialArchiveClock,
@@ -417,7 +418,12 @@ describe('Full Backup', () => {
       addedProfileVersions: 2,
       adoptsCurrentProfile: true,
       keepsLocalProfile: false,
-      changedPreferences: ['invoiceLanguage', 'interfaceLanguage', 'theme'],
+      changedPreferences: [
+        'invoiceLanguage',
+        'interfaceLanguage',
+        'theme',
+        'acknowledgedReleaseNotes',
+      ],
       unchanged: false,
     })
     expect(await target.backups.applyImport(importPlan)).toMatchObject({
@@ -471,6 +477,25 @@ describe('Full Backup', () => {
     )
   })
 
+  it('names combined release-note acknowledgments as a change', async () => {
+    const source = createBrowser({
+      preferences: {
+        ...defaultPreferences,
+        acknowledgedReleaseNotes: ['1.2.0'],
+      },
+    })
+    const target = createBrowser()
+    const importPlan = await plan(
+      target,
+      'full',
+      await source.backups.exportFull(),
+    )
+    expect(importPlan.summary).toMatchObject({
+      changedPreferences: ['acknowledgedReleaseNotes'],
+      unchanged: false,
+    })
+  })
+
   it('reports no interface language switch when the language stays the same', async () => {
     const source = createBrowser({
       preferences: { ...defaultPreferences, theme: 'light' },
@@ -486,6 +511,7 @@ describe('Full Backup', () => {
     expect(outcome).toEqual({
       status: 'imported',
       addedInvoices: 0,
+      addedProfileVersions: 0,
       skippedNumbers: [],
     })
     expect(target.preferences().theme).toBe('light')
@@ -493,6 +519,26 @@ describe('Full Backup', () => {
 })
 
 describe('storage failures during import', () => {
+  it('stops at the Business Profile Versions before anything is written', async () => {
+    const source = createBrowser()
+    await source.issue(['2026-001'])
+    const target = createBrowser()
+    const importPlan = await plan(
+      target,
+      'archive',
+      await exportedArchive(source),
+    )
+    target.collaborators.profiles.add = () =>
+      Promise.reject(new ProfileFailure('storage', 'Quota exceeded'))
+
+    expect(await target.backups.applyImport(importPlan)).toMatchObject({
+      status: 'storage-failed',
+      completed: [],
+      failedStep: 'profile-versions',
+    })
+    expect(await target.archive.list('active')).toEqual([])
+  })
+
   it('stops at the archive and names the Business Profile Versions already added', async () => {
     const source = createBrowser()
     await source.issue(['2026-001'])

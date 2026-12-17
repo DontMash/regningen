@@ -5,11 +5,15 @@ import { waitForPwaCriticalOperations } from '@/features/pwa/pwa-critical-operat
 import { confirmDiscardProfileChanges } from '@/features/invoicing/profile-editing'
 import * as m from '@/paraglide/messages'
 
-export async function changeInterfaceLanguage(locale: Locale) {
-  if (locale === getLocale()) return
+/** Resolves true once the switch (a reload into the locale) has started; false when it was not needed or declined. */
+export async function changeInterfaceLanguage(
+  locale: Locale,
+): Promise<boolean> {
+  if (locale === getLocale()) return false
   await waitForPwaCriticalOperations()
   if (!(await waitForInvoiceDraftPersistence()))
     throw new Error(m.common_switch_failed())
-  if (!(await confirmDiscardProfileChanges())) return
+  if (!(await confirmDiscardProfileChanges())) return false
   setLocale(locale)
+  return true
 }

@@ -41,6 +41,8 @@ function preferenceLabel(change: PreferenceChange): string {
       return m.backup_changed_interface_language()
     case 'theme':
       return m.backup_changed_theme()
+    case 'acknowledgedReleaseNotes':
+      return m.backup_changed_release_notes()
   }
 }
 
