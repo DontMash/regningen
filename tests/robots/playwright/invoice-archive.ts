@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
+import { expectAccessibleSkeletonLoading } from '../../support/playwright/loading'
 
 export class InvoiceArchiveRobot {
   constructor(private readonly page: Page) {}
@@ -15,6 +16,27 @@ export class InvoiceArchiveRobot {
         exact: true,
       }),
     ).toBeVisible()
+  }
+
+  /** The list is a skeleton below the heading until the archive loads. */
+  async expectListLoadingSkeleton() {
+    await this.expectArchiveHeading()
+    await expectAccessibleSkeletonLoading(
+      this.page,
+      'Archiv wird lokal geladen …',
+    )
+    await expect(this.page.getByRole('table')).toHaveCount(0)
+  }
+
+  /** The prepared detail page names no invoice until the record loads. */
+  async expectDetailLoadingSkeleton() {
+    await expect(this.page.getByRole('heading', { level: 1 })).toHaveText(
+      'Rechnung',
+    )
+    await expectAccessibleSkeletonLoading(
+      this.page,
+      'Archiv wird lokal geladen …',
+    )
   }
 
   async expectArchivePage(locale: 'de' | 'en' = 'de') {

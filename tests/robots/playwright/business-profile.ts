@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { expectAccessibleSkeletonLoading } from '../../support/playwright/loading'
 import type { BusinessProfileScenarioInput } from '../../scenarios/business-profile'
 
 export type BusinessProfileInput = BusinessProfileScenarioInput
@@ -22,6 +23,15 @@ const fieldLabels: Record<BusinessProfileField, RegExp> = {
 
 export class BusinessProfileRobot {
   constructor(private readonly page: Page) {}
+
+  /** Before the Business Profile loads, the editor is a skeleton. */
+  async expectLoadingSkeleton() {
+    await expectAccessibleSkeletonLoading(
+      this.page,
+      'Unternehmensprofil wird lokal geladen …',
+    )
+    await expect(this.page.getByRole('textbox')).toHaveCount(0)
+  }
 
   async configureBusinessProfile(profile: BusinessProfileInput) {
     await this.enterDetails(profile)

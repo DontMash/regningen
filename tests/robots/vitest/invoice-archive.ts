@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import type { UserEvent } from '@testing-library/user-event'
 import { expect } from 'vitest'
+import { expectAccessibleSkeletonLoading } from '../../support/vitest/loading'
 
 type RowAction = 'trash' | 'restore' | 'delete' | 'download' | 'load'
 
@@ -27,6 +28,15 @@ export class InvoiceArchiveRobot {
   private async listedRow(number: string) {
     await screen.findByText(number)
     return this.row(number)
+  }
+
+  /** The list area shows a skeleton while the heading and view toggle stay usable. */
+  expectListLoading() {
+    expectAccessibleSkeletonLoading('Archiv wird lokal geladen …')
+    expect(
+      screen.getByRole('heading', { name: 'Rechnungsarchiv' }),
+    ).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Papierkorb' })).toBeEnabled()
   }
 
   async expectListReady() {
@@ -116,6 +126,12 @@ export class InvoiceArchiveRobot {
 
   async expectMessage(message: string | RegExp) {
     expect(await screen.findByText(message)).toBeInTheDocument()
+  }
+
+  /** Version cards are replaced by a skeleton under the page heading. */
+  expectDetailLoading(heading: string) {
+    expectAccessibleSkeletonLoading('Archiv wird lokal geladen …')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(heading)
   }
 
   async expectDetailReady(number: string) {

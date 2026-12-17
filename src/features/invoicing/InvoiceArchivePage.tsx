@@ -20,6 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { Skeleton } from '@/components/ui/skeleton'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import * as m from '@/paraglide/messages'
 import { formatDate, formatDateTime, formatEuro } from '@/lib/i18n'
@@ -31,6 +32,7 @@ import type {
 import type { createInvoiceArchiveHooks } from './invoice-archive-query'
 import { LoadIntoEditorDialog, useLoadIntoEditor } from './invoice-archive-load'
 import type { ArchivedDraftLoading } from './invoice-archive-load'
+import { LoadingPlaceholder } from './LoadingPlaceholder'
 import {
   IconDownload,
   IconEdit,
@@ -43,6 +45,27 @@ import {
 export type InvoiceArchivePageDependencies = {
   archiveHooks: ReturnType<typeof createInvoiceArchiveHooks>
   editor: ArchivedDraftLoading
+}
+
+/** Header and a few rows, roughly the shape of the archive table. */
+function InvoiceArchiveSkeleton() {
+  return (
+    <LoadingPlaceholder label={m.archive_loading()}>
+      <div className="flex flex-col">
+        <Skeleton className="h-10 w-full" />
+        {[0, 1, 2].map((index) => (
+          <div key={index} className="flex items-center gap-4 border-b py-3">
+            <Skeleton className="h-4 w-20" />
+            <Skeleton className="h-4 w-20" />
+            <Skeleton className="h-4 flex-1" />
+            <Skeleton className="hidden h-4 flex-1 md:block" />
+            <Skeleton className="h-4 w-16" />
+            <Skeleton className="hidden size-8 sm:block" />
+          </div>
+        ))}
+      </div>
+    </LoadingPlaceholder>
+  )
 }
 
 function recipientOf(version: InvoiceVersion): string {
@@ -123,9 +146,7 @@ export default function InvoiceArchivePage({
       </ToggleGroup>
 
       {query.isPending ? (
-        <p className="paragraph" aria-live="polite">
-          {m.archive_loading()}
-        </p>
+        <InvoiceArchiveSkeleton />
       ) : query.isError ? (
         <p role="alert" className="paragraph text-destructive">
           {m.archive_storage_error()}

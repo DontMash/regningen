@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
+import { expectAccessibleSkeletonLoading } from '../../support/playwright/loading'
 import type {
   InvoicePositionInput as ScenarioInvoicePositionInput,
   InvoiceRecipientInput as ScenarioInvoiceRecipientInput,
@@ -20,6 +21,15 @@ type InvoiceControl =
 
 export class InvoiceRobot {
   constructor(private readonly page: Page) {}
+
+  /** Before the draft and Business Profile load, the editor is a skeleton. */
+  async expectLoadingSkeleton() {
+    await expectAccessibleSkeletonLoading(
+      this.page,
+      'Unternehmensprofil wird lokal geladen …',
+    )
+    await expect(this.page.getByRole('textbox')).toHaveCount(0)
+  }
 
   async expectReady(locale: 'de' | 'en' = 'de') {
     await expect(

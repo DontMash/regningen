@@ -1252,3 +1252,15 @@ test('preserves independent profile edits and silently lets the last successful 
   await releaseNotes.dismissReleaseNotes()
   await businessProfile.expectFieldValue('businessName', 'Lokale Firma')
 })
+
+test.describe('before scripts run', () => {
+  test.use({ javaScriptEnabled: false })
+
+  test('shows a skeleton of the invoice editor and announces that it is loading', async ({
+    harness,
+    invoice,
+  }) => {
+    await harness.open('/invoice')
+    await invoice.expectLoadingSkeleton()
+  })
+})

@@ -317,3 +317,23 @@ test.describe('invoice archive', () => {
     await invoiceArchive.expectListed('2026-040', '2026-041')
   })
 })
+
+test.describe('invoice archive before scripts run', () => {
+  test.use({ javaScriptEnabled: false })
+
+  test('shows a skeleton in place of the list and announces that it is loading', async ({
+    harness,
+    invoiceArchive,
+  }) => {
+    await harness.open('/invoices')
+    await invoiceArchive.expectListLoadingSkeleton()
+  })
+
+  test('shows a detail skeleton that names no invoice and announces that it is loading', async ({
+    harness,
+    invoiceArchive,
+  }) => {
+    await harness.open('/invoices/2026-001')
+    await invoiceArchive.expectDetailLoadingSkeleton()
+  })
+})

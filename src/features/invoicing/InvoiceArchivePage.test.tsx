@@ -5,7 +5,9 @@ import { cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import InvoiceArchivePage from './invoice-archive-page-composition'
-import InvoiceDetailPageComposition from './invoice-detail-page-composition'
+import InvoiceDetailPageComposition, {
+  InvoiceDetailPending,
+} from './invoice-detail-page-composition'
 import { createBusinessProfileRepository } from './business-profile-repository'
 import {
   invoiceDraftStore,
@@ -84,6 +86,15 @@ afterEach(() => {
 })
 
 describe('invoice archive list', () => {
+  it('announces the loading archive while showing a skeleton in place of the list', async () => {
+    await seedArchive()
+    const archive = new InvoiceArchiveRobot(userEvent.setup())
+    await renderAtRoute('/invoices', InvoiceArchivePage)
+
+    archive.expectListLoading()
+    await archive.expectListedInOrder(['2026-002', '2026-001'])
+  })
+
   it('lists the latest version of each invoice sorted by last activity', async () => {
     const archive = new InvoiceArchiveRobot(userEvent.setup())
     const { expected } = createInvoiceScenario()
@@ -195,6 +206,25 @@ describe('invoice archive list', () => {
 })
 
 describe('invoice detail', () => {
+  it('announces the loading invoice while showing a skeleton under its number', async () => {
+    await seedArchive()
+    const archive = new InvoiceArchiveRobot(userEvent.setup())
+    await renderAtRoute('/invoices/2026-001', () => (
+      <InvoiceDetailPageComposition number="2026-001" />
+    ))
+
+    archive.expectDetailLoading('Rechnung 2026-001')
+    await archive.expectVersions([2, 1])
+  })
+
+  it('shows the prepared pending page as a skeleton that names no invoice', async () => {
+    const archive = new InvoiceArchiveRobot(userEvent.setup())
+    await renderAtRoute('/invoices/2026-001', InvoiceDetailPending)
+
+    archive.expectDetailLoading('Rechnung')
+    archive.expectBackToArchiveLink()
+  })
+
   it('shows every version newest-first with hash and profile name, and downloads a version', async () => {
     const { id } =
       await createBusinessProfileRepository(localStorage).saveProfile(profile)

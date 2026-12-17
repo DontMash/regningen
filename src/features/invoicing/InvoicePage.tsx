@@ -41,6 +41,7 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Skeleton } from '@/components/ui/skeleton'
 import {
   FormErrorSlot,
   FormInput,
@@ -61,6 +62,7 @@ import {
   invoicePositionDraftStore,
 } from './invoice-draft-store'
 import { invoiceEditorState } from './invoice-editor-composition'
+import { FormCardSkeleton, LoadingPlaceholder } from './LoadingPlaceholder'
 import * as m from '@/paraglide/messages'
 import { getLocale } from '@/paraglide/runtime'
 import type { Locale } from '@/paraglide/runtime'
@@ -382,6 +384,46 @@ function InvoiceDateField({
   )
 }
 
+/** Heading, the details, recipient and positions cards, and the summary sidebar, roughly. */
+function InvoiceEditorSkeleton() {
+  return (
+    <LoadingPlaceholder
+      label={m.invoice_loading()}
+      className="mx-auto w-full max-w-7xl px-4 py-8 lg:py-12"
+    >
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-9 w-64" />
+              <Skeleton className="h-5 w-80 max-w-full" />
+            </div>
+            <Skeleton className="h-9 w-40" />
+          </div>
+          <FormCardSkeleton fields={4} />
+          <FormCardSkeleton fields={6} />
+          <FormCardSkeleton fields={2} />
+        </div>
+        <div className="hidden lg:block">
+          <Card>
+            <CardHeader className="flex flex-col gap-2">
+              <Skeleton className="h-6 w-32" />
+              <Skeleton className="h-4 w-40" />
+            </CardHeader>
+            <CardContent className="flex flex-col gap-3">
+              <Skeleton className="h-5 w-full" />
+              <Skeleton className="h-5 w-full" />
+              <Skeleton className="h-5 w-full" />
+              <Skeleton className="mt-3 h-9 w-full" />
+              <Skeleton className="h-9 w-full" />
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </LoadingPlaceholder>
+  )
+}
+
 type InvoiceGenerationDependencies = {
   generation: InvoiceGeneration
   downloadPdf: InvoicePdfDownload
@@ -424,15 +466,8 @@ function InvoicePage({
     !draftInitialized ||
     profileQuery.isPending ||
     nextNumberQuery.isPending
-  ) {
-    return (
-      <div className="mx-auto max-w-4xl px-4 py-12">
-        <p className="text-center" aria-live="polite">
-          {m.invoice_loading()}
-        </p>
-      </div>
-    )
-  }
+  )
+    return <InvoiceEditorSkeleton />
 
   if (profileQuery.isError) {
     return (

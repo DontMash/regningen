@@ -22,9 +22,11 @@ import {
 } from '@/components/ui/card'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/skeleton'
 import * as m from '@/paraglide/messages'
 import type { BusinessProfileDraft } from './validation-contract'
 import { useBusinessProfile, useProfileEditor } from './business-profile-query'
+import { FormCardSkeleton, LoadingPlaceholder } from './LoadingPlaceholder'
 import {
   IconDeviceFloppy,
   IconDownload,
@@ -52,18 +54,37 @@ function ProfileInput({
   )
 }
 
+/** Heading, the issuer details form and the backup card, roughly. */
+function BusinessProfileSkeleton() {
+  return (
+    <LoadingPlaceholder label={m.profile_loading()}>
+      <div className="flex min-w-0 flex-col gap-6">
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-8 w-56" />
+          <Skeleton className="h-5 w-full max-w-xl" />
+        </div>
+        <FormCardSkeleton fields={8} />
+        <Card>
+          <CardHeader className="flex flex-col gap-2">
+            <Skeleton className="h-6 w-40" />
+            <Skeleton className="h-4 w-full max-w-sm" />
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-4">
+            <Skeleton className="h-9 w-44" />
+            <Skeleton className="h-9 w-full max-w-sm" />
+          </CardContent>
+        </Card>
+      </div>
+    </LoadingPlaceholder>
+  )
+}
+
 export default function BusinessProfilePage() {
   const [mounted, setMounted] = useState(false)
   useEffect(() => setMounted(true), [])
   const profileQuery = useBusinessProfile()
 
-  if (!mounted || profileQuery.isPending) {
-    return (
-      <div className="py-6" aria-live="polite">
-        {m.profile_loading()}
-      </div>
-    )
-  }
+  if (!mounted || profileQuery.isPending) return <BusinessProfileSkeleton />
 
   if (profileQuery.isError && profileQuery.data === undefined) {
     return (
