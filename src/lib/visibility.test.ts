@@ -120,6 +120,8 @@ describe('website visibility', () => {
       '/en/settings',
       '/de/einstellungen/profil',
       '/en/settings/profile',
+      '/de/einstellungen/rechnungen',
+      '/en/settings/invoices',
     ]) {
       const page = visible.head(path)
       expect(page.meta).toContainEqual({

@@ -63,4 +63,17 @@ export const applicationVisibilityExamples = [
     description:
       'Save business details in this browser and export or import your saved profile.',
   },
+  {
+    path: '/de/einstellungen/rechnungen',
+    language: 'de',
+    title: 'Rechnungseinstellungen – regningen',
+    description:
+      'Rechnungssprache festlegen sowie alle Rechnungen exportieren und importieren.',
+  },
+  {
+    path: '/en/settings/invoices',
+    language: 'en',
+    title: 'Invoice settings – regningen',
+    description: 'Set the invoice language and export or import all invoices.',
+  },
 ]

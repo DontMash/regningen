@@ -2,6 +2,7 @@ import { landingVisibility } from '@/features/landing/visibility'
 import { invoiceVisibility } from '@/features/invoicing/invoice-visibility'
 import { invoiceArchiveVisibility } from '@/features/invoicing/invoice-archive-visibility'
 import { profileVisibility } from '@/features/invoicing/profile-visibility'
+import { invoiceSettingsVisibility } from '@/features/invoicing/invoice-settings-visibility'
 import {
   licensesVisibility,
   settingsVisibility,
@@ -19,6 +20,7 @@ export const pageDeclarations = [
   invoiceArchiveVisibility,
   settingsVisibility,
   profileVisibility,
+  invoiceSettingsVisibility,
   licensesVisibility,
 ]
 
@@ -51,6 +53,10 @@ function translatedDeclaration(
     '/settings/licenses': () => ({
       title: m.meta_licenses_title({}, options),
       description: m.meta_licenses_description({}, options),
+    }),
+    '/settings/invoices': () => ({
+      title: m.meta_invoice_settings_title({}, options),
+      description: m.meta_invoice_settings_description({}, options),
     }),
     '/settings/profile': () => ({
       title: m.meta_profile_title({}, options),

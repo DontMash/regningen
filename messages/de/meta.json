@@ -7,6 +7,8 @@
   "meta_invoice_description": "Empfänger und Rechnungspositionen erfassen und eine Rechnung als PDF herunterladen.",
   "meta_profile_title": "Unternehmensprofil – regningen",
   "meta_profile_description": "Unternehmensdaten in diesem Browser speichern sowie das gespeicherte Profil exportieren und importieren.",
+  "meta_invoice_settings_title": "Rechnungseinstellungen – regningen",
+  "meta_invoice_settings_description": "Rechnungssprache festlegen sowie alle Rechnungen exportieren und importieren.",
   "meta_licenses_title": "Lizenz – regningen",
   "meta_licenses_description": "Die vollständige AGPL-3.0-only-Projektlizenz von regningen lesen.",
   "meta_settings_title": "Einstellungen – regningen",
@@ -17,6 +19,6 @@
   "meta_feature_positions": "Bis zu 16 Positionen mit positiven Bruttobeträgen in Euro; ein Umsatzsteuersatz von 7 % oder 19 % pro Rechnung",
   "meta_feature_pdf": "PDF im Browser erstellen und herunterladen; eine A4-Seite mit begrenztem Platz",
   "meta_feature_draft": "Temporären Rechnungsentwurf für die Sitzung in diesem Tab behalten; kein Rechnungsarchiv",
-  "meta_feature_backup": "Gespeichertes Unternehmensprofil als unverschlüsselte JSON-Datei exportieren und importieren; nach Import speichern",
+  "meta_feature_backup": "Gespeichertes Unternehmensprofil, Rechnungsarchiv oder eine vollständige Sicherung als unverschlüsselte JSON-Dateien exportieren und importieren; Importe fügen nur hinzu",
   "meta_feature_offline": "Optional installieren und nach erster Online-Vorbereitung und „Offline bereit“ offline nutzen"
 }

@@ -8,17 +8,8 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import * as m from '@/paraglide/messages'
-import {
-  LanguageSelect,
-  InvoiceLanguageSelect,
-} from '@/components/LanguageSelect'
-import {
-  Field,
-  FieldGroup,
-  FieldLabel,
-  FieldDescription,
-  FieldTitle,
-} from '@/components/ui/field'
+import { LanguageSelect } from '@/components/LanguageSelect'
+import { Field, FieldLabel, FieldTitle } from '@/components/ui/field'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import {
   isThemeMode,
@@ -40,7 +31,9 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { NotificationControl } from '@/features/pwa/PwaControls'
+import { BackupCard } from '@/features/invoicing/BackupCard'
 import { resetApplication } from './application-reset'
+import { useFullBackup } from './full-backup-composition'
 
 export default function GeneralSettingsPage() {
   const mode = useSelector(themeStore.store, (state) => state.mode)
@@ -49,6 +42,7 @@ export default function GeneralSettingsPage() {
   const [resetting, setResetting] = useState(false)
   const [resetError, setResetError] = useState<string | null>(null)
   const cancelRef = useRef<HTMLButtonElement>(null)
+  const fullBackup = useFullBackup()
 
   // The header may restore the theme before this SSR-rendered route hydrates.
   useEffect(() => setIsHydrated(true), [])
@@ -84,23 +78,12 @@ export default function GeneralSettingsPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="interface-language">
-                {m.common_interface_language()}
-              </FieldLabel>
-              <LanguageSelect id="interface-language" />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="invoice-language">
-                {m.common_invoice_language()}
-              </FieldLabel>
-              <InvoiceLanguageSelect id="invoice-language" />
-              <FieldDescription>
-                {m.settings_invoice_language_hint()}
-              </FieldDescription>
-            </Field>
-          </FieldGroup>
+          <Field>
+            <FieldLabel htmlFor="interface-language">
+              {m.common_interface_language()}
+            </FieldLabel>
+            <LanguageSelect id="interface-language" />
+          </Field>
         </CardContent>
       </Card>
       <Card>
@@ -142,6 +125,14 @@ export default function GeneralSettingsPage() {
           <NotificationControl />
         </CardContent>
       </Card>
+      <BackupCard
+        controls={fullBackup}
+        title={m.settings_backup_title()}
+        description={m.settings_backup_description()}
+        exportLabel={m.settings_backup_export()}
+        importLabel={m.settings_backup_import()}
+        exportDisabled={!isHydrated}
+      />
       <Separator />
       <Card>
         <CardHeader>

@@ -78,6 +78,22 @@ export class BusinessProfileRobot {
     )
   }
 
+  /** The replacement prompt names what changes, what stays and the risk before anything is replaced. */
+  async expectReplacementConsequences() {
+    const dialog = await screen.findByRole('alertdialog', {
+      name: 'Unternehmensprofil ersetzen?',
+    })
+    expect(dialog).toHaveTextContent(
+      'Die aktuellen Formulareingaben werden durch die Sicherung ersetzt.',
+    )
+    expect(dialog).toHaveTextContent(
+      'Das gespeicherte Unternehmensprofil, bis Profil speichern gewählt wird.',
+    )
+    expect(dialog).toHaveTextContent(
+      'Die Datei stammt von außerhalb dieses Browsers und ist unverschlüsselt.',
+    )
+  }
+
   async cancelImport() {
     const dialog = await screen.findByRole('alertdialog', {
       name: 'Unternehmensprofil ersetzen?',

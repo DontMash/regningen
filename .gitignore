@@ -18,3 +18,4 @@ __unconfig*
 todos.json
 .scratch
 .vitals
+.claude/worktrees

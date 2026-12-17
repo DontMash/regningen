@@ -28,13 +28,13 @@ test('the header language switch retains the logical page, query and fragment at
     /\/en\/settings\?source=language-test#preferences$/,
   )
   await language.expectInterfaceLanguage('en')
-  await language.expectPreferences('en', 'auto')
+  await language.expectInterfaceLanguagePreference('en')
   await language.changeInterfaceLanguageInSettings('de')
   await expect(page).toHaveURL(
     /\/de\/einstellungen\?source=language-test#preferences$/,
   )
   await language.expectInterfaceLanguage('de')
-  await language.expectPreferences('de', 'auto')
+  await language.expectInterfaceLanguagePreference('de')
 })
 
 test('English introduction entry retains English for first-time setup and configured invoicing', async ({
@@ -71,6 +71,7 @@ test('fixed Invoice Language persists across UI switches and returning to automa
   appShell,
   invoice,
   artifacts,
+  settings,
 }) => {
   // Three PDF generations with downloaded-file parsing exceed the default timeout on loaded CI runners.
   test.setTimeout(120_000)
@@ -87,12 +88,17 @@ test('fixed Invoice Language persists across UI switches and returning to automa
   await language.expectNoInvoiceLanguageControl()
 
   await appShell.navigateToSettings()
-  await language.expectPreferences('de', 'auto')
+  await language.expectInterfaceLanguagePreference('de')
+  await language.expectNoInvoiceLanguageControl()
+  await settings.openInvoices()
+  await settings.expectInvoicesPage()
+  await language.expectInvoiceLanguagePreference('de', 'auto')
   await language.chooseInvoiceLanguage('en')
   await language.changeInterfaceLanguage('en')
   await language.expectInterfaceLanguage('en')
   await harness.reload()
-  await language.expectPreferences('en', 'en')
+  await settings.expectInvoicesPage('en')
+  await language.expectInvoiceLanguagePreference('en', 'en')
   await language.chooseInvoiceLanguage('de')
   await harness.open('/en/invoice')
   await invoice.expectReady('en')
@@ -115,12 +121,12 @@ test('fixed Invoice Language persists across UI switches and returning to automa
     expect(germanPdf.text).toContain(text)
   await invoice.expectPdfCreated()
 
-  await harness.open('/en/settings')
+  await harness.open('/en/settings/invoices')
   await language.chooseInvoiceLanguage('en')
   await language.changeInterfaceLanguage('de')
   await language.expectInterfaceLanguage('de')
   await harness.reload()
-  await language.expectPreferences('de', 'en')
+  await language.expectInvoiceLanguagePreference('de', 'en')
   await harness.open('/de/rechnung')
   await invoice.expectReady()
   await invoice.enterInvoice(scenario.input)
@@ -153,8 +159,9 @@ test('fixed Invoice Language persists across UI switches and returning to automa
   await invoice.expectPdfCreated()
 
   await appShell.navigateToSettings()
+  await settings.openInvoices()
   await language.chooseInvoiceLanguage('auto')
-  await language.expectPreferences('de', 'auto')
+  await language.expectInvoiceLanguagePreference('de', 'auto')
   await appShell.navigateToInvoice()
   await invoice.expectReady()
   await invoice.enterInvoice(scenario.input)

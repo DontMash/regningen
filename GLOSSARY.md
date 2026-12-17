@@ -47,6 +47,20 @@ _Avoid_: Sent (whether the recipient received it is not tracked), finalised
 The soft-deleted state of an archived Invoice, kept separately from the active archive and restorable until it is deleted permanently. A soft-deleted Invoice keeps its number reserved.
 _Avoid_: Deletion (permanent removal), recycle bin (a different platform concept)
 
+**Backup**:
+A restorable file of the user's data, created by exporting and applied by importing. There are three kinds: **Business Profile Backup**, **Invoice Archive Backup** and **Full Backup**.
+_Avoid_: Export (as a noun), data download
+
+**Business Profile Backup**:
+A **Backup** of the current **Business Profile** only, without its **Business Profile Versions**.
+
+**Invoice Archive Backup**:
+A **Backup** of every archived **Invoice**, including those in the **Trash**, with all their **Invoice Versions** and the **Business Profile Versions** they refer to. Importing it never replaces or changes a local **Invoice**: an imported Invoice whose number already exists locally is skipped.
+
+**Full Backup**:
+A **Backup** combining a **Business Profile Backup**, an **Invoice Archive Backup**, all **Business Profile Versions** and the preferences: everything a reset deletes except the **Invoice Draft**. Importing it merges each part; it never replaces local data as a whole.
+_Avoid_: Data export, takeout
+
 **Recipient**:
 The person or organization to whom an invoice is addressed.
 _Avoid_: Business (when referring to the issuer)

@@ -23,19 +23,20 @@ export class LanguageRobot {
     ).toBeVisible()
   }
 
-  async expectPreferences(
+  async expectInterfaceLanguagePreference(locale: 'de' | 'en') {
+    await expect(
+      this.page.getByRole('combobox', {
+        name: locale === 'de' ? 'Oberflächensprache' : 'Interface language',
+        exact: true,
+      }),
+    ).toContainText(locale === 'de' ? 'Deutsch' : 'English')
+  }
+
+  /** The Invoice Language control lives on the invoice settings page. */
+  async expectInvoiceLanguagePreference(
     interfaceLanguage: 'de' | 'en',
     invoiceLanguage: 'auto' | 'de' | 'en',
   ) {
-    await expect(
-      this.page.getByRole('combobox', {
-        name:
-          interfaceLanguage === 'de'
-            ? 'Oberflächensprache'
-            : 'Interface language',
-        exact: true,
-      }),
-    ).toContainText(interfaceLanguage === 'de' ? 'Deutsch' : 'English')
     await expect(
       this.page.getByRole('combobox', {
         name:

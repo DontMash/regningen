@@ -23,6 +23,7 @@ import {
 } from '../../../tests/support/vitest/business-profile'
 import { createBusinessProfileScenario } from '../../../tests/scenarios/business-profile'
 import { createBrowserBusinessProfileRepository } from '@/features/invoicing/business-profile-repository'
+import { interceptBackupDownloads } from '../../../tests/support/vitest/backup-downloads'
 
 beforeEach(() => {
   setLocale('de', { reload: false })
@@ -119,34 +120,7 @@ it('reports an incomplete reset without losing the settings page and permits ret
   )
 })
 
-it('retains a fixed Invoice Language across remounts and can restore automatic following', async () => {
-  const user = userEvent.setup()
-  const settings = () =>
-    render(
-      <PwaProvider>
-        <GeneralSettingsPage />
-      </PwaProvider>,
-    )
-  settings()
-  const invoiceLanguage = () =>
-    screen.getByRole('combobox', { name: 'Rechnungssprache' })
-  expect(invoiceLanguage()).toHaveTextContent('Oberflächensprache folgen')
-  await user.click(invoiceLanguage())
-  await user.click(await screen.findByRole('option', { name: 'English' }))
-  expect(invoiceLanguage()).toHaveTextContent('English')
-  cleanup()
-  settings()
-  await waitFor(() => expect(invoiceLanguage()).toHaveTextContent('English'))
-  await user.click(invoiceLanguage())
-  await user.click(
-    await screen.findByRole('option', {
-      name: 'Oberflächensprache folgen',
-    }),
-  )
-  expect(invoiceLanguage()).toHaveTextContent('Oberflächensprache folgen')
-})
-
-it('presents General Settings and both language choices in English', async () => {
+it('presents General Settings in English and leaves the Invoice Language to the invoice settings', async () => {
   setLocale('en', { reload: false })
   render(
     <PwaProvider>
@@ -160,8 +134,8 @@ it('presents General Settings and both language choices in English', async () =>
     screen.getByRole('combobox', { name: 'Interface language' }),
   ).toHaveTextContent('English')
   expect(
-    screen.getByRole('combobox', { name: 'Invoice language' }),
-  ).toHaveTextContent('Follow interface language')
+    screen.queryByRole('combobox', { name: 'Invoice language' }),
+  ).not.toBeInTheDocument()
 })
 
 for (const locale of ['de', 'en'] as const) {
@@ -286,4 +260,60 @@ it('applies and persists explicit appearance choices and can return to System mo
   )
   expect(window.localStorage.getItem('theme')).toBe('auto')
   expect(document.documentElement).toHaveAttribute('data-theme', 'light')
+})
+
+it('imports a Full Backup after reviewing its changes, keeping the local Business Profile', async () => {
+  const user = userEvent.setup()
+  const downloads = interceptBackupDownloads()
+  saveBusinessProfile(createBusinessProfileScenario({ businessName: 'Quelle' }))
+  window.localStorage.setItem('theme', 'dark')
+  const view = render(
+    <Toaster>
+      <PwaProvider>
+        <GeneralSettingsPage />
+      </PwaProvider>
+    </Toaster>,
+  )
+  await user.click(
+    await screen.findByRole('button', {
+      name: 'Vollständige Sicherung exportieren',
+    }),
+  )
+  expect(downloads.names()).toEqual([
+    expect.stringMatching(/^regningen-daten-\d{4}-\d{2}-\d{2}\.json$/),
+  ])
+  const backup = await downloads.asFile()
+  view.unmount()
+
+  window.localStorage.clear()
+  const local = createBusinessProfileScenario({ businessName: 'Hier aktuell' })
+  // Saved here, so it is a different Business Profile Version than the backup's.
+  await createBrowserBusinessProfileRepository().saveProfile(local)
+  render(
+    <Toaster>
+      <PwaProvider>
+        <GeneralSettingsPage />
+      </PwaProvider>
+    </Toaster>,
+  )
+  await user.upload(
+    await screen.findByLabelText('Vollständige Sicherung importieren'),
+    backup,
+  )
+  const dialog = await screen.findByRole('alertdialog')
+  expect(dialog).toHaveTextContent(
+    'Ihr aktuelles Unternehmensprofil bleibt erhalten',
+  )
+  expect(dialog).toHaveTextContent('Darstellung')
+  expect(dialog).not.toHaveTextContent('Oberflächensprache')
+  await user.click(within(dialog).getByRole('button', { name: 'Importieren' }))
+
+  expect(await screen.findByText('Sicherung importiert')).toBeInTheDocument()
+  expect(themeStore.store.state.mode).toBe('dark')
+  expect(window.localStorage.getItem('theme')).toBe('dark')
+  expect(
+    await createBrowserBusinessProfileRepository()
+      .loadProfile()
+      .then(profileDraftOf),
+  ).toEqual(local)
 })

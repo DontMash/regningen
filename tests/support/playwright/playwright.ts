@@ -82,7 +82,9 @@ export const test = base.extend<TestFixtures>({
     await use(new SettingsRobot(page))
   },
   harness: async ({ page, context }, use) => {
-    await use(new BrowserControls(page, context))
+    const harness = new BrowserControls(page, context)
+    await use(harness)
+    await harness.closeSeparateBrowsers()
   },
   artifacts: async ({ page }, use) => {
     await use(new ArtifactSupport(page))

@@ -621,3 +621,55 @@ test.describe('before scripts run', () => {
     await businessProfile.expectLoadingSkeleton()
   })
 })
+
+test('moves the Business Profile and preferences into a separate browser with a Full Backup and continues in the imported language', async ({
+  harness,
+  releaseNotes,
+  businessProfile,
+  appShell,
+  settings,
+  language,
+  artifacts,
+  robotsForPage,
+}) => {
+  const profile = createBusinessProfileScenario({ businessName: 'Gesichert' })
+  await harness.open('/settings/profile')
+  await releaseNotes.acknowledgeReleaseNotes()
+  await businessProfile.configureBusinessProfile(profile)
+  await appShell.navigateToSettings()
+  await settings.selectAppearance('Dunkel')
+  await language.changeInterfaceLanguageInSettings('en')
+  await settings.expectGeneralPage('en')
+  const exported = await artifacts.captureDownload(() =>
+    settings.requestFullBackupExport('en'),
+  )
+  expect(exported.suggestedFilename()).toMatch(
+    /^regningen-data-\d{4}-\d{2}-\d{2}\.json$/,
+  )
+  const contents = await artifacts.readText(exported)
+  expect(JSON.parse(contents)).toMatchObject({
+    format: 'regningen-full-backup',
+    businessProfile: { profile: { businessName: 'Gesichert' } },
+    preferences: { interfaceLanguage: 'en', theme: 'dark' },
+  })
+
+  const other = robotsForPage(
+    await harness.openSeparateBrowserPage('/settings'),
+  )
+  await other.releaseNotes.acknowledgeReleaseNotes()
+  await other.settings.importFullBackup({
+    name: exported.suggestedFilename(),
+    contents,
+  })
+  await other.settings.expectImportReview([
+    'Das Unternehmensprofil aus der Sicherung wird zum aktuellen Unternehmensprofil.',
+    'Oberflächensprache',
+    'Darstellung',
+  ])
+  await other.settings.confirmImport()
+  await other.settings.expectGeneralPage('en')
+  await other.settings.expectImported('en')
+  await other.settings.expectAppearance('Dark')
+  await other.settings.openProfile()
+  await other.businessProfile.expectFieldValue('businessName', 'Gesichert')
+})

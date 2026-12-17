@@ -85,13 +85,15 @@ test.describe('invoice archive', () => {
     invoiceArchive,
     language,
     artifacts,
+    settings,
   }) => {
     await appShell.navigateToInvoice()
     await createInvoice(invoice, { number: '2026-020' })
 
     await appShell.navigateToSettings()
+    await settings.openInvoices()
     await language.chooseInvoiceLanguage('en')
-    await language.expectPreferences('de', 'en')
+    await language.expectInvoiceLanguagePreference('de', 'en')
 
     await invoiceArchive.openArchive()
     const download = await artifacts.captureDownload(() =>
@@ -315,6 +317,121 @@ test.describe('invoice archive', () => {
 
     await invoiceArchive.openArchive()
     await invoiceArchive.expectListed('2026-040', '2026-041')
+  })
+
+  test('restores the archive with its versions, Issued state and Trash from an Invoice Archive Backup after a reset', async ({
+    appShell,
+    invoice,
+    invoiceArchive,
+    artifacts,
+    settings,
+    releaseNotes,
+  }) => {
+    await appShell.navigateToInvoice()
+    await createInvoice(invoice, { number: '2026-001' })
+    await createInvoice(invoice, { number: '2026-002' })
+    await invoiceArchive.openArchive()
+    await invoiceArchive.softDelete('2026-002')
+
+    await appShell.navigateToSettings()
+    await settings.openInvoices()
+    const exported = await artifacts.captureDownload(() =>
+      settings.requestInvoiceExport(),
+    )
+    expect(exported.suggestedFilename()).toMatch(
+      /^regningen-rechnungen-\d{4}-\d{2}-\d{2}\.json$/,
+    )
+    const contents = await artifacts.readText(exported)
+    const backup = JSON.parse(contents) as {
+      format: string
+      invoices: { number: string; deletedAt?: string }[]
+    }
+    expect(backup.format).toBe('regningen-invoice-archive')
+    expect(
+      backup.invoices.map((record) => [
+        record.number,
+        record.deletedAt != null,
+      ]),
+    ).toEqual([
+      ['2026-001', false],
+      ['2026-002', true],
+    ])
+
+    await appShell.navigateToSettings()
+    await settings.requestReset()
+    await settings.confirmReset()
+    await releaseNotes.acknowledgeReleaseNotes()
+    await invoiceArchive.openArchive()
+    await invoiceArchive.expectEmptyActive()
+
+    await appShell.navigateToSettings()
+    await settings.openInvoices()
+    await settings.importInvoices({
+      name: exported.suggestedFilename(),
+      contents,
+    })
+    await settings.expectImportReview([
+      'Rechnungen: 2 (davon im Papierkorb: 1)',
+      'Versionen des Unternehmensprofils: 1',
+    ])
+    await settings.confirmImport()
+    await settings.expectInvoicesImported(2, 0)
+    await invoiceArchive.openArchive()
+    await invoiceArchive.expectListed('2026-001')
+    await invoiceArchive.expectIssued('2026-001', true)
+    await invoiceArchive.switchToTrash()
+    await invoiceArchive.expectListed('2026-002')
+  })
+
+  test('imports an Invoice Archive Backup into a separate browser and skips a number that already exists there', async ({
+    appShell,
+    invoice,
+    artifacts,
+    harness,
+    robotsForPage,
+    settings,
+  }) => {
+    await appShell.navigateToInvoice()
+    await createInvoice(invoice, { number: '2026-001' })
+    await createInvoice(invoice, { number: '2026-002' })
+    await appShell.navigateToSettings()
+    await settings.openInvoices()
+    const exported = await artifacts.captureDownload(() =>
+      settings.requestInvoiceExport(),
+    )
+    const contents = await artifacts.readText(exported)
+
+    const other = robotsForPage(
+      await harness.openSeparateBrowserPage('/settings/profile'),
+    )
+    await other.releaseNotes.acknowledgeReleaseNotes()
+    await other.businessProfile.configureBusinessProfile(
+      createBusinessProfileScenario({ businessName: 'Anderer Browser' }),
+    )
+    await other.appShell.navigateToInvoice()
+    await createInvoice(other.invoice, {
+      number: '2026-001',
+      subject: 'Im anderen Browser',
+    })
+    await other.invoiceArchive.openArchive()
+    await other.invoiceArchive.expectListed('2026-001')
+    await other.appShell.navigateToSettings()
+    await other.settings.openInvoices()
+    await other.settings.importInvoices({
+      name: exported.suggestedFilename(),
+      contents,
+    })
+    await other.settings.expectImportReview([
+      'Rechnungen: 1 (davon im Papierkorb: 0)',
+      'Diese Rechnungsnummern existieren hier bereits und werden nicht importiert: 2026-001',
+    ])
+    await other.settings.confirmImport()
+    await other.settings.expectInvoicesImported(1, 1)
+    await other.invoiceArchive.openArchive()
+    await other.invoiceArchive.expectListed('2026-001', '2026-002')
+    await other.invoiceArchive.openDetail('2026-001')
+    await other.invoiceArchive.expectVersions(1)
+    await other.invoiceArchive.expectText('Im anderen Browser')
   })
 })
 

@@ -40,6 +40,19 @@ export default function SettingsLayout() {
               {m.settings_profile()}
             </Link>
             <Link
+              to="/settings/invoices"
+              activeProps={{
+                'aria-current': 'page',
+                className: buttonVariants({ variant: 'secondary' }),
+              }}
+              inactiveProps={{
+                className: buttonVariants({ variant: 'ghost' }),
+              }}
+              className="justify-start"
+            >
+              {m.settings_invoices()}
+            </Link>
+            <Link
               to="/settings/licenses"
               activeProps={{
                 'aria-current': 'page',
