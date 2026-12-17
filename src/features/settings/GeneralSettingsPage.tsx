@@ -40,7 +40,9 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { NotificationControl } from '@/features/pwa/PwaControls'
+import { BackupCard } from '@/features/invoicing/BackupCard'
 import { resetApplication } from './application-reset'
+import { useFullBackup } from './full-backup'
 
 export default function GeneralSettingsPage() {
   const mode = useSelector(themeStore.store, (state) => state.mode)
@@ -49,6 +51,7 @@ export default function GeneralSettingsPage() {
   const [resetting, setResetting] = useState(false)
   const [resetError, setResetError] = useState<string | null>(null)
   const cancelRef = useRef<HTMLButtonElement>(null)
+  const fullBackup = useFullBackup()
 
   // The header may restore the theme before this SSR-rendered route hydrates.
   useEffect(() => setIsHydrated(true), [])
@@ -142,6 +145,14 @@ export default function GeneralSettingsPage() {
           <NotificationControl />
         </CardContent>
       </Card>
+      <BackupCard
+        controls={fullBackup}
+        title={m.settings_backup_title()}
+        description={m.settings_backup_description()}
+        exportLabel={m.settings_backup_export()}
+        importLabel={m.settings_backup_import()}
+        exportDisabled={!isHydrated}
+      />
       <Separator />
       <Card>
         <CardHeader>

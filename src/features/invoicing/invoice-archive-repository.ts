@@ -67,7 +67,8 @@ const invoiceVersionSchema = z
   })
   .strict()
 
-const invoiceRecordSchema = z
+/** Structural decoding of one archived Invoice record, shared with the Invoice Archive Backup. */
+export const invoiceRecordSchema = z
   .object({
     number: z.string(),
     versions: z.array(invoiceVersionSchema),

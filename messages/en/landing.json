@@ -55,10 +55,10 @@
   "landing_invoice_draft": "Invoice draft",
   "landing_position": "Position",
   "landing_draft_caption": "Example of work in progress, not an invoice history",
-  "landing_backup_title": "Back up your business profile",
+  "landing_backup_title": "Back up your data",
   "landing_backup_description": "Export your last saved business profile as a JSON file to back it up or transfer it to another browser. After importing, save the profile in the open form.",
   "landing_backup_security": "The file is unencrypted and contains sensitive business, contact, tax and payment details. Store it securely.",
-  "landing_backup_limits": "The backup does not include unsaved changes, drafts, PDFs or settings.",
+  "landing_backup_limits": "The profile backup does not include unsaved changes, drafts, PDFs or settings.",
   "landing_backup_contents": "Included in the profile backup",
   "landing_business": "Business",
   "landing_tax_details": "Tax details",
@@ -71,5 +71,6 @@
   "landing_offline_step_wait": "Wait for offline preparation to finish.",
   "landing_offline_step_work": "Continue working in the prepared browser without a connection.",
   "landing_start_title": "Your next invoice starts here.",
-  "landing_start_description": "Start with your business profile. If a complete profile is already saved, you will go straight to the invoice."
+  "landing_start_description": "Start with your business profile. If a complete profile is already saved, you will go straight to the invoice.",
+  "landing_backup_more": "Back up all invoices, including the trash and every version, on the invoice archive page. A full backup in the settings adds the business profile with its history and your preferences; only the invoice draft is left out. Importing these backups only adds data: invoices whose number already exists here are skipped."
 }

@@ -335,4 +335,52 @@ export class SettingsRobot {
         .getByRole('button', { name: mode, exact: true }),
     ).toHaveAttribute('aria-pressed', 'true')
   }
+
+  async requestFullBackupExport(locale: 'de' | 'en' = 'de') {
+    await this.page
+      .getByRole('button', {
+        name:
+          locale === 'de'
+            ? 'Vollständige Sicherung exportieren'
+            : 'Export full backup',
+        exact: true,
+      })
+      .click()
+  }
+
+  async importFullBackup(file: { name: string; contents: string }) {
+    await this.page
+      .getByLabel('Vollständige Sicherung importieren', { exact: true })
+      .setInputFiles({
+        name: file.name,
+        mimeType: 'application/json',
+        buffer: Buffer.from(file.contents),
+      })
+  }
+
+  /** The import confirmation names these consequences before anything is written. */
+  async expectImportReview(texts: string[]) {
+    const dialog = this.page.getByRole('alertdialog', {
+      name: 'Sicherung importieren?',
+      exact: true,
+    })
+    await expect(dialog).toBeVisible()
+    for (const text of texts) await expect(dialog).toContainText(text)
+  }
+
+  async confirmImport() {
+    await this.page
+      .getByRole('alertdialog', { name: 'Sicherung importieren?', exact: true })
+      .getByRole('button', { name: 'Importieren', exact: true })
+      .click()
+  }
+
+  async expectImported(locale: 'de' | 'en' = 'de') {
+    await expect(
+      this.page.getByText(
+        locale === 'de' ? 'Sicherung importiert' : 'Backup imported',
+        { exact: true },
+      ),
+    ).toBeVisible()
+  }
 }

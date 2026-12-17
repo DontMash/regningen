@@ -328,6 +328,7 @@ describe('business profile settings', () => {
     await businessProfile.importBackup(older.file)
     await businessProfile.confirmImport()
     await businessProfile.importBackup(newer.file)
+    await businessProfile.expectReplacementConsequences()
     await businessProfile.cancelImport()
     await businessProfile.expectImportStatus(
       'Import abgebrochen. Das Profil wurde nicht importiert.',

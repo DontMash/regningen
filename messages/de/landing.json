@@ -55,10 +55,10 @@
   "landing_invoice_draft": "Rechnungsentwurf",
   "landing_position": "Position",
   "landing_draft_caption": "Beispiel für einen Arbeitsstand, nicht für eine Rechnungshistorie",
-  "landing_backup_title": "Unternehmensprofil sichern",
+  "landing_backup_title": "Daten sichern",
   "landing_backup_description": "Exportieren Sie das zuletzt gespeicherte Unternehmensprofil als JSON-Datei. Damit können Sie es sichern oder in einen anderen Browser übertragen. Speichern Sie das Profil nach dem Import im geöffneten Formular.",
   "landing_backup_security": "Die Datei ist unverschlüsselt und enthält sensible Unternehmens-, Kontakt-, Steuer- und Zahlungsdaten. Bewahren Sie sie entsprechend sicher auf.",
-  "landing_backup_limits": "Die Sicherung enthält keine ungespeicherten Änderungen und keine Entwürfe, PDFs oder Einstellungen.",
+  "landing_backup_limits": "Die Profilsicherung enthält keine ungespeicherten Änderungen und keine Entwürfe, PDFs oder Einstellungen.",
   "landing_backup_contents": "In der Profilsicherung",
   "landing_business": "Unternehmen",
   "landing_tax_details": "Steuerdaten",
@@ -71,5 +71,6 @@
   "landing_offline_step_wait": "Warten, bis die Offline-Vorbereitung abgeschlossen ist.",
   "landing_offline_step_work": "Im vorbereiteten Browser auch ohne Verbindung weiterarbeiten.",
   "landing_start_title": "Ihre nächste Rechnung beginnt hier.",
-  "landing_start_description": "Starten Sie mit Ihrem Unternehmensprofil. Ist es schon vollständig gespeichert, geht es direkt zur Rechnung."
+  "landing_start_description": "Starten Sie mit Ihrem Unternehmensprofil. Ist es schon vollständig gespeichert, geht es direkt zur Rechnung.",
+  "landing_backup_more": "Alle Rechnungen einschließlich Papierkorb und aller Versionen sichern Sie auf der Seite des Rechnungsarchivs. Eine vollständige Sicherung in den Einstellungen enthält zusätzlich das Unternehmensprofil mit seiner Historie und Ihre Einstellungen; nur der Rechnungsentwurf fehlt. Ein Import dieser Sicherungen fügt nur hinzu: Rechnungen, deren Nummer hier schon existiert, werden übersprungen."
 }

@@ -17,6 +17,6 @@
   "meta_feature_positions": "Bis zu 16 Positionen mit positiven Bruttobeträgen in Euro; ein Umsatzsteuersatz von 7 % oder 19 % pro Rechnung",
   "meta_feature_pdf": "PDF im Browser erstellen und herunterladen; eine A4-Seite mit begrenztem Platz",
   "meta_feature_draft": "Temporären Rechnungsentwurf für die Sitzung in diesem Tab behalten; kein Rechnungsarchiv",
-  "meta_feature_backup": "Gespeichertes Unternehmensprofil als unverschlüsselte JSON-Datei exportieren und importieren; nach Import speichern",
+  "meta_feature_backup": "Gespeichertes Unternehmensprofil, Rechnungsarchiv oder eine vollständige Sicherung als unverschlüsselte JSON-Dateien exportieren und importieren; Importe fügen nur hinzu",
   "meta_feature_offline": "Optional installieren und nach erster Online-Vorbereitung und „Offline bereit“ offline nutzen"
 }

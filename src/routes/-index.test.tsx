@@ -57,7 +57,7 @@ describe('home route', () => {
       }),
     ).toHaveTextContent('not an archive')
     expect(
-      screen.getByRole('region', { name: 'Back up your business profile' }),
+      screen.getByRole('region', { name: 'Back up your data' }),
     ).toHaveTextContent('unencrypted')
     expect(
       screen.getByRole('region', { name: 'Install and work offline' }),
@@ -288,7 +288,7 @@ describe('home route', () => {
     expect(within(draft).getByText(/kein Archiv/)).toBeVisible()
 
     const backup = screen.getByRole('region', {
-      name: 'Unternehmensprofil sichern',
+      name: 'Daten sichern',
     })
     expect(within(backup).getByText(/zuletzt gespeicherte/)).toBeVisible()
     expect(within(backup).getByText(/unverschlüsselt/)).toBeVisible()

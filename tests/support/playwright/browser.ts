@@ -2,6 +2,7 @@ import type { BrowserContext, CDPSession, Page } from '@playwright/test'
 
 export class BrowserControls {
   private readonly frozenPages = new Map<Page, CDPSession>()
+  private readonly separateContexts: BrowserContext[] = []
 
   constructor(
     private readonly page: Page,
@@ -146,5 +147,23 @@ export class BrowserControls {
     const page = await this.context.newPage()
     if (path) await page.goto(path)
     return page
+  }
+
+  /** A page in a separate browser profile that shares no storage with this test's page. */
+  async openSeparateBrowserPage(path: string) {
+    const browser = this.context.browser()
+    if (!browser) throw new Error('A separate browser profile needs a browser.')
+    const context = await browser.newContext({
+      baseURL: new URL(this.page.url()).origin,
+      locale: 'de-DE',
+    })
+    this.separateContexts.push(context)
+    const page = await context.newPage()
+    await page.goto(path)
+    return page
+  }
+
+  async closeSeparateBrowsers() {
+    await Promise.all(this.separateContexts.map((context) => context.close()))
   }
 }

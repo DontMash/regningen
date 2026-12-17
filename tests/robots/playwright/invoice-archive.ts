@@ -270,4 +270,45 @@ export class InvoiceArchiveRobot {
           : `Diese Rechnung ist bereits als Version ${version} archiviert.`
     await expect(this.page.getByText(text)).toBeVisible()
   }
+
+  async requestInvoiceExport() {
+    await this.page
+      .getByRole('button', { name: 'Rechnungen exportieren', exact: true })
+      .click()
+  }
+
+  async importInvoices(file: { name: string; contents: string }) {
+    await this.page
+      .getByLabel('Rechnungen importieren', { exact: true })
+      .setInputFiles({
+        name: file.name,
+        mimeType: 'application/json',
+        buffer: Buffer.from(file.contents),
+      })
+  }
+
+  /** The import confirmation names these consequences before anything is written. */
+  async expectImportReview(texts: string[]) {
+    const dialog = this.page.getByRole('alertdialog', {
+      name: 'Sicherung importieren?',
+      exact: true,
+    })
+    await expect(dialog).toBeVisible()
+    for (const text of texts) await expect(dialog).toContainText(text)
+  }
+
+  async confirmImport() {
+    await this.page
+      .getByRole('alertdialog', { name: 'Sicherung importieren?', exact: true })
+      .getByRole('button', { name: 'Importieren', exact: true })
+      .click()
+  }
+
+  async expectImported(added: number, skipped: number) {
+    await expect(
+      this.page.getByText(
+        `Rechnungen hinzugefügt: ${added}. Übersprungen: ${skipped}.`,
+      ),
+    ).toBeVisible()
+  }
 }

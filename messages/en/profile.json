@@ -49,7 +49,6 @@
   "profile_deleted_draft_retained": "Invoice inputs are retained in this tab.",
   "profile_delete_failed": "The profile could not be deleted from this browser.",
   "profile_replace_confirmation_title": "Replace Business Profile?",
-  "profile_replace_confirmation_description": "The imported backup replaces the current form inputs. The saved profile changes only when Save profile is selected.",
   "profile_replace": "Replace profile",
   "profile_delete_confirmation_title": "Delete Business Profile?",
   "profile_delete_confirmation_description": "The saved profile and current form inputs will be deleted. Invoice inputs, settings and downloaded PDFs will be retained.",
@@ -75,5 +74,8 @@
   "profile_browser_only": "Business Profiles are available only in the browser.",
   "form_maximum_characters": "Maximum {limit} characters.",
   "form_alternative_requirement": "at least one value required",
-  "profile_field_lengths_note": "Text fields have individual maximum lengths."
+  "profile_field_lengths_note": "Text fields have individual maximum lengths.",
+  "profile_replace_changed_inputs": "The current form inputs are replaced by the backup.",
+  "profile_replace_not_changed": "Not changed",
+  "profile_replace_saved_kept": "The saved business profile, until Save profile is selected."
 }

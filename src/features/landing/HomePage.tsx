@@ -410,6 +410,9 @@ export default function HomePage() {
           <p className="text-sm leading-relaxed text-muted-foreground">
             {m.landing_backup_limits()}
           </p>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            {m.landing_backup_more()}
+          </p>
         </div>
         <div className="flex min-w-0 flex-col gap-5">
           <p className="text-sm text-muted-foreground">

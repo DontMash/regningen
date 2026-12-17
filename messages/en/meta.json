@@ -17,6 +17,6 @@
   "meta_feature_positions": "Up to 16 positions with positive gross amounts in euros; one VAT rate of 7% or 19% per invoice",
   "meta_feature_pdf": "Create and download a PDF in the browser; one A4 page with limited space",
   "meta_feature_draft": "Keep a temporary invoice draft for this tab's session; not an invoice archive",
-  "meta_feature_backup": "Export and import the saved business profile as an unencrypted JSON file; save after importing",
+  "meta_feature_backup": "Export and import the saved business profile, the invoice archive or a full backup as unencrypted JSON files; imports only add data",
   "meta_feature_offline": "Optionally install and use offline after initial online preparation and the Offline ready indication"
 }

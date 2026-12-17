@@ -9,8 +9,8 @@ import {
 } from '@/lib/application-reset-generation'
 
 export const BUSINESS_PROFILE_STORAGE_KEY = 'regningen.business-profile'
-const BACKUP_FORMAT = 'regningen-business-profile'
-const BACKUP_VERSION = 1
+export const BACKUP_FORMAT = 'regningen-business-profile'
+export const BACKUP_VERSION = 1
 
 export class InvalidBusinessProfileBackupError extends ProfileFailure {
   constructor(message: string, options?: ErrorOptions) {
@@ -51,7 +51,7 @@ const businessProfileDraftSchema = z
   })
   .strict()
 
-const backupSchema = z
+export const businessProfileBackupSchema = z
   .object({
     format: z.literal(BACKUP_FORMAT),
     version: z.literal(BACKUP_VERSION),
@@ -59,7 +59,8 @@ const backupSchema = z
   })
   .strict()
 
-const profileVersionSchema = z
+/** Structural decoding of one Business Profile Version, shared with the Backups. */
+export const profileVersionSchema = z
   .object({
     id: z.string(),
     createdAt: z.string(),
@@ -87,7 +88,7 @@ const storedProfileSchema = z
 
 type StoredProfile = z.infer<typeof storedProfileSchema>
 
-function createBackup(profile: BusinessProfileDraft) {
+export function createBusinessProfileBackup(profile: BusinessProfileDraft) {
   return {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
@@ -119,7 +120,7 @@ function decode<T>(text: string, schema: z.ZodType<T>): T {
 }
 
 export function parseBusinessProfileBackup(text: string): BusinessProfileDraft {
-  return decode(text, backupSchema).profile
+  return decode(text, businessProfileBackupSchema).profile
 }
 
 export function createBusinessProfileRepository(
@@ -190,7 +191,11 @@ export function createBusinessProfileRepository(
       if (current === null) {
         throw new ProfileFailure('missing', m.profile_backup_missing())
       }
-      return JSON.stringify(createBackup(current.profile), null, 2)
+      return JSON.stringify(
+        createBusinessProfileBackup(current.profile),
+        null,
+        2,
+      )
     },
 
     /** Clears the current profile; its versions stay for archived invoices until a reset. */
@@ -203,6 +208,53 @@ export function createBusinessProfileRepository(
         return
       }
       writeStored({ ...envelope, currentVersionId: undefined })
+    },
+
+    /** The whole version history with the current pointer, for Backups. */
+    async loadHistory(): Promise<{
+      profileVersions: BusinessProfileVersion[]
+      currentVersionId?: string
+    }> {
+      const envelope = loadStored()
+      if (!envelope) return { profileVersions: [] }
+      return envelope.currentVersionId === undefined
+        ? { profileVersions: envelope.profileVersions }
+        : {
+            profileVersions: envelope.profileVersions,
+            currentVersionId: envelope.currentVersionId,
+          }
+    },
+
+    /** Appends versions with unknown ids; adopts a current version only while none is current. */
+    async addVersions(
+      versions: BusinessProfileVersion[],
+      adoptCurrentId?: string,
+      generation = getGeneration(),
+    ): Promise<void> {
+      const envelope = loadStored(generation)
+      const existing = envelope?.profileVersions ?? []
+      const known = new Set(existing.map((version) => version.id))
+      const added = versions.filter((version) => !known.has(version.id))
+      const profileVersions = [...existing, ...added]
+      const currentVersionId =
+        envelope?.currentVersionId ??
+        (adoptCurrentId !== undefined &&
+        profileVersions.some((version) => version.id === adoptCurrentId)
+          ? adoptCurrentId
+          : undefined)
+      if (added.length === 0 && currentVersionId === envelope?.currentVersionId)
+        return
+      if (generation !== getGeneration())
+        throw new ProfileFailure('reset', m.profile_reset_before_save())
+      writeStored({
+        format: BACKUP_FORMAT,
+        version: BACKUP_VERSION,
+        resetGeneration: generation,
+        profileVersions,
+        currentVersionId,
+      })
+      if (generation !== getGeneration())
+        throw new ProfileFailure('reset', m.profile_reset_during_save())
     },
 
     async loadProfileVersion(id: string): Promise<BusinessProfileDraft | null> {

@@ -12,6 +12,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { FormInput, RequiredAlternativeFields } from './FormFields'
+import { SummarySection } from './BackupCard'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Card,
@@ -536,8 +537,18 @@ function ProfileEditor({
             <AlertDialogTitle>
               {m.profile_replace_confirmation_title()}
             </AlertDialogTitle>
-            <AlertDialogDescription>
-              {m.profile_replace_confirmation_description()}
+            <AlertDialogDescription render={<div />}>
+              <div className="flex flex-col gap-3 text-sm text-muted-foreground">
+                <SummarySection title={m.backup_changed()}>
+                  <li>{m.profile_replace_changed_inputs()}</li>
+                </SummarySection>
+                <SummarySection title={m.profile_replace_not_changed()}>
+                  <li>{m.profile_replace_saved_kept()}</li>
+                </SummarySection>
+                <SummarySection title={m.backup_risks()}>
+                  <li>{m.backup_risk_external()}</li>
+                </SummarySection>
+              </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

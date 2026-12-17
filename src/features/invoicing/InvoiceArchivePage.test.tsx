@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest'
-import { cleanup, waitFor } from '@testing-library/react'
+import { cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import InvoiceArchivePage from './invoice-archive-page-composition'
@@ -377,5 +377,111 @@ describe('archive Print on a mobile device', () => {
     await renderAtRoute('/invoices', InvoiceArchivePage)
     await archive.expectListReady()
     await archive.expectNoPrintAction('2026-001')
+  })
+})
+
+/** Initiated JSON downloads with the Blob handed to the browser; jsdom cannot prove the saved file. */
+function interceptBackupFiles() {
+  const files: { name: string; blob: Blob }[] = []
+  let handed: Blob | undefined
+  vi.stubGlobal(
+    'URL',
+    Object.assign(URL, {
+      createObjectURL: vi.fn((blob: Blob) => {
+        handed = blob
+        return 'blob:backup'
+      }),
+      revokeObjectURL: vi.fn(),
+    }),
+  )
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    if (handed) files.push({ name: this.download, blob: handed })
+  })
+  return files
+}
+
+async function archiveInvoices(numbers: string[], subject?: string) {
+  const archive = openTestInvoiceArchive()
+  for (const number of numbers)
+    await archive.recordCreation(
+      await documentFor({ number, ...(subject ? { subject } : {}) }),
+      SCENARIO_PROFILE_VERSION_ID,
+    )
+  return archive
+}
+
+describe('Invoice Archive Backup', () => {
+  it('offers the invoice export only while the archive or the trash holds invoices', async () => {
+    const archive = new InvoiceArchiveRobot(userEvent.setup())
+    await renderAtRoute('/invoices', InvoiceArchivePage)
+    await archive.expectInvoiceExportAvailable(false)
+
+    cleanup()
+    const stored = await archiveInvoices(['2026-001'])
+    await stored.softDelete('2026-001')
+    await renderAtRoute('/invoices', InvoiceArchivePage)
+    await archive.expectInvoiceExportAvailable(true)
+  })
+
+  it('moves invoices into another browser after a reviewed import that skips existing numbers', async () => {
+    const archive = new InvoiceArchiveRobot(userEvent.setup())
+    const files = interceptBackupFiles()
+    const source = await archiveInvoices(['2026-001', '2026-002'])
+    await renderAtRoute('/invoices', InvoiceArchivePage)
+    await archive.expectInvoiceExportAvailable(true)
+    await archive.exportInvoices()
+    await archive.expectMessage('Sicherung erstellt.')
+    expect(files.map((file) => file.name)).toEqual([
+      expect.stringMatching(/^regningen-rechnungen-\d{4}-\d{2}-\d{2}\.json$/),
+    ])
+    const exported = await source.get('2026-002')
+
+    cleanup()
+    localStorage.clear()
+    saveBusinessProfile(profile)
+    const target = await archiveInvoices(['2026-001'], 'Hier geschrieben')
+    const local = await target.get('2026-001')
+    await renderAtRoute('/invoices', InvoiceArchivePage)
+    await archive.expectListReady()
+    const backup = new File([await files[0].blob.text()], files[0].name)
+
+    await archive.importInvoices(backup)
+    await archive.expectImportReview('Sicherung importieren?', [
+      'Rechnungen: 1 (davon im Papierkorb: 0)',
+      'Diese Rechnungsnummern existieren hier bereits und werden nicht importiert: 2026-001',
+      'kann nicht rückgängig gemacht werden',
+    ])
+    await archive.cancelImport()
+    await archive.expectMessage(
+      'Import abgebrochen. Es wurde nichts importiert.',
+    )
+    expect(await target.get('2026-002')).toBeNull()
+
+    await archive.importInvoices(backup)
+    await archive.confirmImport()
+    await archive.expectMessage('Rechnungen hinzugefügt: 1. Übersprungen: 1.')
+    await archive.expectRowShows('2026-002', [])
+    expect(await target.get('2026-002')).toEqual(exported)
+    expect(await target.get('2026-001')).toEqual(local)
+  })
+
+  it('explains why a file is not imported and writes nothing', async () => {
+    const archive = new InvoiceArchiveRobot(userEvent.setup())
+    await renderAtRoute('/invoices', InvoiceArchivePage)
+    await archive.expectListReady()
+
+    await archive.importInvoices(new File(['{kein json'], 'backup.json'))
+    await archive.expectMessage('Die Datei enthält kein gültiges JSON.')
+    await archive.importInvoices(
+      new File(
+        [JSON.stringify({ format: 'regningen-full-backup', version: 1 })],
+        'backup.json',
+      ),
+    )
+    await archive.expectMessage('Die Datei ist keine Sicherung dieser Art.')
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(await openTestInvoiceArchive().list('active')).toEqual([])
   })
 })
