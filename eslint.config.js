@@ -1,8 +1,11 @@
 //  @ts-check
 
+import { fileURLToPath } from 'node:url'
+import { includeIgnoreFile } from '@eslint/compat'
 import { tanstackConfig } from '@tanstack/eslint-config'
 
 export default [
+  includeIgnoreFile(fileURLToPath(new URL('.gitignore', import.meta.url))),
   ...tanstackConfig,
   {
     rules: {
@@ -20,11 +23,6 @@ export default [
       '.agents/skills/shadcn/assets/showcase/**',
       'eslint.config.js',
       'prettier.config.js',
-      '.output/**',
-      '.nitro/**',
-      'playwright-report/**',
-      'test-results/**',
-      '.vitals/**',
       'src/paraglide/**',
       'project.inlang/.lix/**',
       'project.inlang/cache/**',
