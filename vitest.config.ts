@@ -12,6 +12,9 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
+    // Rendered editor journeys take up to 3.5s on the CI runner, and a
+    // slower runner pushed one past the 5s default.
+    testTimeout: 15_000,
     include: [
       'src/**/*.test.{ts,tsx}',
       'scripts/**/*.test.ts',
