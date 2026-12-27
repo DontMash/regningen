@@ -81,7 +81,7 @@ describe('invoice archive domain', () => {
     expect(outcome.kind).toBe('version')
     expect(outcome.version.version).toBe(2)
     expect(outcome.record.versions).toHaveLength(2)
-    expect(outcome.record.versions[0].invoice.draft.subject).toBe(
+    expect(outcome.record.versions[0].invoice.subject).toBe(
       createInvoiceScenario().input.subject,
     )
   })
@@ -298,7 +298,7 @@ describe('invoice archive domain', () => {
           createdAt: '2026-01-01T00:00:00.000Z',
           contentHash: 'h',
           profileVersionId: 'p',
-          invoice: { draft: {} as never, positions: [] },
+          invoice: {} as never,
           totals: { gross: 0, net: 0, tax: 0 },
         },
       ],

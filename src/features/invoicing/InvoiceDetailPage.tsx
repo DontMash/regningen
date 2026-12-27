@@ -74,7 +74,7 @@ function VersionCard({
   onPrint: ((version: InvoiceVersion) => Promise<void>) | null
 }) {
   const profile = useProfileVersion(version.profileVersionId).data
-  const draft = version.invoice.draft
+  const content = version.invoice
   return (
     <Card>
       <CardHeader>
@@ -104,19 +104,19 @@ function VersionCard({
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <dl className="grid gap-2 sm:grid-cols-2">
-          <Fact label={m.invoice_number()}>{draft.number}</Fact>
-          <Fact label={m.invoice_date()}>{formatDate(draft.date)}</Fact>
+          <Fact label={m.invoice_number()}>{content.number}</Fact>
+          <Fact label={m.invoice_date()}>{formatDate(content.date)}</Fact>
           <Fact wide label={m.invoice_subject()}>
-            {draft.subject}
+            {content.subject}
           </Fact>
           <Fact wide label={m.invoice_recipient()}>
-            {[draft.company, draft.name]
+            {[content.company, content.name]
               .filter((value) => value.trim())
               .join(', ')}
             <br />
-            {draft.street}
+            {content.street}
             <br />
-            {draft.postalCode} {draft.town}
+            {content.postalCode} {content.town}
           </Fact>
         </dl>
         <Table aria-label={m.invoice_positions()}>
@@ -137,7 +137,7 @@ function VersionCard({
         </Table>
         <dl className="grid gap-2 sm:grid-cols-3">
           <Fact label={m.invoice_net()}>{formatEuro(version.totals.net)}</Fact>
-          <Fact label={m.invoice_tax({ rate: draft.rate })}>
+          <Fact label={m.invoice_tax({ rate: content.rate })}>
             {formatEuro(version.totals.tax)}
           </Fact>
           <Fact label={m.invoice_gross()}>

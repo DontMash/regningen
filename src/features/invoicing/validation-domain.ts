@@ -7,6 +7,7 @@ import type {
   InvoiceEditing,
   InvoiceLineDraft,
   InvoiceTotals,
+  ValidatedInvoice,
   ValidationFailure,
   VatRate,
 } from './validation-contract'
@@ -151,7 +152,21 @@ export function createBusinessValidation(
         failures.push({ path: ['items'], reason: 'position-required' })
       return failures.length
         ? { valid: false, failures }
-        : { valid: true, data: { draft, positions } }
+        : {
+            valid: true,
+            data: {
+              number: draft.number,
+              date: draft.date,
+              subject: draft.subject,
+              company: draft.company,
+              name: draft.name,
+              street: draft.street,
+              postalCode: draft.postalCode,
+              town: draft.town,
+              rate: draft.rate,
+              positions,
+            },
+          }
     },
   }
 }
@@ -219,6 +234,7 @@ export const invoiceEditingDomain: InvoiceEditing = {
   },
   removePosition: (items, index) =>
     items.filter((_, itemIndex) => itemIndex !== index),
+  draftOf: (invoice, locale) => invoiceDraftOf(invoice, locale),
   previewTotals(draft) {
     const items = draft.items.filter(hasPositionData)
     if (!items.length || items.some((item) => validatePosition(item).length))
@@ -265,6 +281,31 @@ export function parseEuroAmount(
   const [euros, cents = ''] = normalized.split('.')
   const amount = Number(euros) * 100 + Number(cents.padEnd(2, '0'))
   return Number.isSafeInteger(amount) && amount <= 999999999 ? amount : null
+}
+
+/**
+ * An amount as the editor shows it in an entry language, without grouping, so
+ * that `parseEuroAmount` reads back the same cents.
+ */
+export function formatEntryAmount(cents: number, locale: EntryLanguage) {
+  const euros = Math.floor(cents / 100)
+  const rest = String(cents % 100).padStart(2, '0')
+  return `${euros}${locale === 'en' ? '.' : ','}${rest}`
+}
+
+/** Editor lines for archived content, written in the current entry language. */
+export function invoiceDraftOf(
+  { positions, ...fields }: ValidatedInvoice,
+  locale: EntryLanguage,
+): InvoiceDraft {
+  return {
+    ...fields,
+    items: positions.map(({ description, grossAmount }) => ({
+      description,
+      amount: formatEntryAmount(grossAmount, locale),
+      amountLocale: locale,
+    })),
+  }
 }
 
 export function calculateInvoiceTotals(

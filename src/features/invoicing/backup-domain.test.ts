@@ -164,7 +164,7 @@ describe('Invoice Archive Backup', () => {
     expect(corrected?.versions[0].issuedAt).toBe(
       (await source.archive.get('2026-001'))?.versions[0].issuedAt,
     )
-    expect(corrected?.versions[1].invoice.draft.subject).toBe('Korrigiert')
+    expect(corrected?.versions[1].invoice.subject).toBe('Korrigiert')
     expect(
       (await target.archive.list('trash')).map((entry) => entry.record.number),
     ).toEqual(['2026-002'])
@@ -277,7 +277,7 @@ describe('rejected Backup files', () => {
         number: string
         versions: {
           profileVersionId: string
-          invoice: { draft: { subject: string } }
+          invoice: { subject: string }
         }[]
       }[]
       profileVersions: unknown[]
@@ -329,7 +329,7 @@ describe('rejected Backup files', () => {
 
   it('rejects edited Invoice content', async () => {
     const file = await archiveFile()
-    file.invoices[0].versions[0].invoice.draft.subject = 'Nachträglich'
+    file.invoices[0].versions[0].invoice.subject = 'Nachträglich'
     expect(await rejection('archive', JSON.stringify(file))).toBe(
       'content-hash-mismatch',
     )
@@ -360,7 +360,7 @@ describe('rejected Backup files', () => {
 
   it('writes nothing for a rejected file', async () => {
     const file = await archiveFile()
-    file.invoices[1].versions[0].invoice.draft.subject = 'Nachträglich'
+    file.invoices[1].versions[0].invoice.subject = 'Nachträglich'
     const target = createBrowser()
     expect(
       (await target.backups.planImport('archive', JSON.stringify(file))).status,

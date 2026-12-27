@@ -159,7 +159,7 @@ describe('authoritative Invoice generation', () => {
       'en',
     )
     if (result.status !== 'valid') throw new Error('Expected a valid invoice')
-    expect(result.document.invoice.draft.number).toBe('2026-001')
+    expect(result.document.invoice.number).toBe('2026-001')
     const loading = getDocument({
       data: await generation.render(result.document),
     })
@@ -210,7 +210,7 @@ describe('validation before archiving or rendering', () => {
     const result = await generation.validate(profile, invoice, 'de')
     expect(result.status).toBe('valid')
     if (result.status !== 'valid') throw new Error('expected a valid document')
-    expect(result.document.invoice.draft.number).toBe('2026-001')
+    expect(result.document.invoice.number).toBe('2026-001')
     expect(result.document.profile.businessName).toBe('Nordlicht Catering')
     expect(result.document.totals).toEqual({
       gross: 10700,

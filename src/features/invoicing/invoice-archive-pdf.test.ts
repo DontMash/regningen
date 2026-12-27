@@ -38,18 +38,15 @@ function createVersion(
     contentHash: '0123456789abcdef',
     profileVersionId: 'profile-old',
     invoice: {
-      draft: {
-        number: '2026-001',
-        date: '2026-06-15',
-        subject: 'Speisen',
-        company: '',
-        name: 'Max Mustermann',
-        street: 'Musterstraße 1',
-        postalCode: '20095',
-        town: 'Hamburg',
-        rate: 7,
-        items: [{ description: 'Catering', amount: '107,00' }],
-      },
+      number: '2026-001',
+      date: '2026-06-15',
+      subject: 'Speisen',
+      company: '',
+      name: 'Max Mustermann',
+      street: 'Musterstraße 1',
+      postalCode: '20095',
+      town: 'Hamburg',
+      rate: 7,
       positions: [{ description: 'Catering', grossAmount: 10700 }],
     },
     totals: { gross: 10700, net: 10000, tax: 700 },
@@ -93,7 +90,7 @@ describe('archive version PDF', () => {
     expect(render).toHaveBeenCalledTimes(1)
     const document = render.mock.calls[0][0]
     expect(document.profile.businessName).toBe('Nordlicht Alt')
-    expect(document.invoice.draft.number).toBe('2026-001')
+    expect(document.invoice.number).toBe('2026-001')
     expect(document.totals).toEqual({ gross: 10700, net: 10000, tax: 700 })
     expect(outcome).toEqual({
       status: 'rendered',

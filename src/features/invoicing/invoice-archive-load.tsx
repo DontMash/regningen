@@ -12,12 +12,13 @@ import {
 } from '@/components/ui/alert-dialog'
 import { toast } from '@/components/ui/toast'
 import * as m from '@/paraglide/messages'
+import { getLocale } from '@/paraglide/runtime'
 import type { InvoiceVersion } from './invoice-archive-contract'
 import type { createInvoiceEditorState } from './invoice-editor-state'
 
 export type ArchivedDraftLoading = Pick<
   ReturnType<typeof createInvoiceEditorState>,
-  'requiresLoadConfirmation' | 'loadArchivedDraft'
+  'requiresLoadConfirmation' | 'loadArchivedInvoice'
 >
 
 /** Loads an archived version into the editor, asking first when that would replace working data. */
@@ -27,7 +28,7 @@ export function useLoadIntoEditor(editor: ArchivedDraftLoading) {
 
   function apply(version: InvoiceVersion) {
     setPending(null)
-    editor.loadArchivedDraft(version.invoice.draft)
+    editor.loadArchivedInvoice(version.invoice, getLocale())
     toast.add({ title: m.archive_loaded(), type: 'success' })
     void navigate({ to: '/invoice' })
   }
@@ -63,7 +64,7 @@ export function LoadIntoEditorDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>
             {m.archive_load_confirm_title({
-              number: load.pending?.invoice.draft.number ?? '',
+              number: load.pending?.invoice.number ?? '',
             })}
           </AlertDialogTitle>
           <AlertDialogDescription>

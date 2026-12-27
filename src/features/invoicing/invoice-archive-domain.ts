@@ -58,7 +58,7 @@ export const archivedPdfFilename: InvoiceArchive['pdfFilename'] = (
   version,
   localizedName,
 ) => {
-  const { number, date } = version.invoice.draft
+  const { number, date } = version.invoice
   const filename = localizedName({
     number: number.replace(/[^a-zA-Z0-9_-]/g, '_'),
     date,
@@ -99,7 +99,7 @@ export function createInvoiceArchive(
       profileVersionId: string,
     ): Promise<RecordCreation> {
       const records = await readAll()
-      const number = document.invoice.draft.number
+      const number = document.invoice.number
       // The Invoice Language is chosen per rendering and is not archived content.
       const contentHash = await hash({
         invoice: document.invoice,

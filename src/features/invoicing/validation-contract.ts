@@ -42,10 +42,15 @@ export type InvoiceValidationInput = Omit<InvoiceDraft, 'rate'> & {
 
 /** Normalized data returned only after all profile invariants pass. */
 export type BusinessProfile = Readonly<BusinessProfileDraft>
-export type ValidatedInvoice = {
-  draft: InvoiceDraft
-  /** Blank working rows are retained in draft but are not completed charges. */
-  positions: { description: string; grossAmount: number }[]
+/** A completed charge in integer cents. */
+export type InvoicePosition = { description: string; grossAmount: number }
+/**
+ * The normalized content of an Invoice, as archived in an Invoice Version. It
+ * holds completed Invoice Positions only: the editor's raw lines, their entry
+ * language and blank rows are working state, not content.
+ */
+export type ValidatedInvoice = Omit<InvoiceDraft, 'items'> & {
+  positions: InvoicePosition[]
 }
 export type ValidationFailure = {
   path: (string | number)[]
@@ -113,6 +118,8 @@ export type InvoiceEditing = {
     index: number,
   ) => InvoiceLineDraft[]
   previewTotals: (draft: InvoiceDraft) => InvoiceTotals | null
+  /** Editor lines that reproduce archived content, amounts in `locale`. */
+  draftOf: (invoice: ValidatedInvoice, locale: EntryLanguage) => InvoiceDraft
   parseAmount: (position: InvoiceLineDraft) => number | null
   descriptionLimit: number
 }

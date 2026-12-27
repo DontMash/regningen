@@ -159,7 +159,7 @@ describe('Invoice Position editing decisions', () => {
       })
   })
 
-  it('loads an archived version as the working draft and drops an unfinished position', () => {
+  it('loads archived positions as editor lines in the entry language and drops an unfinished position', () => {
     const invoice = new Store({ ...createEmptyInvoiceDraft(), subject: 'Alt' })
     const unfinished = new Store<InvoiceLineDraft>({ ...position })
     const editor = createInvoiceEditorState({
@@ -171,16 +171,33 @@ describe('Invoice Position editing decisions', () => {
       isRestored: () => false,
       clearPersisted: async () => {},
     })
+    const { items: _items, ...fields } = createEmptyInvoiceDraft()
     const archived = {
-      ...createEmptyInvoiceDraft(),
+      ...fields,
       number: '2026-001',
       date: '2026-06-15',
       subject: 'Archiviert',
-      items: [{ ...position }],
+      positions: [
+        { description: 'Catering', grossAmount: 123456 },
+        { description: 'Reinigung', grossAmount: 5 },
+      ],
     }
-    editor.loadArchivedDraft(archived)
-    expect(invoice.state).toEqual(archived)
-    expect(invoice.state).not.toBe(archived)
+    editor.loadArchivedInvoice(archived, 'en')
+    expect(invoice.state).toEqual({
+      ...fields,
+      number: '2026-001',
+      date: '2026-06-15',
+      subject: 'Archiviert',
+      items: [
+        { description: 'Catering', amount: '1234.56', amountLocale: 'en' },
+        { description: 'Reinigung', amount: '0.05', amountLocale: 'en' },
+      ],
+    })
+    editor.loadArchivedInvoice(archived, 'de')
+    expect(invoice.state.items.map((item) => item.amount)).toEqual([
+      '1234,56',
+      '0,05',
+    ])
     expect(unfinished.state).toEqual({ description: '', amount: '' })
   })
 

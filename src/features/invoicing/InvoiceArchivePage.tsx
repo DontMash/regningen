@@ -71,9 +71,7 @@ function InvoiceArchiveSkeleton() {
 }
 
 function recipientOf(version: InvoiceVersion): string {
-  return (
-    version.invoice.draft.company.trim() || version.invoice.draft.name.trim()
-  )
+  return version.invoice.company.trim() || version.invoice.name.trim()
 }
 
 export default function InvoiceArchivePage({
@@ -204,11 +202,9 @@ export default function InvoiceArchivePage({
                         record.number
                       )}
                     </TableCell>
-                    <TableCell>
-                      {formatDate(latest.invoice.draft.date)}
-                    </TableCell>
+                    <TableCell>{formatDate(latest.invoice.date)}</TableCell>
                     <TableCell>{recipientOf(latest)}</TableCell>
-                    <TableCell>{latest.invoice.draft.subject}</TableCell>
+                    <TableCell>{latest.invoice.subject}</TableCell>
                     <TableCell>{formatEuro(latest.totals.gross)}</TableCell>
                     <TableCell>{record.versions.length}</TableCell>
                     <TableCell>

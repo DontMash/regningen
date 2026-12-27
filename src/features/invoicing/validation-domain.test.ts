@@ -157,14 +157,15 @@ describe('package-independent business validation', () => {
     expect(result).toEqual({
       valid: true,
       data: {
-        draft: {
-          ...input,
-          number: '2026-001',
-          company: 'Recipient',
-          street: 'Main 1',
-          postalCode: '12345',
-          town: 'Town',
-        },
+        number: '2026-001',
+        date: input.date,
+        subject: input.subject,
+        company: 'Recipient',
+        name: input.name,
+        street: 'Main 1',
+        postalCode: '12345',
+        town: 'Town',
+        rate: 19,
         positions: [{ description: 'Service', grossAmount: 11900 }],
       },
     })
