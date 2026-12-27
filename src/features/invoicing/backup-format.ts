@@ -7,17 +7,70 @@ import type {
   FullBackup,
   InvoiceArchiveBackup,
 } from './backup-contract'
-import { invoiceRecordSchema } from './invoice-archive-repository'
+import { SUPPORTED_VAT_RATES } from './validation-contract'
 import {
   BACKUP_FORMAT as BUSINESS_PROFILE_BACKUP_FORMAT,
   businessProfileBackupSchema,
   createBusinessProfileBackup,
   profileVersionSchema,
-} from './business-profile-repository'
+} from './business-profile-backup'
 
 const ARCHIVE_FORMAT = 'regningen-invoice-archive'
 const FULL_FORMAT = 'regningen-full-backup'
 const FORMAT_VERSION = 1
+
+const lineSchema = z
+  .object({
+    description: z.string(),
+    amount: z.string(),
+    amountLocale: z.enum(['de', 'en']).optional(),
+  })
+  .strict()
+
+const validatedInvoiceSchema = z
+  .object({
+    draft: z
+      .object({
+        number: z.string(),
+        date: z.string(),
+        subject: z.string(),
+        company: z.string(),
+        name: z.string(),
+        street: z.string(),
+        postalCode: z.string(),
+        town: z.string(),
+        rate: z.literal(SUPPORTED_VAT_RATES),
+        items: z.array(lineSchema),
+      })
+      .strict(),
+    positions: z.array(
+      z.object({ description: z.string(), grossAmount: z.number() }).strict(),
+    ),
+  })
+  .strict()
+
+const invoiceVersionSchema = z
+  .object({
+    version: z.number().int().positive(),
+    createdAt: z.string(),
+    issuedAt: z.string().optional(),
+    contentHash: z.string(),
+    profileVersionId: z.string(),
+    invoice: validatedInvoiceSchema,
+    totals: z
+      .object({ gross: z.number(), net: z.number(), tax: z.number() })
+      .strict(),
+  })
+  .strict()
+
+/** Structural decoding of one archived Invoice record, shared with the archive's storage. */
+export const invoiceRecordSchema = z
+  .object({
+    number: z.string(),
+    versions: z.array(invoiceVersionSchema),
+    deletedAt: z.string().optional(),
+  })
+  .strict()
 
 const archiveBackupSchema = z
   .object({

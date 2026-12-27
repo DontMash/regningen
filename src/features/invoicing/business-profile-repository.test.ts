@@ -3,8 +3,8 @@ import { getLocale, overwriteGetLocale } from '@/paraglide/runtime'
 import {
   createBrowserBusinessProfileRepository,
   createBusinessProfileRepository,
-  parseBusinessProfileBackup,
 } from './business-profile-repository'
+import { parseBusinessProfileBackup } from './business-profile-backup'
 
 const originalGetLocale = getLocale
 afterEach(() => overwriteGetLocale(originalGetLocale))

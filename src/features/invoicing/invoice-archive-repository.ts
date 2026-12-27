@@ -2,7 +2,7 @@ import { z } from '@/lib/validation'
 import * as m from '@/paraglide/messages'
 import { InvoiceArchiveFailure } from './invoice-archive-contract'
 import type { InvoiceRecord } from './invoice-archive-contract'
-import { SUPPORTED_VAT_RATES } from './validation-contract'
+import { invoiceRecordSchema } from './backup-format'
 import {
   getApplicationResetGeneration,
   INITIAL_APPLICATION_RESET_GENERATION,
@@ -22,59 +22,6 @@ function browserStorage<T>(operation: () => T): T {
 }
 
 export type InvoiceArchiveLocalStorage = Pick<Storage, 'getItem' | 'setItem'>
-
-const lineSchema = z
-  .object({
-    description: z.string(),
-    amount: z.string(),
-    amountLocale: z.enum(['de', 'en']).optional(),
-  })
-  .strict()
-
-const validatedInvoiceSchema = z
-  .object({
-    draft: z
-      .object({
-        number: z.string(),
-        date: z.string(),
-        subject: z.string(),
-        company: z.string(),
-        name: z.string(),
-        street: z.string(),
-        postalCode: z.string(),
-        town: z.string(),
-        rate: z.literal(SUPPORTED_VAT_RATES),
-        items: z.array(lineSchema),
-      })
-      .strict(),
-    positions: z.array(
-      z.object({ description: z.string(), grossAmount: z.number() }).strict(),
-    ),
-  })
-  .strict()
-
-const invoiceVersionSchema = z
-  .object({
-    version: z.number().int().positive(),
-    createdAt: z.string(),
-    issuedAt: z.string().optional(),
-    contentHash: z.string(),
-    profileVersionId: z.string(),
-    invoice: validatedInvoiceSchema,
-    totals: z
-      .object({ gross: z.number(), net: z.number(), tax: z.number() })
-      .strict(),
-  })
-  .strict()
-
-/** Structural decoding of one archived Invoice record, shared with the Invoice Archive Backup. */
-export const invoiceRecordSchema = z
-  .object({
-    number: z.string(),
-    versions: z.array(invoiceVersionSchema),
-    deletedAt: z.string().optional(),
-  })
-  .strict()
 
 const archiveSchema = z
   .object({

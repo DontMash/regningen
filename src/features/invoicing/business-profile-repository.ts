@@ -4,20 +4,19 @@ import type { BusinessProfileVersion } from './profile-contract'
 import * as m from '@/paraglide/messages'
 import type { BusinessProfileDraft } from './validation-contract'
 import {
+  BACKUP_FORMAT,
+  BACKUP_VERSION,
+  businessProfileDraftSchema,
+  encodeBusinessProfileBackup,
+  InvalidBusinessProfileBackupError,
+  profileVersionSchema,
+} from './business-profile-backup'
+import {
   getApplicationResetGeneration,
   INITIAL_APPLICATION_RESET_GENERATION,
 } from '@/lib/application-reset-generation'
 
 export const BUSINESS_PROFILE_STORAGE_KEY = 'regningen.business-profile'
-export const BACKUP_FORMAT = 'regningen-business-profile'
-export const BACKUP_VERSION = 1
-
-export class InvalidBusinessProfileBackupError extends ProfileFailure {
-  constructor(message: string, options?: ErrorOptions) {
-    super('representation', message, options)
-  }
-}
-
 function browserStorage<T>(operation: () => T): T {
   try {
     return operation()
@@ -33,40 +32,6 @@ export type BusinessProfileStorage = Pick<
   Storage,
   'getItem' | 'setItem' | 'removeItem'
 >
-
-/** Structural decoding accepts incomplete editable profiles, not business validity. */
-const businessProfileDraftSchema = z
-  .object({
-    businessName: z.string(),
-    serviceDescription: z.string(),
-    ownerName: z.string(),
-    street: z.string(),
-    postalCode: z.string(),
-    town: z.string(),
-    phone: z.string(),
-    mobile: z.string(),
-    iban: z.string(),
-    vatId: z.string(),
-    taxNumber: z.string(),
-  })
-  .strict()
-
-export const businessProfileBackupSchema = z
-  .object({
-    format: z.literal(BACKUP_FORMAT),
-    version: z.literal(BACKUP_VERSION),
-    profile: businessProfileDraftSchema,
-  })
-  .strict()
-
-/** Structural decoding of one Business Profile Version, shared with the Backups. */
-export const profileVersionSchema = z
-  .object({
-    id: z.string(),
-    createdAt: z.string(),
-    profile: businessProfileDraftSchema,
-  })
-  .strict()
 
 /** The current profile is one of the stored versions; deletion clears only the pointer. */
 const storedProfileSchema = z
@@ -87,14 +52,6 @@ const storedProfileSchema = z
   )
 
 type StoredProfile = z.infer<typeof storedProfileSchema>
-
-export function createBusinessProfileBackup(profile: BusinessProfileDraft) {
-  return {
-    format: BACKUP_FORMAT,
-    version: BACKUP_VERSION,
-    profile,
-  } as const
-}
 
 function decode<T>(text: string, schema: z.ZodType<T>): T {
   let decoded: unknown
@@ -117,10 +74,6 @@ function decode<T>(text: string, schema: z.ZodType<T>): T {
   }
 
   return result.data
-}
-
-export function parseBusinessProfileBackup(text: string): BusinessProfileDraft {
-  return decode(text, businessProfileBackupSchema).profile
 }
 
 export function createBusinessProfileRepository(
@@ -191,11 +144,7 @@ export function createBusinessProfileRepository(
       if (current === null) {
         throw new ProfileFailure('missing', m.profile_backup_missing())
       }
-      return JSON.stringify(
-        createBusinessProfileBackup(current.profile),
-        null,
-        2,
-      )
+      return encodeBusinessProfileBackup(current.profile)
     },
 
     /** Clears the current profile; its versions stay for archived invoices until a reset. */

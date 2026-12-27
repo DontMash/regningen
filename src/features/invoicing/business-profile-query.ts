@@ -1,9 +1,9 @@
 /** Supported feature composition: consumers receive operations, never concrete repositories. */
 import {
   createBrowserBusinessProfileRepository,
-  parseBusinessProfileBackup,
   BUSINESS_PROFILE_STORAGE_KEY,
 } from './business-profile-repository'
+import { parseBusinessProfileBackup } from './business-profile-backup'
 import { downloadProfileBackup } from './profile-backup-download'
 import { ProfileFailure } from './profile-contract'
 import { createProfileOperations } from './profile-domain'
