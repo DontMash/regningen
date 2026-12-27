@@ -109,23 +109,28 @@ export function createProfileEditorHook(
       defaultValues: initialProfile,
       onSubmit: async ({ value }) => {
         cancelImport()
-        try {
-          const result = await saveMutation.mutateAsync(value)
-          if (
-            !result.valid ||
-            resetGeneration !== getApplicationResetGeneration()
-          )
-            return
-          // Keep the raw saved baseline: normalization must not turn an unchanged form into unsaved work.
-          editing.current?.saved(value)
-          toast.add({ title: m.profile_saved(), type: 'success' })
-        } catch (error) {
-          toast.add({
-            title: m.profile_save_failed(),
-            description: failureDescription(error),
-            type: 'error',
-          })
-        }
+        // Leaving the page waits until the outcome is known and reported.
+        const save = (async () => {
+          try {
+            const result = await saveMutation.mutateAsync(value)
+            if (
+              !result.valid ||
+              resetGeneration !== getApplicationResetGeneration()
+            )
+              return
+            // Keep the raw saved baseline: normalization must not turn an unchanged form into unsaved work.
+            editing.current?.saved(value)
+            toast.add({ title: m.profile_saved(), type: 'success' })
+          } catch (error) {
+            toast.add({
+              title: m.profile_save_failed(),
+              description: failureDescription(error),
+              type: 'error',
+            })
+          }
+        })()
+        editing.current?.saving(save)
+        await save
       },
     })
     useEffect(() => {

@@ -20,6 +20,8 @@ type Editor = {
   baseline: BusinessProfileDraft
   unsubscribe: () => void
   waiting: Array<(allowed: boolean) => void>
+  /** Settles once the running save has ended, whatever its outcome. */
+  saving: Promise<void> | null
 }
 let active: Editor | undefined
 
@@ -70,11 +72,26 @@ export function attachProfileEditor(
     baseline: { ...baseline },
     unsubscribe: () => {},
     waiting: [],
+    saving: null,
   }
   active = editor
   editor.unsubscribe = form.subscribe(() => publish(editor))
   publish(editor)
   return {
+    /**
+     * Tracks a save, so that leaving waits for it instead of asking about
+     * changes it is about to store.
+     */
+    saving: (save: Promise<unknown>) => {
+      const settled = save.then(
+        () => {},
+        () => {},
+      )
+      editor.saving = settled
+      void settled.then(() => {
+        if (editor.saving === settled) editor.saving = null
+      })
+    },
     /** Call only after successful persistence, with the raw submitted values. */
     saved: (values: BusinessProfileDraft) => {
       if (active !== editor) return
@@ -89,10 +106,18 @@ export function hasUnsavedProfileChanges() {
   return profileEditingStore.state.dirty
 }
 
-/** All current callers share one answer; restoration finishes before permission. */
-export function confirmDiscardProfileChanges(): Promise<boolean> {
-  const editor = active
-  if (!editor || !hasUnsavedProfileChanges()) return Promise.resolve(true)
+/**
+ * Waits for a running save first: once it has stored the changes, leaving
+ * needs no answer. All current callers share one answer; restoration finishes
+ * before permission.
+ */
+export async function confirmDiscardProfileChanges(): Promise<boolean> {
+  let editor = active
+  while (editor?.saving) {
+    await editor.saving
+    editor = active
+  }
+  if (!editor || !hasUnsavedProfileChanges()) return true
   const result = new Promise<boolean>((resolve) => editor.waiting.push(resolve))
   if (!profileEditingStore.state.confirmation) {
     const confirmation: Confirmation = {
