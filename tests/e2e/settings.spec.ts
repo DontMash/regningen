@@ -492,11 +492,11 @@ test('reports incomplete reset and can retry after browser removal recovers', as
     createBusinessProfileScenario(),
   )
   await appShell.navigateToSettings()
-  await storageFaults.preventProfileRemoval()
+  await storageFaults.preventDatabaseReset()
   await settings.requestReset()
   await settings.confirmReset()
   await settings.expectIncompleteReset()
-  await storageFaults.restoreProfileRemoval()
+  await storageFaults.restoreDatabaseReset()
   await settings.requestReset()
   await settings.confirmReset()
   await releaseNotes.expectReleaseNotesDialog()

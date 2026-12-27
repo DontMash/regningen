@@ -23,7 +23,7 @@ import {
 } from '../../tests/support/vitest/pwa-register'
 import { themeStore } from '@/lib/theme-store'
 import { setLocale } from '@/paraglide/runtime'
-import { BUSINESS_PROFILE_STORAGE_KEY } from '@/features/invoicing/business-profile-repository'
+import { resetTestDatabase } from '../../tests/support/vitest/database'
 import { saveBusinessProfile } from '../../tests/support/vitest/business-profile'
 import { createBusinessProfileScenario } from '../../tests/scenarios/business-profile'
 import {
@@ -32,7 +32,7 @@ import {
 } from '../../tests/support/vitest/render'
 
 function saveProfileNamed(businessName: string) {
-  saveBusinessProfile(
+  return saveBusinessProfile(
     createBusinessProfileScenario({ businessName, serviceDescription: '' }),
   )
 }
@@ -77,6 +77,7 @@ beforeEach(() => {
   setLocale('de', { reload: false })
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   window.localStorage.clear()
+  resetTestDatabase()
   themeStore.store.setState(() => ({ mode: 'auto' }))
   document.documentElement.removeAttribute('data-theme')
   document.documentElement.style.colorScheme = ''
@@ -144,7 +145,7 @@ describe('application shell', () => {
       'matchMedia',
       vi.fn(() => mediaQuery(false)),
     )
-    saveProfileNamed('Studio Beispiel')
+    await saveProfileNamed('Studio Beispiel')
     await renderAtRoute('/', Header)
 
     expect(
@@ -342,10 +343,8 @@ describe('application shell', () => {
     )
     expect(screen.queryByText('Nordlicht Catering')).not.toBeInTheDocument()
 
-    saveProfileNamed('Nordlicht Catering')
-    window.dispatchEvent(
-      new StorageEvent('storage', { key: BUSINESS_PROFILE_STORAGE_KEY }),
-    )
+    // Another tab saves it; this one hears of the change.
+    await saveProfileNamed('Nordlicht Catering')
     expect(await screen.findByText('Nordlicht Catering')).toBeVisible()
   })
 
@@ -355,7 +354,7 @@ describe('application shell', () => {
       'matchMedia',
       vi.fn(() => mediaQuery(false)),
     )
-    saveProfileNamed('Nordlicht Catering')
+    await saveProfileNamed('Nordlicht Catering')
     await renderAtRoute('/', Header)
     await user.click(screen.getByRole('button', { name: 'Menü öffnen' }))
     const menu = await screen.findByRole('dialog', { name: 'Navigation' })

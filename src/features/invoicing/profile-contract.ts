@@ -20,8 +20,7 @@ export type ProfileSaveOutcome =
 /** Expected operational failures only. Arbitrary defects must retain their identity. */
 export class ProfileFailure extends Error {
   constructor(
-    public readonly reason:
-      'storage' | 'representation' | 'reset' | 'missing' | 'backup',
+    public readonly reason: 'storage' | 'representation' | 'missing' | 'backup',
     message: string,
     options?: ErrorOptions,
   ) {
@@ -37,22 +36,6 @@ export function isProfileStorageFailure(
     error instanceof ProfileFailure &&
     (error.reason === 'storage' || error.reason === 'representation')
   )
-}
-
-/** Persistence accepts structurally supported working data; it does not assert business validity. */
-export interface ProfilePersistence {
-  /** The current profile together with its version id, read as one value. */
-  loadProfile: () => Promise<BusinessProfileVersion | null>
-  /** Appends a version and makes it current. */
-  saveProfile: (
-    profile: BusinessProfileDraft,
-    generation?: string,
-  ) => Promise<BusinessProfileVersion>
-  /** Clears the current profile; its versions remain until an application reset. */
-  deleteProfile: (generation?: string) => Promise<void>
-  exportProfile: () => Promise<string>
-  /** Append-only profile version history referenced by archived invoices. */
-  loadProfileVersion: (id: string) => Promise<BusinessProfileDraft | null>
 }
 
 /**
@@ -84,12 +67,10 @@ export interface ProfileOperations {
     input: BusinessProfileDraft | null | undefined,
     unavailable?: boolean,
   ) => ProfileReadiness
-  save: (
-    input: BusinessProfileDraft,
-    generation?: string,
-  ) => Promise<ProfileSaveOutcome>
+  save: (input: BusinessProfileDraft) => Promise<ProfileSaveOutcome>
   load: () => Promise<BusinessProfileVersion | null>
-  delete: (generation?: string) => Promise<void>
+  delete: () => Promise<void>
+  /** The Business Profile Backup text; rejects with reason 'missing' without a current profile. */
   export: () => Promise<string>
   loadProfileVersion: (id: string) => Promise<BusinessProfileDraft | null>
 }

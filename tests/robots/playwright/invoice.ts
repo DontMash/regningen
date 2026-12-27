@@ -463,7 +463,17 @@ export class InvoiceRobot {
   }
 
   async createPdf() {
+    // A notice from an earlier PDF can still be showing; only a new one counts.
+    await this.pdfCreatedNotices().evaluateAll((notices) =>
+      notices.forEach((notice) => notice.setAttribute('data-earlier-pdf', '')),
+    )
     await this.control('save invoice').click()
+  }
+
+  private pdfCreatedNotices() {
+    return this.page.getByRole('heading', {
+      name: /^(PDF wurde erstellt|PDF created)$/,
+    })
   }
 
   async saveInvoice() {
@@ -485,10 +495,8 @@ export class InvoiceRobot {
 
   async expectPdfCreated() {
     await expect(
-      this.page
-        .getByRole('heading', {
-          name: /^(PDF wurde erstellt|PDF created)$/,
-        })
+      this.pdfCreatedNotices()
+        .and(this.page.locator(':not([data-earlier-pdf])'))
         .last(),
     ).toBeVisible({ timeout: 30_000 })
   }

@@ -1,10 +1,7 @@
 import type { InvoiceLanguagePreference } from '@/lib/invoice-language'
 import type { ThemeMode } from '@/lib/theme-policy'
 import { InvoiceArchiveFailure } from './invoice-archive-contract'
-import type {
-  InvoiceArchiveStorage,
-  InvoiceRecord,
-} from './invoice-archive-contract'
+import type { InvoiceRecord } from './invoice-archive-contract'
 import { ProfileFailure } from './profile-contract'
 import type { BusinessProfileVersion } from './profile-contract'
 import type { BusinessProfileDraft, EntryLanguage } from './validation-contract'
@@ -63,21 +60,6 @@ export interface BackupFormat {
   encode: (decoded: DecodedBackup) => string
   /** Decodes only the format of the given kind; parts are decoded like their standalone Backups. */
   decode: (kind: BackupKind, text: string) => BackupDecoding
-}
-
-export type ProfileHistory = {
-  profileVersions: BusinessProfileVersion[]
-  currentVersionId?: string
-}
-
-/** Append-only Business Profile Version history. Failures reject with ProfileFailure. */
-export interface BackupProfileStore {
-  load: () => Promise<ProfileHistory>
-  /** Adds versions with unknown ids; makes `adoptCurrentId` current only while none is. */
-  add: (
-    versions: BusinessProfileVersion[],
-    adoptCurrentId?: string,
-  ) => Promise<void>
 }
 
 /** What a Backup holds of this browser's database, or what a file brings into it. */
@@ -184,9 +166,7 @@ export type ImportSummary = {
 export type ImportPlan = {
   kind: BackupKind
   summary: ImportSummary
-  invoices: InvoiceRecord[]
-  profileVersions: BusinessProfileVersion[]
-  adoptCurrentProfileVersionId?: string
+  data: BackupDataPlan
   /** Full Backup only: the preferences to store afterwards. */
   preferences?: BackupPreferences
 }
@@ -208,7 +188,10 @@ export type ImportOutcome =
     }
   | {
       status: 'storage-failed'
-      /** Steps that were written before the failure; nothing is rolled back. */
+      /**
+       * Steps that were written before the failure. Business Profile Versions
+       * and Invoices are written together or not at all; preferences after.
+       */
       completed: ImportStep[]
       failedStep: ImportStep
       cause: Error
@@ -221,16 +204,14 @@ export interface Backups {
   exportFull: () => Promise<string>
   /** Checks the whole file against this browser's data without writing anything. */
   planImport: (kind: BackupKind, text: string) => Promise<ImportPlanning>
-  /** Writes Business Profile Versions, then the archive, then the preferences. */
+  /** Writes Business Profile Versions and Invoices in one transaction, then the preferences. */
   applyImport: (plan: ImportPlan) => Promise<ImportOutcome>
 }
 
 export type BackupCollaborators = {
-  archive: InvoiceArchiveStorage
-  profiles: BackupProfileStore
+  store: BackupStore
   /** Full Backup preferences; required for the 'full' kind only. */
   preferences: BackupPreferenceStore
   format: BackupFormat
-  hash: (value: unknown) => Promise<string>
   now: () => string
 }

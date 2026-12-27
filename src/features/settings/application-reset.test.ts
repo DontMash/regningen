@@ -29,6 +29,19 @@ import {
   resetApplication,
   subscribeToApplicationReset,
 } from './application-reset'
+import { database } from '../invoicing/database/client'
+import { createBusinessProfileStore } from '../invoicing/database-stores'
+import { resetTestDatabase } from '../../../tests/support/vitest/database'
+import {
+  saveBusinessProfile,
+  savedBusinessProfile,
+} from '../../../tests/support/vitest/business-profile'
+import {
+  archivedInvoiceDocument,
+  openTestInvoiceArchive,
+} from '../../../tests/support/vitest/invoice-archive'
+import { createBusinessProfileScenario } from '../../../tests/scenarios/business-profile'
+import { createInvoiceScenario } from '../../../tests/scenarios/invoice'
 
 function initializeInvoiceDraftPersistence(storage?: InvoiceDraftStorage) {
   return storage
@@ -387,59 +400,31 @@ describe('browser-local application reset', () => {
 })
 
 describe('application reset wipes the invoice archive and profile versions', () => {
+  beforeEach(() => {
+    resetTestDatabase()
+  })
+
   it('makes archived invoices and profile version history unreadable after a reset', async () => {
-    const { createBusinessProfileRepository } =
-      await import('../invoicing/business-profile-repository')
-    const { createInvoiceArchiveRepository } =
-      await import('../invoicing/invoice-archive-repository')
-    const profileRepository = createBusinessProfileRepository(localStorage)
-    const savedProfile = await profileRepository.saveProfile({
-      businessName: 'Beispielbetrieb',
-      serviceDescription: '',
-      ownerName: 'Erika Beispiel',
-      street: 'Hauptstraße 12',
-      postalCode: '20095',
-      town: 'Hamburg',
-      phone: '',
-      mobile: '',
-      iban: 'DE89370400440532013000',
-      vatId: 'DE123456789',
-      taxNumber: '',
-    })
-    const archiveRepository = createInvoiceArchiveRepository(localStorage)
-    await archiveRepository.save([
-      {
-        number: '2026-001',
-        versions: [
-          {
-            version: 1,
-            createdAt: '2026-06-15T10:00:00.000Z',
-            contentHash: 'abc',
-            profileVersionId: savedProfile.id,
-            invoice: {
-              number: '2026-001',
-              date: '2026-06-15',
-              subject: 'Speisen',
-              company: '',
-              name: 'Max Mustermann',
-              street: 'Musterstraße 1',
-              postalCode: '20095',
-              town: 'Hamburg',
-              rate: 7,
-              positions: [{ description: 'Catering', grossAmount: 10700 }],
-            },
-            totals: { gross: 10700, net: 10000, tax: 700 },
-          },
-        ],
-      },
-    ])
+    const profileVersionId = await saveBusinessProfile(
+      createBusinessProfileScenario(),
+    )
+    const archive = openTestInvoiceArchive()
+    await archive.recordCreation(
+      await archivedInvoiceDocument(createInvoiceScenario().input),
+      profileVersionId,
+    )
+    localStorage.setItem('regningen.business-profile', '{"legacy":true}')
+    localStorage.setItem('regningen.invoice-archive', '[]')
 
     await resetApplication()
 
-    expect(await archiveRepository.load()).toBeNull()
-    expect(await profileRepository.loadProfile()).toBeNull()
+    expect(await archive.list('active')).toEqual([])
+    expect(await archive.get('2026-001')).toBeNull()
+    expect(await savedBusinessProfile()).toBeNull()
     expect(
-      await profileRepository.loadProfileVersion(savedProfile.id),
+      await createBusinessProfileStore(database).loadVersion(profileVersionId),
     ).toBeNull()
+    expect(localStorage.getItem('regningen.business-profile')).toBeNull()
+    expect(localStorage.getItem('regningen.invoice-archive')).toBeNull()
   })
 })

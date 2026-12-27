@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import type { UserEvent } from '@testing-library/user-event'
 import { expect } from 'vitest'
 import type { BusinessProfileScenarioInput } from '../../scenarios/business-profile'
+import { listensToOtherTabs } from '../../support/vitest/database'
 import { expectAccessibleSkeletonLoading } from '../../support/vitest/loading'
 
 export class BusinessProfileRobot {
@@ -62,7 +63,8 @@ export class BusinessProfileRobot {
   }
 
   async openInvoiceEditor() {
-    await this.user.click(screen.getByRole('link', { name: 'Rechnung' }))
+    // Offered once the saved profile has reached the page.
+    await this.user.click(await screen.findByRole('link', { name: 'Rechnung' }))
   }
 
   async exportBackup() {
@@ -164,6 +166,7 @@ export class BusinessProfileRobot {
     expect(
       await screen.findByRole('heading', { name: 'Unternehmensprofil' }),
     ).toBeVisible()
+    await waitFor(() => expect(listensToOtherTabs()).toBe(true))
   }
 
   expectFieldValue(name: keyof BusinessProfileScenarioInput, value: string) {
@@ -300,10 +303,13 @@ export class BusinessProfileRobot {
     ).toBeEnabled()
   }
 
-  expectExportDisabled() {
-    expect(
-      screen.getByRole('button', { name: 'Sicherung exportieren' }),
-    ).toBeDisabled()
+  /** The deferred profile can update a render after a notice. */
+  async expectExportDisabled() {
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Sicherung exportieren' }),
+      ).toBeDisabled(),
+    )
   }
 
   async expectInvoiceRouteSelected() {

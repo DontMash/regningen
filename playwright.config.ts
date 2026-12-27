@@ -10,6 +10,11 @@ export default defineConfig({
   // Longer journeys take 20-30s on a 4-vCPU CI runner while isolated
   // production builds run beside them; 30s left no headroom.
   timeout: 60_000,
+  // Pages that show local data wait for the database worker, which loads its
+  // modules from the shared dev server and compiles SQLite first. Under the
+  // suite's load that took longer than the default 5s; budgets for real
+  // loading times live in the vitals suite.
+  expect: { timeout: 10_000 },
   reporter: 'list',
   use: {
     baseURL: 'http://127.0.0.1:3000',

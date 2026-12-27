@@ -39,7 +39,7 @@ export type RecordCreation =
 /** Expected operational failures only. Arbitrary defects must retain their identity. */
 export class InvoiceArchiveFailure extends Error {
   constructor(
-    public readonly reason: 'storage' | 'representation' | 'reset',
+    public readonly reason: 'storage',
     message: string,
     options?: ErrorOptions,
   ) {
@@ -59,12 +59,6 @@ export type ArchiveVersionPdf = (
 ) => Promise<ArchiveVersionPdfOutcome>
 
 export type ContentHash = (value: unknown) => Promise<string>
-
-/** Whole-archive storage adapter; the caller sequences reads and writes. */
-export interface InvoiceArchiveStorage {
-  load: () => Promise<InvoiceRecord[] | null>
-  save: (records: InvoiceRecord[]) => Promise<void>
-}
 
 /**
  * The archived Invoices in this browser. Each operation is one transaction
@@ -97,6 +91,3 @@ export type ArchivedPdfFilename = (
   version: InvoiceVersion,
   localizedName: (parts: { number: string; date: string }) => string,
 ) => string
-
-/** The localStorage archive, until the database replaces it. */
-export type InvoiceArchive = InvoiceStore & { pdfFilename: ArchivedPdfFilename }

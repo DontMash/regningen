@@ -162,6 +162,14 @@ export const anotherTab: DatabaseOperations = operationsFor((topics) => {
   for (const listener of changeListeners) listener(topics)
 })
 
+/**
+ * Whether a rendered page hears other tabs. It starts to in an effect, which
+ * can run after its content is already visible.
+ */
+export function listensToOtherTabs() {
+  return changeListeners.size > 0
+}
+
 /** Tells this tab that another tab changed these topics, without changing anything. */
 export function announceFromAnotherTab(topics: DatabaseTopic[]) {
   for (const listener of changeListeners) listener(topics)

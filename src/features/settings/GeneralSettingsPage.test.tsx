@@ -19,15 +19,19 @@ import { Toaster } from '@/components/ui/toast'
 import { setLocale } from '@/paraglide/runtime'
 import {
   saveBusinessProfile,
-  profileDraftOf,
+  savedBusinessProfile,
 } from '../../../tests/support/vitest/business-profile'
 import { createBusinessProfileScenario } from '../../../tests/scenarios/business-profile'
-import { createBrowserBusinessProfileRepository } from '@/features/invoicing/business-profile-repository'
+import {
+  failDatabase,
+  resetTestDatabase,
+} from '../../../tests/support/vitest/database'
 import { interceptBackupDownloads } from '../../../tests/support/vitest/backup-downloads'
 
 beforeEach(() => {
   setLocale('de', { reload: false })
   window.localStorage.clear()
+  resetTestDatabase()
   window.sessionStorage.clear()
   themeStore.store.setState(() => ({ mode: 'auto' }))
   vi.stubGlobal(
@@ -51,7 +55,7 @@ afterEach(async () => {
 it('focuses Cancel and preserves the saved Business Profile when application reset is cancelled', async () => {
   const user = userEvent.setup()
   const profile = createBusinessProfileScenario()
-  saveBusinessProfile(profile)
+  await saveBusinessProfile(profile)
   render(
     <PwaProvider>
       <GeneralSettingsPage />
@@ -64,24 +68,13 @@ it('focuses Cancel and preserves the saved Business Profile when application res
   await waitFor(() => expect(cancel).toHaveFocus())
   await user.click(cancel)
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-  expect(
-    await createBrowserBusinessProfileRepository()
-      .loadProfile()
-      .then(profileDraftOf),
-  ).toEqual(profile)
+  expect(await savedBusinessProfile()).toEqual(profile)
 })
 
 it('reports an incomplete reset without losing the settings page and permits retry', async () => {
   const user = userEvent.setup()
-  saveBusinessProfile(createBusinessProfileScenario())
-  const remove = Storage.prototype.removeItem
-  const fault = vi
-    .spyOn(Storage.prototype, 'removeItem')
-    .mockImplementation(function (this: Storage, key: string) {
-      if (key === 'regningen.business-profile')
-        throw new Error('Löschen blockiert')
-      remove.call(this, key)
-    })
+  await saveBusinessProfile(createBusinessProfileScenario())
+  const restoreDatabase = failDatabase(['reset'])
   render(
     <PwaProvider>
       <GeneralSettingsPage />
@@ -102,7 +95,7 @@ it('reports an incomplete reset without losing the settings page and permits ret
   expect(
     screen.queryByRole('heading', { name: 'Allgemein' }),
   ).not.toBeInTheDocument()
-  fault.mockRestore()
+  restoreDatabase()
   await user.click(
     screen.getByRole('button', { name: 'Anwendung zurücksetzen' }),
   )
@@ -111,13 +104,7 @@ it('reports an incomplete reset without losing the settings page and permits ret
       name: 'Anwendung zurücksetzen',
     }),
   )
-  await waitFor(async () =>
-    expect(
-      await createBrowserBusinessProfileRepository()
-        .loadProfile()
-        .then(profileDraftOf),
-    ).toBeNull(),
-  )
+  await waitFor(async () => expect(await savedBusinessProfile()).toBeNull())
 })
 
 it('presents General Settings in English and leaves the Invoice Language to the invoice settings', async () => {
@@ -265,7 +252,9 @@ it('applies and persists explicit appearance choices and can return to System mo
 it('imports a Full Backup after reviewing its changes, keeping the local Business Profile', async () => {
   const user = userEvent.setup()
   const downloads = interceptBackupDownloads()
-  saveBusinessProfile(createBusinessProfileScenario({ businessName: 'Quelle' }))
+  await saveBusinessProfile(
+    createBusinessProfileScenario({ businessName: 'Quelle' }),
+  )
   window.localStorage.setItem('theme', 'dark')
   const view = render(
     <Toaster>
@@ -286,9 +275,11 @@ it('imports a Full Backup after reviewing its changes, keeping the local Busines
   view.unmount()
 
   window.localStorage.clear()
+  // Another browser: an empty database with its own Business Profile.
+  resetTestDatabase()
   const local = createBusinessProfileScenario({ businessName: 'Hier aktuell' })
   // Saved here, so it is a different Business Profile Version than the backup's.
-  await createBrowserBusinessProfileRepository().saveProfile(local)
+  await saveBusinessProfile(local)
   render(
     <Toaster>
       <PwaProvider>
@@ -311,9 +302,5 @@ it('imports a Full Backup after reviewing its changes, keeping the local Busines
   expect(await screen.findByText('Sicherung importiert')).toBeInTheDocument()
   expect(themeStore.store.state.mode).toBe('dark')
   expect(window.localStorage.getItem('theme')).toBe('dark')
-  expect(
-    await createBrowserBusinessProfileRepository()
-      .loadProfile()
-      .then(profileDraftOf),
-  ).toEqual(local)
+  expect(await savedBusinessProfile()).toEqual(local)
 })

@@ -15,7 +15,7 @@ import type {
 import { InvoicePdfFailure } from './generation-contract'
 import { InvoiceArchiveFailure } from './invoice-archive-contract'
 import type {
-  InvoiceArchive,
+  ArchivedPdfFilename,
   InvoiceRecord,
   RecordCreation,
 } from './invoice-archive-contract'
@@ -61,7 +61,7 @@ export type InvoiceArchiveAccess = {
     profileVersionId: string,
   ) => Promise<RecordCreation>
   markIssued: (number: string, version: number) => Promise<InvoiceRecord | null>
-  pdfFilename: InvoiceArchive['pdfFilename']
+  pdfFilename: ArchivedPdfFilename
 }
 
 function validationFailureMessages(result: InvalidInvoiceOutcome): string {

@@ -2,14 +2,16 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createProfileOperations } from './profile-domain'
 import { businessValidation } from './validation-composition'
-import { createBusinessProfileRepository } from './business-profile-repository'
+import { database } from './database/client'
+import { createBusinessProfileStore } from './database-stores'
+import { resetTestDatabase } from '../../../tests/support/vitest/database'
 import { createBusinessProfileScenario } from '../../../tests/scenarios/business-profile'
 
-beforeEach(() => localStorage.clear())
+beforeEach(() => resetTestDatabase())
 
 describe('Business Profile operations', () => {
   it('rejects invalid saves without overwriting the saved profile', async () => {
-    const repository = createBusinessProfileRepository(localStorage)
+    const repository = createBusinessProfileStore(database)
     const operations = createProfileOperations(businessValidation, repository)
     const profile = createBusinessProfileScenario()
     expect((await operations.save(profile)).valid).toBe(true)
@@ -20,7 +22,7 @@ describe('Business Profile operations', () => {
   })
 
   it('normalizes valid saving and distinguishes missing, incomplete and unavailable readiness', async () => {
-    const repository = createBusinessProfileRepository(localStorage)
+    const repository = createBusinessProfileStore(database)
     const operations = createProfileOperations(businessValidation, repository)
     const profile = createBusinessProfileScenario()
     expect(operations.readiness(null)).toEqual({

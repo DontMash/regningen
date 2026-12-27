@@ -8,15 +8,12 @@ import InvoiceArchivePage from './invoice-archive-page-composition'
 import InvoiceDetailPageComposition, {
   InvoiceDetailPending,
 } from './invoice-detail-page-composition'
-import { createBusinessProfileRepository } from './business-profile-repository'
 import {
   invoiceDraftStore,
   createEmptyInvoiceDraft,
 } from './invoice-draft-store'
-import {
-  saveBusinessProfile,
-  SCENARIO_PROFILE_VERSION_ID,
-} from '../../../tests/support/vitest/business-profile'
+import { saveBusinessProfile } from '../../../tests/support/vitest/business-profile'
+import { resetTestDatabase } from '../../../tests/support/vitest/database'
 import {
   archivedInvoiceDocument,
   openTestInvoiceArchive,
@@ -38,6 +35,7 @@ import {
 import { setLocale } from '@/paraglide/runtime'
 
 const profile = createBusinessProfileScenario()
+let profileVersionId: string
 
 function documentFor(overrides: InvoiceScenarioOverrides) {
   return archivedInvoiceDocument(createInvoiceScenario(overrides).input)
@@ -46,12 +44,18 @@ function documentFor(overrides: InvoiceScenarioOverrides) {
 /** 2026-001 with two versions, then 2026-002 with one. */
 async function seedArchive() {
   const archive = openTestInvoiceArchive()
-  await archive.recordCreation(await documentFor({ number: '2026-001' }), 'p1')
+  await archive.recordCreation(
+    await documentFor({ number: '2026-001' }),
+    profileVersionId,
+  )
   await archive.recordCreation(
     await documentFor({ number: '2026-001', subject: 'Geändert' }),
-    'p1',
+    profileVersionId,
   )
-  await archive.recordCreation(await documentFor({ number: '2026-002' }), 'p1')
+  await archive.recordCreation(
+    await documentFor({ number: '2026-002' }),
+    profileVersionId,
+  )
   return archive
 }
 
@@ -73,13 +77,14 @@ function interceptDownloads() {
   return downloads
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   localStorage.clear()
+  resetTestDatabase()
   sessionStorage.clear()
   setLocale('de', { reload: false })
   invoiceDraftStore.setState(() => createEmptyInvoiceDraft())
-  saveBusinessProfile(profile)
+  profileVersionId = await saveBusinessProfile(profile)
 })
 
 afterEach(() => {
@@ -186,7 +191,7 @@ describe('invoice archive list', () => {
         number: '2026-003',
         positions: [{ description: 'Emoji 🎉', amount: '107,00' }],
       }),
-      SCENARIO_PROFILE_VERSION_ID,
+      profileVersionId,
     )
     const archive = new InvoiceArchiveRobot(userEvent.setup())
     const downloads = interceptDownloads()
@@ -196,10 +201,10 @@ describe('invoice archive list', () => {
     await archive.expectMessage('PDF konnte nicht heruntergeladen werden')
     await archive.expectMessage(/Bitte Sonderzeichen in den Angaben prüfen\./)
 
-    saveBusinessProfile({ ...profile, ownerName: '' })
+    const incomplete = await saveBusinessProfile({ ...profile, ownerName: '' })
     await stored.recordCreation(
       await documentFor({ number: '2026-004' }),
-      'missing-version',
+      incomplete,
     )
     cleanup()
     await renderAtRoute('/invoices', InvoiceArchivePage)
@@ -233,8 +238,7 @@ describe('invoice detail', () => {
   })
 
   it('shows every version newest-first with hash and profile name, and downloads a version', async () => {
-    const { id } =
-      await createBusinessProfileRepository(localStorage).saveProfile(profile)
+    const id = profileVersionId
     const stored = openTestInvoiceArchive()
     await stored.recordCreation(await documentFor({ number: '2026-001' }), id)
     await stored.recordCreation(
@@ -257,19 +261,6 @@ describe('invoice detail', () => {
     await archive.expectMessage(/^Ausgestellt am /)
     await archive.expectNotIssuedVersions(1)
     expect((await stored.get('2026-001'))?.versions).toHaveLength(2)
-  })
-
-  it('notes a missing profile version and still offers the current profile fallback', async () => {
-    const stored = openTestInvoiceArchive()
-    await stored.recordCreation(
-      await documentFor({ number: '2026-009' }),
-      'deleted-profile-version',
-    )
-    const archive = new InvoiceArchiveRobot(userEvent.setup())
-    await renderAtRoute('/invoices/2026-009', () => (
-      <InvoiceDetailPageComposition number="2026-009" />
-    ))
-    await archive.expectMessage(/Profilversion fehlt/)
   })
 })
 
@@ -319,7 +310,7 @@ describe('archive Print on a mobile device', () => {
     const stored = openTestInvoiceArchive()
     await stored.recordCreation(
       await documentFor({ number: '2026-001' }),
-      SCENARIO_PROFILE_VERSION_ID,
+      profileVersionId,
     )
     const device = emulateMobileSharing()
     device.nextShare({ reject: new DOMException('Bad data', 'DataError') })
@@ -332,10 +323,10 @@ describe('archive Print on a mobile device', () => {
       'Das Teilen-Menü konnte nicht geöffnet werden. Bitte das PDF stattdessen herunterladen.',
     )
 
-    saveBusinessProfile({ ...profile, ownerName: '' })
+    const incomplete = await saveBusinessProfile({ ...profile, ownerName: '' })
     await stored.recordCreation(
       await documentFor({ number: '2026-004' }),
-      'missing-version',
+      incomplete,
     )
     cleanup()
     await renderAtRoute('/invoices', InvoiceArchivePage)
@@ -348,8 +339,7 @@ describe('archive Print on a mobile device', () => {
   })
 
   it('prints a specific version from the detail page', async () => {
-    const { id } =
-      await createBusinessProfileRepository(localStorage).saveProfile(profile)
+    const id = profileVersionId
     const stored = openTestInvoiceArchive()
     await stored.recordCreation(await documentFor({ number: '2026-001' }), id)
     await stored.recordCreation(

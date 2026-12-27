@@ -9,9 +9,12 @@ import { getLocale, overwriteGetLocale } from '@/paraglide/runtime'
 import { BusinessProfileRobot } from '../../../tests/robots/vitest/business-profile'
 import { createBusinessProfileScenario } from '../../../tests/scenarios/business-profile'
 import {
-  BUSINESS_PROFILE_STORAGE_KEY,
-  createBusinessProfileRepository,
-} from './business-profile-repository'
+  anotherTab,
+  announceFromAnotherTab,
+  failDatabase,
+  holdDatabase,
+  resetTestDatabase,
+} from '../../../tests/support/vitest/database'
 import { businessProfileStorageStatus } from './business-profile-storage-status'
 import {
   disposeTestRouters,
@@ -20,7 +23,7 @@ import {
 
 import {
   saveBusinessProfile,
-  profileDraftOf,
+  savedBusinessProfile,
 } from '../../../tests/support/vitest/business-profile'
 import {
   confirmDiscardProfileChanges,
@@ -36,6 +39,7 @@ beforeEach(() => {
   overwriteGetLocale(() => 'de')
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   window.localStorage.clear()
+  resetTestDatabase()
   businessProfileStorageStatus.setState(() => ({ error: null }))
 })
 
@@ -49,7 +53,7 @@ afterEach(() => {
 
 describe('business profile settings', () => {
   it('announces the loading Business Profile while showing a skeleton of the editor', async () => {
-    saveBusinessProfile(createBusinessProfileScenario())
+    await saveBusinessProfile(createBusinessProfileScenario())
     const businessProfile = new BusinessProfileRobot(userEvent.setup())
     await renderAtRoute('/settings/profile', BusinessProfilePage)
 
@@ -104,11 +108,7 @@ describe('business profile settings', () => {
     businessProfile.expectNoNotice(
       'Profilsicherung geladen. Bitte Profil speichern.',
     )
-    expect(
-      await createBusinessProfileRepository(window.localStorage)
-        .loadProfile()
-        .then(profileDraftOf),
-    ).toBeNull()
+    expect(await savedBusinessProfile()).toBeNull()
   })
 
   it.each(
@@ -123,7 +123,7 @@ describe('business profile settings', () => {
     async ({ order, completion }) => {
       const businessProfile = new BusinessProfileRobot(userEvent.setup())
       const saved = createBusinessProfileScenario()
-      saveBusinessProfile(saved)
+      await saveBusinessProfile(saved)
       const older = deferredFileRead('older.json')
       const newer = deferredFileRead('newer.json')
       const envelope = (businessName: string) =>
@@ -161,11 +161,7 @@ describe('business profile settings', () => {
       businessProfile.expectNoNotice(
         'Die Profilsicherung konnte nicht importiert werden.',
       )
-      expect(
-        await createBusinessProfileRepository(window.localStorage)
-          .loadProfile()
-          .then(profileDraftOf),
-      ).toEqual(saved)
+      expect(await savedBusinessProfile()).toEqual(saved)
     },
   )
 
@@ -182,7 +178,7 @@ describe('business profile settings', () => {
     async ({ action, completion }) => {
       const businessProfile = new BusinessProfileRobot(userEvent.setup())
       const profile = createBusinessProfileScenario()
-      saveBusinessProfile(profile)
+      await saveBusinessProfile(profile)
       const read = deferredFileRead()
       await renderAtRoute('/settings/profile', BusinessProfilePage)
       await businessProfile.expectReady()
@@ -243,12 +239,10 @@ describe('business profile settings', () => {
               ? profile.businessName
               : 'Working business',
         )
-      expect(
-        await createBusinessProfileRepository(window.localStorage)
-          .loadProfile()
-          .then(profileDraftOf),
-      ).toEqual(
-        action === 'delete' || action === 'reset'
+      expect(await savedBusinessProfile()).toEqual(
+        // A reset in another tab deletes rows only when it runs; the
+        // generation alone no longer hides stored data.
+        action === 'delete'
           ? null
           : action === 'save'
             ? { ...profile, businessName: 'Working business' }
@@ -277,11 +271,7 @@ describe('business profile settings', () => {
         'The profile backup could not be imported.',
       )
       businessProfile.expectNoNotice('Reading profile backup …')
-      expect(
-        await createBusinessProfileRepository(window.localStorage)
-          .loadProfile()
-          .then(profileDraftOf),
-      ).toBeNull()
+      expect(await savedBusinessProfile()).toBeNull()
       overwriteGetLocale(() => 'de')
       // A further upload causes a render in the current locale and remains editable.
       await businessProfile.importBackup(
@@ -310,17 +300,13 @@ describe('business profile settings', () => {
     businessProfile.expectNoNotice(
       'Profile backup loaded. Please save the profile.',
     )
-    expect(
-      await createBusinessProfileRepository(window.localStorage)
-        .loadProfile()
-        .then(profileDraftOf),
-    ).toBeNull()
+    expect(await savedBusinessProfile()).toBeNull()
   })
 
   it('keeps the form when a newer replacement is canceled and suppresses an earlier pending read', async () => {
     const businessProfile = new BusinessProfileRobot(userEvent.setup())
     const profile = createBusinessProfileScenario()
-    saveBusinessProfile(profile)
+    await saveBusinessProfile(profile)
     const older = deferredFileRead()
     const newer = deferredFileRead('newer.json')
     await renderAtRoute('/settings/profile', BusinessProfilePage)
@@ -338,11 +324,7 @@ describe('business profile settings', () => {
       'Die Profilsicherung konnte nicht importiert werden.',
     )
     businessProfile.expectProfileValues(profile)
-    expect(
-      await createBusinessProfileRepository(window.localStorage)
-        .loadProfile()
-        .then(profileDraftOf),
-    ).toEqual(profile)
+    expect(await savedBusinessProfile()).toEqual(profile)
     expect(hasUnsavedProfileChanges()).toBe(false)
   })
 
@@ -372,7 +354,7 @@ describe('business profile settings', () => {
       businessName: 'Unveränderter Betrieb',
       ownerName: 'Renée Beispiel',
     })
-    saveBusinessProfile(profile)
+    await saveBusinessProfile(profile)
     await renderAtRoute('/settings/profile', BusinessProfilePage)
 
     for (const message of [
@@ -393,20 +375,14 @@ describe('business profile settings', () => {
     ]) {
       await businessProfile.expectNotice(message)
     }
-    expect(
-      await createBusinessProfileRepository(window.localStorage)
-        .loadProfile()
-        .then(profileDraftOf),
-    ).toEqual(profile)
+    expect(await savedBusinessProfile()).toEqual(profile)
     expect(hasUnsavedProfileChanges()).toBe(false)
   })
 
   it('shows English storage-read recovery instead of an editable empty profile', async () => {
     overwriteGetLocale(() => 'en')
     const businessProfile = new BusinessProfileRobot(userEvent.setup())
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-      throw new DOMException('storage unavailable', 'SecurityError')
-    })
+    failDatabase()
     await renderAtRoute('/settings/profile', BusinessProfilePage)
 
     await businessProfile.expectNotice('Business Profile unavailable')
@@ -423,7 +399,7 @@ describe('business profile settings', () => {
       businessName: 'Unveränderter Betrieb',
       ownerName: 'Renée Beispiel',
     })
-    saveBusinessProfile(profile)
+    await saveBusinessProfile(profile)
     await renderAtRoute('/settings/profile', BusinessProfilePage)
     await businessProfile.expectReady()
     await businessProfile.enterProfile({ businessName: 'Neue Eingabe' })
@@ -432,11 +408,10 @@ describe('business profile settings', () => {
     await businessProfile.save()
 
     await businessProfile.expectNotice('Profile saved.')
-    expect(
-      await createBusinessProfileRepository(window.localStorage)
-        .loadProfile()
-        .then(profileDraftOf),
-    ).toEqual({ ...profile, businessName: 'Neue Eingabe' })
+    expect(await savedBusinessProfile()).toEqual({
+      ...profile,
+      businessName: 'Neue Eingabe',
+    })
     expect(hasUnsavedProfileChanges()).toBe(false)
   })
 
@@ -445,7 +420,7 @@ describe('business profile settings', () => {
     const profile = createBusinessProfileScenario({
       businessName: 'Unveränderter Betrieb',
     })
-    saveBusinessProfile(profile)
+    await saveBusinessProfile(profile)
     const createObjectURL = vi.fn<(blob: Blob) => string>(
       () => 'blob:english-profile-backup',
     )
@@ -506,18 +481,14 @@ describe('business profile settings', () => {
     await businessProfile.expectNotice(
       'Profile backup loaded. Please save the profile.',
     )
-    expect(
-      await createBusinessProfileRepository(window.localStorage)
-        .loadProfile()
-        .then(profileDraftOf),
-    ).toBeNull()
+    expect(await savedBusinessProfile()).toBeNull()
     expect(hasUnsavedProfileChanges()).toBe(true)
   })
 
   it('explains profile deletion in English without deleting before confirmation', async () => {
     const businessProfile = new BusinessProfileRobot(userEvent.setup())
     const profile = createBusinessProfileScenario()
-    saveBusinessProfile(profile)
+    await saveBusinessProfile(profile)
     await renderAtRoute('/settings/profile', BusinessProfilePage)
     await businessProfile.expectReady()
     overwriteGetLocale(() => 'en')
@@ -529,32 +500,19 @@ describe('business profile settings', () => {
       'The saved profile and current form inputs will be deleted. Invoice inputs, settings and downloaded PDFs will be retained.',
     )
     await businessProfile.expectNotice('Cancel')
-    expect(
-      await createBusinessProfileRepository(window.localStorage)
-        .loadProfile()
-        .then(profileDraftOf),
-    ).toEqual(profile)
+    expect(await savedBusinessProfile()).toEqual(profile)
   })
 
   it('reports English storage recovery guidance without saving or discarding working inputs', async () => {
     const businessProfile = new BusinessProfileRobot(userEvent.setup())
     const profile = createBusinessProfileScenario()
-    saveBusinessProfile(profile)
+    await saveBusinessProfile(profile)
     await renderAtRoute('/settings/profile', BusinessProfilePage)
     await businessProfile.expectReady()
     await businessProfile.enterProfile({
       businessName: 'Ungespeicherte Eingabe',
     })
-    const originalSetItem = Storage.prototype.setItem
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
-      this: Storage,
-      key: string,
-      value: string,
-    ) {
-      if (key === BUSINESS_PROFILE_STORAGE_KEY)
-        throw new DOMException('storage unavailable', 'QuotaExceededError')
-      return originalSetItem.call(this, key, value)
-    })
+    failDatabase(['saveProfile', 'deleteCurrentProfile'])
     overwriteGetLocale(() => 'en')
 
     await businessProfile.save()
@@ -565,35 +523,7 @@ describe('business profile settings', () => {
     await businessProfile.expectNotice(
       "The Business Profile could not be saved or read locally. Invoicing is blocked. Check the browser's storage settings and try saving again. Your changes remain in this form; there is no need to reload the page. For read or deletion problems, check storage again without saving changes.",
     )
-    expect(
-      await createBusinessProfileRepository(window.localStorage)
-        .loadProfile()
-        .then(profileDraftOf),
-    ).toEqual(profile)
-    expect(hasUnsavedProfileChanges()).toBe(true)
-  })
-
-  it('refuses a stale profile Save after application-reset invalidation even before a browser event arrives', async () => {
-    const businessProfile = new BusinessProfileRobot(userEvent.setup())
-    saveBusinessProfile(createBusinessProfileScenario())
-    await renderAtRoute('/settings/profile', BusinessProfilePage)
-    await businessProfile.expectReady()
-    await businessProfile.enterProfile({
-      businessName: 'Pre-reset working business',
-    })
-    window.localStorage.setItem(
-      'regningen.application-reset.generation',
-      'new-reset-generation',
-    )
-    await businessProfile.save()
-    await businessProfile.expectNotice(
-      'Profil konnte nicht gespeichert werden.',
-    )
-    expect(
-      await createBusinessProfileRepository(window.localStorage)
-        .loadProfile()
-        .then(profileDraftOf),
-    ).toBeNull()
+    expect(await savedBusinessProfile()).toEqual(profile)
     expect(hasUnsavedProfileChanges()).toBe(true)
   })
 
@@ -606,25 +536,19 @@ describe('business profile settings', () => {
     await businessProfile.expectReady()
     businessProfile.expectAllFieldsEmpty()
     businessProfile.expectSaveDisabled()
-    businessProfile.expectExportDisabled()
+    await businessProfile.expectExportDisabled()
 
     await businessProfile.enterProfile(profile)
     await businessProfile.expectSaveEnabled()
 
-    const persisted = await createBusinessProfileRepository(window.localStorage)
-      .loadProfile()
-      .then(profileDraftOf)
+    const persisted = await savedBusinessProfile()
     expect(persisted).toBeNull()
     await businessProfile.save()
 
     await businessProfile.expectNotice('Profil gespeichert.')
     await businessProfile.expectReady()
     businessProfile.expectProfileValues(profile)
-    expect(
-      await createBusinessProfileRepository(window.localStorage)
-        .loadProfile()
-        .then(profileDraftOf),
-    ).toEqual(profile)
+    expect(await savedBusinessProfile()).toEqual(profile)
     await businessProfile.openInvoiceEditor()
     await businessProfile.expectInvoiceRouteSelected()
   })
@@ -632,7 +556,7 @@ describe('business profile settings', () => {
   it('reports only values differing from the saved baseline as unsaved, including after Save', async () => {
     const businessProfile = new BusinessProfileRobot(userEvent.setup())
     const profile = createBusinessProfileScenario()
-    saveBusinessProfile(profile)
+    await saveBusinessProfile(profile)
     await renderAtRoute('/settings/profile', BusinessProfilePage)
     await businessProfile.expectReady()
     expect(hasUnsavedProfileChanges()).toBe(false)
@@ -664,7 +588,7 @@ describe('business profile settings', () => {
   it('restores the last successful saved baseline when discard is explicitly accepted', async () => {
     const businessProfile = new BusinessProfileRobot(userEvent.setup())
     const profile = createBusinessProfileScenario()
-    saveBusinessProfile(profile)
+    await saveBusinessProfile(profile)
     await renderAtRoute('/settings/profile', BusinessProfilePage)
     await businessProfile.expectReady()
     await businessProfile.enterProfile({
@@ -682,19 +606,72 @@ describe('business profile settings', () => {
 
     businessProfile.expectFieldValue('businessName', 'Neue gespeicherte Firma')
     expect(hasUnsavedProfileChanges()).toBe(false)
-    expect(
-      await createBusinessProfileRepository(window.localStorage)
-        .loadProfile()
-        .then(profileDraftOf),
-    ).toEqual({ ...profile, businessName: 'Neue gespeicherte Firma' })
+    expect(await savedBusinessProfile()).toEqual({
+      ...profile,
+      businessName: 'Neue gespeicherte Firma',
+    })
 
-    await createBusinessProfileRepository(window.localStorage).deleteProfile()
-    window.dispatchEvent(
-      new StorageEvent('storage', { key: BUSINESS_PROFILE_STORAGE_KEY }),
-    )
-    await waitFor(() => businessProfile.expectExportDisabled())
+    await anotherTab.deleteCurrentProfile()
+    await businessProfile.expectExportDisabled()
     businessProfile.expectFieldValue('businessName', 'Neue gespeicherte Firma')
     expect(hasUnsavedProfileChanges()).toBe(false)
+  })
+
+  it('lets the user leave without a question once a slow Save has stored the changes', async () => {
+    const businessProfile = new BusinessProfileRobot(userEvent.setup())
+    const profile = createBusinessProfileScenario()
+    await saveBusinessProfile(profile)
+    await renderAtRoute('/settings/profile', BusinessProfilePage)
+    await businessProfile.expectReady()
+    await businessProfile.enterProfile({ businessName: 'Langsam gespeichert' })
+    const release = holdDatabase(['saveProfile'])
+    await businessProfile.save()
+
+    let left: boolean | undefined
+    const leaving = confirmDiscardProfileChanges().then((allowed) => {
+      left = allowed
+    })
+    await act(async () => {})
+    expect(profileEditingStore.state.confirmation).toBeNull()
+    expect(left).toBeUndefined()
+    await act(async () => {
+      release()
+      await leaving
+    })
+
+    expect(left).toBe(true)
+    expect(profileEditingStore.state.confirmation).toBeNull()
+    expect(await savedBusinessProfile()).toEqual({
+      ...profile,
+      businessName: 'Langsam gespeichert',
+    })
+  })
+
+  it('asks whether to discard the changes when a slow Save fails while leaving', async () => {
+    const businessProfile = new BusinessProfileRobot(userEvent.setup())
+    const profile = createBusinessProfileScenario()
+    await saveBusinessProfile(profile)
+    await renderAtRoute('/settings/profile', BusinessProfilePage)
+    await businessProfile.expectReady()
+    await businessProfile.enterProfile({ businessName: 'Nicht gespeichert' })
+    const release = holdDatabase(['saveProfile'])
+    failDatabase(['saveProfile'])
+    await businessProfile.save()
+
+    const leaving = confirmDiscardProfileChanges()
+    await act(async () => {})
+    expect(profileEditingStore.state.confirmation).toBeNull()
+    await act(async () => release())
+
+    await waitFor(() =>
+      expect(profileEditingStore.state.confirmation).not.toBeNull(),
+    )
+    await act(async () => {
+      profileEditingStore.state.confirmation?.answer(false)
+      expect(await leaving).toBe(false)
+    })
+    expect(hasUnsavedProfileChanges()).toBe(true)
+    expect(await savedBusinessProfile()).toEqual(profile)
   })
 
   it('keeps an older saved empty profile editable with backup and deletion available but no Invoice action', async () => {
@@ -712,7 +689,7 @@ describe('business profile settings', () => {
       vatId: '',
       taxNumber: '',
     })
-    saveBusinessProfile(profile)
+    await saveBusinessProfile(profile)
     await renderAtRoute('/settings/profile', BusinessProfilePage)
     await businessProfile.expectReady()
     businessProfile.expectAllFieldsEmpty()
@@ -778,7 +755,7 @@ describe('business profile settings', () => {
       iban: 'DE89 3704 0044 0532 0130 00',
       taxNumber: '12/345/67890',
     })
-    saveBusinessProfile(profile)
+    await saveBusinessProfile(profile)
     const createObjectURL = vi.fn<(blob: Blob) => string>(
       () => 'blob:profile-backup',
     )
@@ -838,11 +815,7 @@ describe('business profile settings', () => {
       'Nicht exportierte Eingabe',
     )
     expect(hasUnsavedProfileChanges()).toBe(true)
-    expect(
-      await createBusinessProfileRepository(window.localStorage)
-        .loadProfile()
-        .then(profileDraftOf),
-    ).toEqual(profile)
+    expect(await savedBusinessProfile()).toEqual(profile)
   })
 
   it('stages a partial backup without saving and lets the user complete it before Save', async () => {
@@ -882,12 +855,8 @@ describe('business profile settings', () => {
     )
     businessProfile.expectFieldValue('businessName', 'Teilprofil Betrieb')
     businessProfile.expectSaveDisabled()
-    businessProfile.expectExportDisabled()
-    expect(
-      await createBusinessProfileRepository(window.localStorage)
-        .loadProfile()
-        .then(profileDraftOf),
-    ).toBeNull()
+    await businessProfile.expectExportDisabled()
+    expect(await savedBusinessProfile()).toBeNull()
 
     const completed = createBusinessProfileScenario({
       businessName: 'Teilprofil Betrieb',
@@ -895,11 +864,7 @@ describe('business profile settings', () => {
     await businessProfile.enterProfile(completed)
     await businessProfile.save()
     await businessProfile.expectNotice('Profil gespeichert.')
-    expect(
-      await createBusinessProfileRepository(window.localStorage)
-        .loadProfile()
-        .then(profileDraftOf),
-    ).toEqual(completed)
+    expect(await savedBusinessProfile()).toEqual(completed)
   })
 
   it('stages a confirmed complete backup, preserves it across remote deletion, and persists only on Save', async () => {
@@ -908,7 +873,7 @@ describe('business profile settings', () => {
     const imported = createBusinessProfileScenario({
       businessName: 'Importierte Firma',
     })
-    saveBusinessProfile(saved)
+    await saveBusinessProfile(saved)
     await renderAtRoute('/settings/profile', BusinessProfilePage)
     await businessProfile.expectReady()
 
@@ -931,21 +896,15 @@ describe('business profile settings', () => {
     )
     businessProfile.expectProfileValues(imported)
     expect(hasUnsavedProfileChanges()).toBe(true)
-    const repository = createBusinessProfileRepository(window.localStorage)
-    expect(await repository.loadProfile().then(profileDraftOf)).toEqual(saved)
+    expect(await savedBusinessProfile()).toEqual(saved)
 
-    await repository.deleteProfile()
-    window.dispatchEvent(
-      new StorageEvent('storage', { key: BUSINESS_PROFILE_STORAGE_KEY }),
-    )
-    await waitFor(() => businessProfile.expectExportDisabled())
+    await anotherTab.deleteCurrentProfile()
+    await businessProfile.expectExportDisabled()
     businessProfile.expectProfileValues(imported)
     expect(hasUnsavedProfileChanges()).toBe(true)
     await businessProfile.save()
     await businessProfile.expectNotice('Profil gespeichert.')
-    expect(await repository.loadProfile().then(profileDraftOf)).toEqual(
-      imported,
-    )
+    expect(await savedBusinessProfile()).toEqual(imported)
     expect(hasUnsavedProfileChanges()).toBe(false)
   })
 
@@ -953,7 +912,7 @@ describe('business profile settings', () => {
     const user = userEvent.setup()
     const businessProfile = new BusinessProfileRobot(user)
     const profile = createBusinessProfileScenario()
-    saveBusinessProfile(profile)
+    await saveBusinessProfile(profile)
     await renderAtRoute('/settings/profile', BusinessProfilePage)
     await businessProfile.expectReady()
     await businessProfile.enterProfile({ businessName: 'Lokale Eingabe' })
@@ -970,11 +929,7 @@ describe('business profile settings', () => {
     expect(hasUnsavedProfileChanges()).toBe(true)
     await businessProfile.enterProfile({ businessName: 'Weiterhin editierbar' })
     await businessProfile.expectSaveEnabled()
-    expect(
-      await createBusinessProfileRepository(window.localStorage)
-        .loadProfile()
-        .then(profileDraftOf),
-    ).toEqual(profile)
+    expect(await savedBusinessProfile()).toEqual(profile)
   })
 
   it('cancels profile deletion or confirms it and clears every profile field', async () => {
@@ -984,7 +939,7 @@ describe('business profile settings', () => {
       mobile: '0171 2345678',
       taxNumber: '12/345/67890',
     })
-    saveBusinessProfile(profile)
+    await saveBusinessProfile(profile)
     await renderAtRoute('/settings/profile', BusinessProfilePage)
     await businessProfile.expectReady()
     businessProfile.expectProfileValues(profile)
@@ -994,25 +949,15 @@ describe('business profile settings', () => {
     await businessProfile.cancelDeletion()
     businessProfile.expectFieldValue('businessName', 'Ungespeicherte Firma')
     expect(hasUnsavedProfileChanges()).toBe(true)
-    expect(
-      await createBusinessProfileRepository(window.localStorage)
-        .loadProfile()
-        .then(profileDraftOf),
-    ).toEqual(profile)
+    expect(await savedBusinessProfile()).toEqual(profile)
 
     await businessProfile.requestDeletion()
     await businessProfile.confirmDeletion()
-    await waitFor(async () =>
-      expect(
-        await createBusinessProfileRepository(window.localStorage)
-          .loadProfile()
-          .then(profileDraftOf),
-      ).toBeNull(),
-    )
+    await waitFor(async () => expect(await savedBusinessProfile()).toBeNull())
     await businessProfile.expectNotice('Profil gelöscht.')
     businessProfile.expectAllFieldsEmpty()
     expect(hasUnsavedProfileChanges()).toBe(false)
-    businessProfile.expectExportDisabled()
+    await businessProfile.expectExportDisabled()
     await businessProfile.enterProfile({ businessName: 'Neue Firma' })
     expect(hasUnsavedProfileChanges()).toBe(true)
     await businessProfile.enterProfile({ businessName: '' })
@@ -1023,22 +968,14 @@ describe('business profile settings', () => {
     const user = userEvent.setup()
     const businessProfile = new BusinessProfileRobot(user)
     const profile = createBusinessProfileScenario()
-    saveBusinessProfile(profile)
+    await saveBusinessProfile(profile)
     await renderAtRoute('/settings/profile', BusinessProfilePage)
     await businessProfile.expectReady()
     const anchorClick = vi
       .spyOn(HTMLAnchorElement.prototype, 'click')
       .mockImplementation(() => {})
 
-    const originalGetItem = Storage.prototype.getItem
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (
-      this: Storage,
-      key: string,
-    ) {
-      if (key === BUSINESS_PROFILE_STORAGE_KEY)
-        throw new DOMException('storage unavailable', 'SecurityError')
-      return originalGetItem.call(this, key)
-    })
+    const restoreReads = failDatabase(['loadCurrentProfile'])
     await businessProfile.exportBackup()
     await businessProfile.expectNotice(
       'Die Profilsicherung konnte nicht erstellt werden.',
@@ -1046,18 +983,10 @@ describe('business profile settings', () => {
     businessProfile.expectNoNotice('Sicherung erstellt.')
     expect(anchorClick).not.toHaveBeenCalled()
     vi.restoreAllMocks()
+    restoreReads()
 
     // Deleting keeps the profile's version history, so it writes the key.
-    const originalSetItem = Storage.prototype.setItem
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
-      this: Storage,
-      key: string,
-      value: string,
-    ) {
-      if (key === BUSINESS_PROFILE_STORAGE_KEY)
-        throw new DOMException('storage unavailable', 'SecurityError')
-      return originalSetItem.call(this, key, value)
-    })
+    failDatabase(['saveProfile', 'deleteCurrentProfile'])
     await businessProfile.requestDeletion()
     await businessProfile.confirmDeletion()
 
@@ -1066,59 +995,36 @@ describe('business profile settings', () => {
     )
     businessProfile.expectNoNotice('Profil gelöscht.')
     await businessProfile.expectStorageSaveFailure()
-    expect(
-      await createBusinessProfileRepository({
-        getItem: originalGetItem.bind(window.localStorage),
-        setItem: window.localStorage.setItem.bind(window.localStorage),
-        removeItem: () => {},
-      })
-        .loadProfile()
-        .then(profileDraftOf),
-    ).toEqual(profile)
+    expect(await savedBusinessProfile()).toEqual(profile)
   })
 
   it('recovers editing and deletion of an incomplete profile after a failed deletion without reloading', async () => {
     const businessProfile = new BusinessProfileRobot(userEvent.setup())
     const profile = createBusinessProfileScenario({ ownerName: '' })
-    saveBusinessProfile(profile)
+    await saveBusinessProfile(profile)
     await renderAtRoute('/settings/profile', BusinessProfilePage)
     await businessProfile.expectReady()
     await businessProfile.enterProfile({
       businessName: 'Lokale Eingabe behalten',
     })
     // Deleting keeps the profile's version history, so it writes the key.
-    const originalSetItem = Storage.prototype.setItem
-    const removalFault = vi
-      .spyOn(Storage.prototype, 'setItem')
-      .mockImplementation(function (this: Storage, key: string, value: string) {
-        if (key === BUSINESS_PROFILE_STORAGE_KEY)
-          throw new DOMException('removal unavailable', 'SecurityError')
-        return originalSetItem.call(this, key, value)
-      })
+    const removalFault = failDatabase(['saveProfile', 'deleteCurrentProfile'])
     await businessProfile.requestDeletion()
     await businessProfile.confirmDeletion()
     await businessProfile.expectStorageSaveFailure()
 
-    removalFault.mockRestore()
+    removalFault()
     await businessProfile.retryStorageRead()
     await businessProfile.expectReady()
     businessProfile.expectFieldValue('businessName', 'Lokale Eingabe behalten')
     expect(hasUnsavedProfileChanges()).toBe(true)
-    expect(
-      await createBusinessProfileRepository(window.localStorage)
-        .loadProfile()
-        .then(profileDraftOf),
-    ).toEqual(profile)
+    expect(await savedBusinessProfile()).toEqual(profile)
     await businessProfile.enterProfile({ ownerName: 'Erika Musterfrau' })
     await businessProfile.expectSaveEnabled()
     await businessProfile.requestDeletion()
     await businessProfile.confirmDeletion()
     await businessProfile.expectNotice('Profil gelöscht.')
-    expect(
-      await createBusinessProfileRepository(window.localStorage)
-        .loadProfile()
-        .then(profileDraftOf),
-    ).toBeNull()
+    expect(await savedBusinessProfile()).toBeNull()
     expect(hasUnsavedProfileChanges()).toBe(false)
   })
 
@@ -1126,31 +1032,24 @@ describe('business profile settings', () => {
     const user = userEvent.setup()
     const businessProfile = new BusinessProfileRobot(user)
     const profile = createBusinessProfileScenario()
-    saveBusinessProfile(profile)
+    await saveBusinessProfile(profile)
     await renderAtRoute('/settings/profile', BusinessProfilePage)
     await businessProfile.expectReady()
 
     await businessProfile.enterProfile({ businessName: 'Lokaler Betrieb' })
-    window.dispatchEvent(new StorageEvent('storage', { key: 'theme' }))
-    const repository = createBusinessProfileRepository(window.localStorage)
-    await repository.saveProfile({ ...profile, businessName: 'Anderer Tab' })
-    window.dispatchEvent(
-      new StorageEvent('storage', { key: BUSINESS_PROFILE_STORAGE_KEY }),
-    )
+    announceFromAnotherTab(['invoices'])
+    await anotherTab.saveProfile({ ...profile, businessName: 'Anderer Tab' })
     businessProfile.expectNoNotice('Profil in einem anderen Tab geändert')
     businessProfile.expectFieldValue('businessName', 'Lokaler Betrieb')
     await businessProfile.expectSaveEnabled()
 
-    await repository.deleteProfile()
-    window.dispatchEvent(
-      new StorageEvent('storage', { key: BUSINESS_PROFILE_STORAGE_KEY }),
-    )
-    await waitFor(() => businessProfile.expectExportDisabled())
+    await anotherTab.deleteCurrentProfile()
+    await businessProfile.expectExportDisabled()
     businessProfile.expectFieldValue('businessName', 'Lokaler Betrieb')
     businessProfile.expectNoNotice('Profil in einem anderen Tab geändert')
     await businessProfile.save()
     await businessProfile.expectNotice('Profil gespeichert.')
-    expect(await repository.loadProfile().then(profileDraftOf)).toEqual({
+    expect(await savedBusinessProfile()).toEqual({
       ...profile,
       businessName: 'Lokaler Betrieb',
     })
@@ -1159,15 +1058,12 @@ describe('business profile settings', () => {
   it('keeps the mounted form baseline even when another tab deletes an untouched saved profile', async () => {
     const businessProfile = new BusinessProfileRobot(userEvent.setup())
     const profile = createBusinessProfileScenario()
-    saveBusinessProfile(profile)
+    await saveBusinessProfile(profile)
     await renderAtRoute('/settings/profile', BusinessProfilePage)
     await businessProfile.expectReady()
 
-    await createBusinessProfileRepository(window.localStorage).deleteProfile()
-    window.dispatchEvent(
-      new StorageEvent('storage', { key: BUSINESS_PROFILE_STORAGE_KEY }),
-    )
-    await waitFor(() => businessProfile.expectExportDisabled())
+    await anotherTab.deleteCurrentProfile()
+    await businessProfile.expectExportDisabled()
     businessProfile.expectProfileValues(profile)
     await businessProfile.expectSaveEnabled()
   })
@@ -1175,24 +1071,14 @@ describe('business profile settings', () => {
   it('retains unsaved form values when synchronizing the saved profile fails to read storage', async () => {
     const businessProfile = new BusinessProfileRobot(userEvent.setup())
     const profile = createBusinessProfileScenario()
-    saveBusinessProfile(profile)
+    await saveBusinessProfile(profile)
     await renderAtRoute('/settings/profile', BusinessProfilePage)
     await businessProfile.expectReady()
     await businessProfile.enterProfile({
       businessName: 'Lokale Werte behalten',
     })
-    const originalGetItem = Storage.prototype.getItem
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (
-      this: Storage,
-      key: string,
-    ) {
-      if (key === BUSINESS_PROFILE_STORAGE_KEY)
-        throw new DOMException('read failed', 'SecurityError')
-      return originalGetItem.call(this, key)
-    })
-    window.dispatchEvent(
-      new StorageEvent('storage', { key: BUSINESS_PROFILE_STORAGE_KEY }),
-    )
+    failDatabase(['loadCurrentProfile'])
+    announceFromAnotherTab(['business-profile'])
 
     await businessProfile.expectStorageSaveFailure()
     await businessProfile.closeNotice()
@@ -1203,9 +1089,7 @@ describe('business profile settings', () => {
 
   it('reports local storage read failures instead of offering an empty editable profile', async () => {
     const businessProfile = new BusinessProfileRobot(userEvent.setup())
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-      throw new DOMException('storage unavailable', 'SecurityError')
-    })
+    failDatabase()
     await renderAtRoute('/settings/profile', BusinessProfilePage)
     await businessProfile.expectStorageUnavailable()
   })
@@ -1213,20 +1097,13 @@ describe('business profile settings', () => {
   it('retains working values after failed Save and retries after storage recovers without retyping', async () => {
     const businessProfile = new BusinessProfileRobot(userEvent.setup())
     const profile = createBusinessProfileScenario()
-    saveBusinessProfile(profile)
+    await saveBusinessProfile(profile)
     await renderAtRoute('/settings/profile', BusinessProfilePage)
     await businessProfile.expectReady()
     await businessProfile.enterProfile({
       businessName: 'Nicht gespeicherter Betrieb',
     })
-    const originalSetItem = Storage.prototype.setItem
-    const writeFault = vi
-      .spyOn(Storage.prototype, 'setItem')
-      .mockImplementation(function (this: Storage, key: string, value: string) {
-        if (key === BUSINESS_PROFILE_STORAGE_KEY)
-          throw new DOMException('storage unavailable', 'QuotaExceededError')
-        return originalSetItem.call(this, key, value)
-      })
+    const writeFault = failDatabase(['saveProfile', 'deleteCurrentProfile'])
     await businessProfile.save()
     await businessProfile.expectStorageSaveFailure()
     await businessProfile.closeNotice()
@@ -1237,13 +1114,9 @@ describe('business profile settings', () => {
     expect(hasUnsavedProfileChanges()).toBe(true)
     businessProfile.expectFieldDisabled('businessName')
     businessProfile.expectNoNotice('Profil gespeichert.')
-    expect(
-      await createBusinessProfileRepository(window.localStorage)
-        .loadProfile()
-        .then(profileDraftOf),
-    ).toEqual(profile)
+    expect(await savedBusinessProfile()).toEqual(profile)
 
-    writeFault.mockRestore()
+    writeFault()
     await businessProfile.expectSaveEnabled()
     await businessProfile.save()
     await businessProfile.expectNotice('Profil gespeichert.')
@@ -1252,10 +1125,9 @@ describe('business profile settings', () => {
       'Nicht gespeicherter Betrieb',
     )
     expect(hasUnsavedProfileChanges()).toBe(false)
-    expect(
-      await createBusinessProfileRepository(window.localStorage)
-        .loadProfile()
-        .then(profileDraftOf),
-    ).toEqual({ ...profile, businessName: 'Nicht gespeicherter Betrieb' })
+    expect(await savedBusinessProfile()).toEqual({
+      ...profile,
+      businessName: 'Nicht gespeicherter Betrieb',
+    })
   })
 })

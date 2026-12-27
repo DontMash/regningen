@@ -23,7 +23,7 @@ const FORMAT_VERSION = 1
  * One archived Invoice. Its versions hold Invoice Positions only, so files from
  * 1.x, which also held the editor's lines, are invalid.
  */
-export const invoiceRecordSchema = z
+const invoiceRecordSchema = z
   .object({
     number: z.string(),
     versions: z.array(

@@ -1,7 +1,6 @@
 import { cookieName } from '@/paraglide/runtime'
 import { THEME_STORAGE_KEY } from '@/lib/theme-policy'
-import { BUSINESS_PROFILE_STORAGE_KEY } from '../invoicing/business-profile-repository'
-import { INVOICE_ARCHIVE_STORAGE_KEY } from '../invoicing/invoice-archive-repository'
+import { resetInvoicingData } from '../invoicing/data-reset'
 import { PDF_NOTIFICATION_PREFERENCE_KEY } from '../pwa/notification-preference'
 import { ACKNOWLEDGMENT_STORAGE_KEY } from '../release-notes/browser-acknowledgment-persistence'
 import {
@@ -23,10 +22,19 @@ export {
   subscribeToApplicationReset,
 } from '@/lib/application-reset-generation'
 
+/**
+ * Where 1.x kept the Business Profile and the Invoice archive. They are never
+ * read or deleted on startup, but a reset removes them, so that it leaves no
+ * names, addresses or IBANs behind.
+ */
+const LEGACY_DATA_KEYS = [
+  'regningen.business-profile',
+  'regningen.invoice-archive',
+]
+
 const USER_DATA_KEYS = [
   INVOICE_LANGUAGE_KEY,
-  BUSINESS_PROFILE_STORAGE_KEY,
-  INVOICE_ARCHIVE_STORAGE_KEY,
+  ...LEGACY_DATA_KEYS,
   THEME_STORAGE_KEY,
   PDF_NOTIFICATION_PREFERENCE_KEY,
   ACKNOWLEDGMENT_STORAGE_KEY,
@@ -40,6 +48,8 @@ export async function resetApplication(): Promise<void> {
     const draftInvalidation = beginApplicationReset(generation)
     await draftInvalidation
     await clearInvoiceDraftForApplicationReset(generation)
+    // Every Business Profile and Invoice row, in one transaction.
+    await resetInvoicingData()
     for (const key of USER_DATA_KEYS) window.localStorage.removeItem(key)
     document.cookie = `${cookieName}=; path=/; max-age=0; samesite=lax`
     resetInvoiceLanguage()

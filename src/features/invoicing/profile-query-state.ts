@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useDeferredValue, useEffect, useSyncExternalStore } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { BusinessProfileDraft } from './validation-contract'
 import type { ProfileOperations } from './profile-contract'
@@ -41,14 +41,20 @@ export function createProfileQueryHooks(
       staleTime: Infinity,
       retry: false,
     })
+    // The profile arrives after the page has rendered. Deferring it lets React
+    // draw the forms that need it in short steps instead of one blocking task.
+    const data = useDeferredValue(query.data)
     return {
       ...query,
+      data,
+      isPending:
+        query.isPending || (data === undefined && query.data !== undefined),
       failureKind: query.isError
         ? isProfileStorageFailure(query.error)
           ? ('storage' as const)
           : ('unexpected' as const)
         : null,
-      readiness: operations.readiness(query.data?.profile, query.isError),
+      readiness: operations.readiness(data?.profile, query.isError),
       async entryDestination() {
         const result = await query.refetch()
         const readiness = operations.readiness(
@@ -78,7 +84,7 @@ export function createProfileQueryHooks(
     return useMutation({
       networkMode: 'always',
       mutationFn: (profile: BusinessProfileDraft) =>
-        runPwaCriticalOperation(() => operations.save(profile, generation)),
+        runPwaCriticalOperation(() => operations.save(profile)),
       onSuccess: (result) => {
         if (!result.valid || generation !== getApplicationResetGeneration())
           return
@@ -98,8 +104,7 @@ export function createProfileQueryHooks(
     const client = useQueryClient()
     return useMutation({
       networkMode: 'always',
-      mutationFn: () =>
-        runPwaCriticalOperation(() => operations.delete(generation)),
+      mutationFn: () => runPwaCriticalOperation(() => operations.delete()),
       onSuccess: () => {
         if (generation !== getApplicationResetGeneration()) return
         clearBusinessProfileStorageFailure()

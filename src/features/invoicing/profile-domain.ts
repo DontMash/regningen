@@ -1,9 +1,15 @@
 import type { BusinessValidation } from './validation-contract'
-import type { ProfileOperations, ProfilePersistence } from './profile-contract'
+import { encodeBusinessProfileBackup } from './business-profile-backup'
+import * as m from '@/paraglide/messages'
+import { ProfileFailure } from './profile-contract'
+import type {
+  BusinessProfileStore,
+  ProfileOperations,
+} from './profile-contract'
 
 export function createProfileOperations(
   validation: BusinessValidation,
-  persistence: ProfilePersistence,
+  store: BusinessProfileStore,
 ): ProfileOperations {
   return {
     fieldLimits: validation.profileFieldLimits,
@@ -16,17 +22,19 @@ export function createProfileOperations(
         ? { ready: true, profile: result.data }
         : { ready: false, reason: 'incomplete' }
     },
-    async save(input, generation) {
+    async save(input) {
       const result = validation.validateBusinessProfile(input)
       if (!result.valid) return result
-      return {
-        valid: true,
-        version: await persistence.saveProfile(result.data, generation),
-      }
+      return { valid: true, version: await store.save(result.data) }
     },
-    load: () => persistence.loadProfile(),
-    delete: (generation) => persistence.deleteProfile(generation),
-    export: () => persistence.exportProfile(),
-    loadProfileVersion: (id) => persistence.loadProfileVersion(id),
+    load: () => store.loadCurrent(),
+    delete: () => store.deleteCurrent(),
+    async export() {
+      const current = await store.loadCurrent()
+      if (current === null)
+        throw new ProfileFailure('missing', m.profile_backup_missing())
+      return encodeBusinessProfileBackup(current.profile)
+    },
+    loadProfileVersion: (id) => store.loadVersion(id),
   }
 }
