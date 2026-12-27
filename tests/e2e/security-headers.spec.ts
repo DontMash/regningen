@@ -1,3 +1,5 @@
+import { readdir } from 'node:fs/promises'
+import { join } from 'node:path'
 import { expect, test } from '../support/playwright/playwright'
 import { readHttp } from '../support/playwright/http-documents'
 import { RequestObserver } from '../support/playwright/requests'
@@ -310,6 +312,34 @@ test.describe('production browser security', () => {
       expect(conditional.headers['cache-control']).toBe(
         response.headers['cache-control'],
       )
+    }
+  })
+
+  test('only the database worker script may compile WebAssembly', async () => {
+    const assets = await readdir(
+      join(deployment.artifactPath('a', 'public'), 'assets'),
+    )
+    const worker = assets.find((name) => /^database\.worker-.+\.js$/.test(name))
+    const page = assets.find(
+      (name) => name.endsWith('.js') && !name.startsWith('database.worker-'),
+    )
+    expect(worker).toBeTruthy()
+    const workerPolicy = parseCspDirectives(
+      String(
+        (await readHttp(deployment.baseUrl, `/assets/${worker}`)).headers[
+          'content-security-policy'
+        ],
+      ),
+    )
+    expect(workerPolicy['script-src']).toBe("'self' 'wasm-unsafe-eval'")
+    for (const path of ['/de', '/en/invoice', `/assets/${page}`, '/sw.js']) {
+      const csp = String(
+        (await readHttp(deployment.baseUrl, path)).headers[
+          'content-security-policy'
+        ],
+      )
+      expect(csp, path).not.toContain('wasm-unsafe-eval')
+      expect(csp, path).not.toContain("'unsafe-eval'")
     }
   })
 

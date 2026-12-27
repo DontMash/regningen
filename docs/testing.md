@@ -49,7 +49,7 @@ Review integration tests for intent clarity, behavioral proof, and alignment wit
 
 Ordinary feature setup crosses the user-facing browser interface. For example, an Invoice journey that requires a Business Profile configures that profile through its UI first; the Invoice robot never repairs or creates its prerequisite implicitly. Keep prerequisite feature setup visible in the spec.
 
-Use browser-harness support only for conditions that ordinary UI actions cannot create or observe reliably, such as unavailable storage, a second tab, an operating-system preference change, outgoing-request observation, or downloaded artifact inspection. Configure real prerequisites through the UI before enabling a fault (for example, configure a Business Profile before making storage writes fail). Harness support controls the test environment; it is not a shortcut for installing normal feature data. Database faults (`StorageFaults`) answer or delay requests at the database worker's message boundary.
+Use browser-harness support only for conditions that ordinary UI actions cannot create or observe reliably, such as unavailable storage, a second tab, an operating-system preference change, outgoing-request observation, or downloaded artifact inspection. Configure real prerequisites through the UI before enabling a fault (for example, configure a Business Profile before making storage writes fail). Harness support controls the test environment; it is not a shortcut for installing normal feature data. Database faults (`StorageFaults`) answer or delay requests at the database worker's message boundary; `DatabaseControls` occupies the database as a writing tab would or raises its schema version as a newer app version would.
 
 ### Vitest
 

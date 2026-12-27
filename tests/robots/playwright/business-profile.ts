@@ -173,6 +173,12 @@ export class BusinessProfileRobot {
     ).toBeVisible()
   }
 
+  async expectStorageSaveErrorAbsent() {
+    await expect(
+      this.page.getByText('Profil konnte nicht gespeichert werden'),
+    ).toHaveCount(0)
+  }
+
   async closeStorageError() {
     await this.page
       .getByRole('alertdialog')
@@ -184,6 +190,12 @@ export class BusinessProfileRobot {
     await expect(
       this.page.getByText(/^(Profil gespeichert\.|Profile saved\.)$/).first(),
     ).toBeVisible()
+  }
+
+  async expectProfileSavedAbsent() {
+    await expect(
+      this.page.getByText(/^(Profil gespeichert\.|Profile saved\.)$/),
+    ).toHaveCount(0)
   }
 
   async expectUnsavedChangesWarning() {

@@ -1,4 +1,5 @@
 import { createBusinessProfileScenario } from '../scenarios/business-profile'
+import { DatabaseControls } from '../support/playwright/database'
 import { expect, test } from '../support/playwright/playwright'
 
 test('hydrates the application shell without bootstrap mismatches on entry and reload', async ({
@@ -484,4 +485,59 @@ test('recovers from an unknown route to the stable introduction and explicit pro
   await landing.expectIntroduction()
   await landing.startInvoice()
   await appShell.expectProfilePage()
+})
+
+test('shows another tab’s saved Business Profile after a tab closed in the middle of a write', async ({
+  harness,
+  appShell,
+  robotsForPage,
+  releaseNotes,
+  businessProfile,
+}) => {
+  await harness.open('/settings/profile')
+  await releaseNotes.acknowledgeReleaseNotes()
+  await businessProfile.configureBusinessProfile(
+    createBusinessProfileScenario({ businessName: 'Erster Betrieb' }),
+  )
+  await appShell.expectDesktopHeader('Erster Betrieb')
+  const saving = robotsForPage(
+    await harness.openAdditionalPage('/settings/profile'),
+  )
+  await saving.businessProfile.expectFieldValue(
+    'businessName',
+    'Erster Betrieb',
+  )
+  await saving.businessProfile.enterDetails({ businessName: 'Zweiter Betrieb' })
+  const writingTab = await harness.openAdditionalPage('/settings')
+  await new DatabaseControls(writingTab).occupyAsWritingTab()
+  await saving.businessProfile.saveProfile()
+  await saving.businessProfile.expectProfileSavedAbsent()
+
+  await writingTab.close()
+
+  await saving.businessProfile.expectProfileSaved()
+  await appShell.expectDesktopHeader('Zweiter Betrieb')
+})
+
+test('asks an older tab to reload once a newer app version changed the database', async ({
+  harness,
+  page,
+  appShell,
+  businessProfile,
+  releaseNotes,
+}) => {
+  await harness.open('/settings/profile')
+  await releaseNotes.acknowledgeReleaseNotes()
+  await businessProfile.configureBusinessProfile(
+    createBusinessProfileScenario({ businessName: 'Erster Betrieb' }),
+  )
+  const newerTab = await harness.openAdditionalPage('/settings')
+  await new DatabaseControls(newerTab).upgradeAsNewerAppVersion()
+
+  await businessProfile.enterDetails({ businessName: 'Nicht gespeichert' })
+  await businessProfile.saveProfile()
+
+  await appShell.expectReloadRequired()
+  await businessProfile.expectStorageSaveErrorAbsent()
+  await expect(page).toHaveURL(/\/de\/einstellungen\/profil$/)
 })

@@ -235,6 +235,18 @@ export class StorageFaults {
     this.databaseResetCleanup = null
   }
 
+  /** Delays saving the Business Profile until the returned release is called. */
+  async slowDownProfileSaves() {
+    const release = await this.page.evaluateHandle(
+      interceptDatabaseRequests,
+      intercepted(['saveProfile'], 'hold'),
+    )
+    return async () => {
+      await release.evaluate((restore) => restore())
+      await release.dispose()
+    }
+  }
+
   async preventReleaseNotesWrites() {
     await this.page.addInitScript((storageKey) => {
       const originalSetItem = Storage.prototype.setItem

@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { createBusinessProfileScenario } from '../scenarios/business-profile'
+import { createInvoiceScenario } from '../scenarios/invoice'
 import { PwaBrowserCapabilities } from '../support/playwright/pwa-capabilities'
 import { expect, test } from '../support/playwright/playwright'
 
@@ -672,4 +673,83 @@ test('moves the Business Profile and preferences into a separate browser with a 
   await other.settings.expectAppearance('Dark')
   await other.settings.openProfile()
   await other.businessProfile.expectFieldValue('businessName', 'Gesichert')
+})
+
+test('waits for a running save before leaving the Business Profile page', async ({
+  page,
+  appShell,
+  businessProfile,
+  invoice,
+  storageFaults,
+  harness,
+  releaseNotes,
+}) => {
+  await harness.open('/settings/profile')
+  await releaseNotes.acknowledgeReleaseNotes()
+  await businessProfile.configureBusinessProfile(
+    createBusinessProfileScenario({ businessName: 'Erster Betrieb' }),
+  )
+  const releaseSave = await storageFaults.slowDownProfileSaves()
+  await businessProfile.enterDetails({ businessName: 'Langsam gespeichert' })
+  await businessProfile.saveProfile()
+  await appShell.navigateToInvoice()
+
+  await businessProfile.expectUnsavedChangesWarningAbsent()
+  await expect(page).toHaveURL(/\/de\/einstellungen\/profil$/)
+  await releaseSave()
+
+  await invoice.expectReady()
+  await businessProfile.expectUnsavedChangesWarningAbsent()
+  await appShell.expectDesktopHeader('Langsam gespeichert')
+})
+
+test('restores the Business Profile and Invoices from a Full Backup after a reset', async ({
+  appShell,
+  invoice,
+  invoiceArchive,
+  settings,
+  releaseNotes,
+  businessProfile,
+  artifacts,
+  harness,
+}) => {
+  await harness.open('/settings/profile')
+  await releaseNotes.acknowledgeReleaseNotes()
+  await businessProfile.configureBusinessProfile(
+    createBusinessProfileScenario({ businessName: 'Erster Betrieb' }),
+  )
+  await appShell.navigateToInvoice()
+  await invoice.enterInvoice(
+    createInvoiceScenario({ number: '2026-001' }).input,
+  )
+  await invoice.createPdf()
+  await invoice.expectPdfCreated()
+
+  await appShell.navigateToSettings()
+  const exported = await artifacts.captureDownload(() =>
+    settings.requestFullBackupExport(),
+  )
+  const contents = await artifacts.readText(exported)
+  await settings.requestReset()
+  await settings.confirmReset()
+  await releaseNotes.acknowledgeReleaseNotes()
+  await appShell.expectProfilePage()
+  await businessProfile.expectFieldValue('businessName', '')
+
+  await appShell.navigateToSettings()
+  await settings.importFullBackup({
+    name: exported.suggestedFilename(),
+    contents,
+  })
+  await settings.expectImportReview([
+    'Das Unternehmensprofil aus der Sicherung wird zum aktuellen Unternehmensprofil.',
+    'Rechnungen: 1 (davon im Papierkorb: 0)',
+  ])
+  await settings.confirmImport()
+  await settings.expectImported()
+
+  await appShell.expectDesktopHeader('Erster Betrieb')
+  await invoiceArchive.openArchive()
+  await invoiceArchive.expectListed('2026-001')
+  await invoiceArchive.expectIssued('2026-001', true)
 })

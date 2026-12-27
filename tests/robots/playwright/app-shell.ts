@@ -213,6 +213,22 @@ export class AppShellRobot {
     ).toHaveCSS('font-family', /Lora Variable/)
   }
 
+  /** A newer app version changed the local data in another tab. */
+  async expectReloadRequired() {
+    const dialog = this.page.getByRole('alertdialog', {
+      name: 'Seite neu laden',
+    })
+    await expect(dialog).toBeVisible()
+    await expect(
+      dialog.getByText(/Dieser Tab liest und speichert nichts/),
+    ).toBeVisible()
+    await expect(
+      dialog.getByRole('button', { name: 'Neu laden', exact: true }),
+    ).toBeVisible()
+    await this.page.keyboard.press('Escape')
+    await expect(dialog).toBeVisible()
+  }
+
   async expectProfilePage() {
     await expect(this.page).toHaveURL(/\/de\/einstellungen\/profil$/)
     await expect(
