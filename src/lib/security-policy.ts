@@ -26,16 +26,19 @@ export function contentSecurityPolicy(options?: {
   nonce?: string
   collectorOrigin?: string
   trackerOrigin?: string
+  /** WebAssembly compilation, not JavaScript eval; for the database worker only. */
+  webAssembly?: boolean
 }) {
   const authorization = options?.nonce ? ` 'nonce-${options.nonce}'` : ''
   const collector = options?.collectorOrigin
     ? ` ${options.collectorOrigin}`
     : ''
+  const webAssembly = options?.webAssembly ? " 'wasm-unsafe-eval'" : ''
   const tracker = options?.trackerOrigin ? ` ${options.trackerOrigin}` : ''
 
   return [
     "default-src 'self'",
-    `script-src 'self'${authorization}${collector}`,
+    `script-src 'self'${authorization}${webAssembly}${collector}`,
     `style-src 'self'${authorization}`,
     `style-src-elem 'self'${authorization}`,
     // Base UI positioning, React styles and the theme's color-scheme require
@@ -52,6 +55,11 @@ export function contentSecurityPolicy(options?: {
     "frame-src 'none'",
     "frame-ancestors 'none'",
   ].join('; ')
+}
+
+/** A worker is governed by its own response's CSP, so documents stay strict. */
+export function isDatabaseWorker(pathname: string) {
+  return /^\/assets\/database\.worker-[\w-]+\.js$/.test(pathname)
 }
 
 const hstsDurations: Record<string, number> = {

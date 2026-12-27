@@ -55,6 +55,23 @@ export interface ProfilePersistence {
   loadProfileVersion: (id: string) => Promise<BusinessProfileDraft | null>
 }
 
+/**
+ * The saved Business Profile and its versions in this browser. Each operation
+ * is one transaction that every tab sees. It stores structurally supported
+ * working data and does not assert business validity. Expected failures
+ * reject with ProfileFailure('storage').
+ */
+export interface BusinessProfileStore {
+  /** The current profile together with its version id, read as one value. */
+  loadCurrent: () => Promise<BusinessProfileVersion | null>
+  /** Appends a version and makes it current. */
+  save: (profile: BusinessProfileDraft) => Promise<BusinessProfileVersion>
+  /** Clears the current profile; its versions remain until an application reset. */
+  deleteCurrent: () => Promise<void>
+  /** A version referenced by archived invoices; null when it does not exist. */
+  loadVersion: (id: string) => Promise<BusinessProfileDraft | null>
+}
+
 export type ProfileReadiness =
   | { ready: true; profile: BusinessProfile }
   | { ready: false; reason: 'missing' | 'incomplete' | 'unavailable' }

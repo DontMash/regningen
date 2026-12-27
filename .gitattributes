@@ -1,0 +1,4 @@
+# Generated files, collapsed in reviews.
+pnpm-lock.yaml linguist-generated
+public/third-party-notices.txt linguist-generated
+src/features/invoicing/database/migrations/meta/** linguist-generated

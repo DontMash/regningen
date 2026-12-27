@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   contentSecurityPolicy,
   deploymentCspOrigins,
+  isDatabaseWorker,
   securityHeaders,
 } from './security-policy'
 
@@ -84,6 +85,27 @@ describe('content security policy', () => {
     expect(csp).toContain(`script-src 'self' ${collector}`)
     expect(csp).toContain(`connect-src 'self' ${collector} ${tracker}`)
     expect(csp).not.toContain(`script-src 'self' ${collector} ${tracker}`)
+  })
+})
+
+describe('database worker policy', () => {
+  it('lets only the database worker script compile WebAssembly', () => {
+    expect(isDatabaseWorker('/assets/database.worker-B1x_9z.js')).toBe(true)
+    for (const pathname of [
+      '/',
+      '/invoice',
+      '/sw.js',
+      '/assets/index-B1x_9z.js',
+      '/assets/database.worker-B1x_9z.js.map',
+      '/assets/sqlite3-B1x_9z.wasm',
+      '/de/assets/database.worker-B1x_9z.js',
+    ])
+      expect(isDatabaseWorker(pathname), pathname).toBe(false)
+
+    const worker = contentSecurityPolicy({ webAssembly: true })
+    expect(worker).toContain("script-src 'self' 'wasm-unsafe-eval'")
+    expect(worker).not.toContain("'unsafe-eval'")
+    expect(contentSecurityPolicy()).not.toContain('wasm-unsafe-eval')
   })
 })
 

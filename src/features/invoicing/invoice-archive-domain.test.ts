@@ -327,14 +327,12 @@ describe('invoice archive domain', () => {
     })
 
     it('grows the suffix width when the increment overflows the padding', async () => {
-      expect(computeNextNumber([record('2025-099')], 40)).toBe('2025-100')
-      expect(computeNextNumber([record('007')], 40)).toBe('008')
+      expect(computeNextNumber(['2025-099'], 40)).toBe('2025-100')
+      expect(computeNextNumber(['007'], 40)).toBe('008')
     })
 
     it('breaks numeric ties by the full string', async () => {
-      expect(computeNextNumber([record('B-10'), record('A-10')], 40)).toBe(
-        'B-11',
-      )
+      expect(computeNextNumber(['B-10', 'A-10'], 40)).toBe('B-11')
     })
 
     it('ignores non-numeric numbers and includes trashed records', async () => {

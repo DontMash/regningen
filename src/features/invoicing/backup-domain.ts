@@ -1,5 +1,8 @@
 import type {
   BackupCollaborators,
+  BackupData,
+  BackupDataPlan,
+  BackupDataPlanning,
   BackupKind,
   BackupPreferences,
   Backups,
@@ -12,6 +15,7 @@ import type {
   PreferenceChange,
 } from './backup-contract'
 import { isBackupStorageFailure } from './backup-contract'
+import { contentHashInput } from './invoice-archive-domain'
 import type { InvoiceRecord } from './invoice-archive-contract'
 import type { BusinessProfileVersion } from './profile-contract'
 
@@ -38,6 +42,72 @@ function mergePreferences(
       ]),
     ],
   }
+}
+
+/**
+ * Checks of a file that need no data of this browser: unique numbers and the
+ * content hash of every version. Slow, so it runs before any transaction.
+ */
+export async function checkBackupIntegrity(
+  invoices: InvoiceRecord[],
+  hash: (value: unknown) => Promise<string>,
+): Promise<'duplicate-number' | 'content-hash-mismatch' | null> {
+  const numbers = new Set<string>()
+  for (const record of invoices) {
+    if (numbers.has(record.number)) return 'duplicate-number'
+    numbers.add(record.number)
+  }
+  for (const record of invoices)
+    for (const version of record.versions)
+      if (
+        (await hash(
+          contentHashInput(version.invoice, version.profileVersionId),
+        )) !== version.contentHash
+      )
+        return 'content-hash-mismatch'
+  return null
+}
+
+/**
+ * What a file adds to this browser's data: Invoices and Business Profile
+ * Versions it does not have yet, and the file's current Business Profile only
+ * while none is current here. Never replaces or changes local data.
+ */
+export function planBackupData(
+  data: BackupData,
+  local: {
+    numbers: ReadonlySet<string>
+    profileVersionIds: ReadonlySet<string>
+    currentProfileVersionId?: string
+  },
+): BackupDataPlanning {
+  const fileVersionIds = new Set(data.profileVersions.map(({ id }) => id))
+  for (const record of data.invoices)
+    for (const version of record.versions)
+      if (
+        !fileVersionIds.has(version.profileVersionId) &&
+        !local.profileVersionIds.has(version.profileVersionId)
+      )
+        return { status: 'rejected', reason: 'missing-profile-version' }
+  const plan: BackupDataPlan = {
+    invoices: data.invoices.filter(
+      (record) => !local.numbers.has(record.number),
+    ),
+    profileVersions: data.profileVersions.filter(
+      (version) => !local.profileVersionIds.has(version.id),
+    ),
+    skippedNumbers: data.invoices
+      .filter((record) => local.numbers.has(record.number))
+      .map((record) => record.number),
+    keepsLocalProfile: false,
+  }
+  if (data.currentProfileVersionId !== undefined) {
+    if (local.currentProfileVersionId === undefined)
+      plan.adoptCurrentProfileVersionId = data.currentProfileVersionId
+    else if (local.currentProfileVersionId !== data.currentProfileVersionId)
+      plan.keepsLocalProfile = true
+  }
+  return { status: 'planned', plan }
 }
 
 export function createBackups({

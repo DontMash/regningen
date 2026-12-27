@@ -15,5 +15,12 @@
   "common_invalid": "Please check this input.",
   "common_invalid_type": "Please enter a valid value.",
   "common_too_long": "Please enter no more than {maximum} characters.",
-  "common_too_short": "Please enter at least {minimum} characters."
+  "common_too_short": "Please enter at least {minimum} characters.",
+  "database_unavailable": "This browser cannot open the local database. Private windows may not offer it.",
+  "database_storage_failed": "The local database could not read or save the data. Nothing was changed.",
+  "database_outdated_title": "Reload this page",
+  "database_outdated_description": "A newer version of regningen changed the local data in another tab. This tab neither reads nor saves until it is reloaded.",
+  "database_failed_title": "Local data unavailable",
+  "database_failed_description": "The local data could not be upgraded to this version of regningen. Nothing was changed. Reload the page to try again.",
+  "database_reload": "Reload"
 }

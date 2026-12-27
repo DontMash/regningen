@@ -80,6 +80,62 @@ export interface BackupProfileStore {
   ) => Promise<void>
 }
 
+/** What a Backup holds of this browser's database, or what a file brings into it. */
+export type BackupData = {
+  invoices: InvoiceRecord[]
+  /** Every Business Profile Version, including ones no Invoice refers to. */
+  profileVersions: BusinessProfileVersion[]
+  currentProfileVersionId?: string
+}
+
+/** What an import would add; numbers that exist here, active or trashed, are skipped. */
+export type BackupDataPlan = {
+  invoices: InvoiceRecord[]
+  profileVersions: BusinessProfileVersion[]
+  /** Numbers that already exist here, in file order. */
+  skippedNumbers: string[]
+  /** The file's current Business Profile, adopted only while none is current here. */
+  adoptCurrentProfileVersionId?: string
+  /** A different local current Business Profile is kept instead of the file's. */
+  keepsLocalProfile: boolean
+}
+
+export type BackupDataPlanning =
+  | { status: 'planned'; plan: BackupDataPlan }
+  | {
+      status: 'rejected'
+      reason: Extract<
+        BackupRejectionReason,
+        'duplicate-number' | 'content-hash-mismatch' | 'missing-profile-version'
+      >
+    }
+
+export type ImportedData = {
+  addedInvoices: number
+  addedProfileVersions: number
+  /** The plan's skipped numbers plus any archived here since planning. */
+  skippedNumbers: string[]
+}
+
+/**
+ * The database half of the Backups. Each operation is one transaction;
+ * expected failures reject with BackupStoreFailure.
+ */
+export interface BackupStore {
+  exportData: () => Promise<BackupData>
+  /** Checks integrity and references against this browser's data; writes nothing. */
+  planImport: (data: BackupData) => Promise<BackupDataPlanning>
+  /** Adds everything in one transaction, or nothing. */
+  applyImport: (plan: BackupDataPlan) => Promise<ImportedData>
+}
+
+export class BackupStoreFailure extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options)
+    this.name = 'BackupStoreFailure'
+  }
+}
+
 /** The preferences as stored in this browser. Failures reject with BackupPreferenceFailure. */
 export interface BackupPreferenceStore {
   load: () => Promise<BackupPreferences>
@@ -99,6 +155,7 @@ export function isBackupStorageFailure(error: unknown): error is Error {
   return (
     error instanceof InvoiceArchiveFailure ||
     error instanceof ProfileFailure ||
+    error instanceof BackupStoreFailure ||
     error instanceof BackupPreferenceFailure
   )
 }

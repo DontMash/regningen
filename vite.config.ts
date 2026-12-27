@@ -299,6 +299,18 @@ const config = defineConfig(({ command, mode }) => {
     // bundles without a sourceMappingURL comment. Release CI uploads the maps
     // to the error tracker, then strips them from `.output` before packaging.
     build: { assetsInlineLimit: 0, sourcemap: true },
+    worker: { format: 'es' },
+    optimizeDeps: {
+      // Pre-bundling would separate SQLite from its .wasm file.
+      exclude: ['@sqlite.org/sqlite-wasm'],
+      // Vite's scan does not look into the database worker. Found only on the
+      // first database access, these would make it reload every open page.
+      include: [
+        'drizzle-orm',
+        'drizzle-orm/sqlite-core',
+        'drizzle-orm/sqlite-proxy',
+      ],
+    },
     plugins: [
       paraglideVitePlugin(paraglideOptions),
       developmentManifests(),
@@ -335,7 +347,8 @@ const config = defineConfig(({ command, mode }) => {
           // Include localized manifests via globbing, but never the base twice.
           globIgnores: ['**/manifest.webmanifest'],
           globPatterns: [
-            '**/*.{js,mjs,css,html,ico,png,svg,webp,woff,woff2,ttf,eot,webmanifest}',
+            // SQLite's .wasm file (0.9 MB) makes the database work offline.
+            '**/*.{js,mjs,css,html,ico,png,svg,webp,woff,woff2,ttf,eot,webmanifest,wasm}',
           ],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           cleanupOutdatedCaches: true,
