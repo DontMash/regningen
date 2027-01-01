@@ -30,6 +30,8 @@ The resolved non-secret origin/publication policy is serialized with the server-
 
 The Landing Page is never prepared, so that it is never outdated: the service worker fetches it from the network, and redirects to the Invoice page in the same language if that fails. Its code is stored with the rest, so the Application's footer link also works offline; it then shows the Landing Page of the running version.
 
+A Landing Page from the network can therefore be newer than the installed version. Where a service worker is in control, entering the Application from such a document loads a new document, which the worker answers with the installed version. Otherwise a version that nobody accepted would run, and could change the database so that the installed one can no longer open it. New visitors have no service worker yet and enter without a page load.
+
 Addresses without a language are answered by a small prepared entry document, `/app-entry.html` (`src/lib/app-entry.ts`). It has no content and only forwards, keeping query and fragment, in the remembered language, then the browser's, then German:
 
 | Address                                      | Installed app | Browser tab                                           |

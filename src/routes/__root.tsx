@@ -1,6 +1,6 @@
 import { getLocale } from '@/paraglide/runtime'
 import * as m from '@/paraglide/messages'
-import { CHOOSE_LOCALE_SCRIPT } from '@/lib/app-entry'
+import { CHOSEN_LOCALE_EXPRESSION } from '@/lib/app-entry'
 import { THEME_INIT_SCRIPT } from '@/lib/theme-policy'
 import {
   HeadContent,
@@ -27,7 +27,7 @@ interface MyRouterContext extends DeploymentContext {
 // The server redirects to an address with a language and without a trailing
 // slash wherever it can. Prepared offline documents and browsers that do not
 // announce navigations need the same before content is parsed.
-const LANGUAGE_ENTRY_SCRIPT = `(function(){var path=location.pathname;while(path.length>1&&path.endsWith('/'))path=path.slice(0,-1);if(path!==location.pathname){location.replace(path+location.search+location.hash);return}if(path!=='/')return;${CHOOSE_LOCALE_SCRIPT}location.replace('/'+locale+location.search+location.hash)})();`
+const LANGUAGE_ENTRY_SCRIPT = `(function(){var path=location.pathname;while(path.length>1&&path.endsWith('/'))path=path.slice(0,-1);if(path!==location.pathname){location.replace(path+location.search+location.hash);return}if(path!=='/')return;location.replace('/'+${CHOSEN_LOCALE_EXPRESSION}+location.search+location.hash)})();`
 
 export const Route = createRootRouteWithContext<MyRouterContext>()({
   beforeLoad: ({ serverContext, context }) => ({

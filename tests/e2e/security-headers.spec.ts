@@ -549,6 +549,14 @@ test.describe('production browser security', () => {
           )
           .toBeGreaterThan(before)
       }
+
+      // Back on the Landing Page, errors go unreported again.
+      await landing.returnHome()
+      await landing.expectIntroduction()
+      const reported = envelopeRequestCount(requests)
+      await causeUncaughtError(page)
+      await page.waitForTimeout(1000)
+      expect(envelopeRequestCount(requests)).toBe(reported)
       await context.close()
     } finally {
       await deployment.deploy('a')
@@ -601,7 +609,10 @@ test.describe('production browser security', () => {
       const probes = await installExecutionProbes(context, deployment.baseUrl)
       const page = await context.newPage()
       try {
-        await page.goto(`${deployment.baseUrl}${path}?security-probes`)
+        // React holds back clicks while it attaches to the page.
+        await new BrowserControls(page, context).open(
+          `${deployment.baseUrl}${path}?security-probes`,
+        )
         await activateProhibitedHandler(page)
         await expect
           .poll(() => executionProbeResult(page))

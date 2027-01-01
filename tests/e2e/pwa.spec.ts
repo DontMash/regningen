@@ -278,6 +278,9 @@ test('generated production workers prepare offline routes and prompt for same-ve
     expect(inspectHtml(await visitorPage.content()).mainText).toContain(
       'Release B landing document fixture',
     )
+    // Entering from there must not start a version nobody accepted.
+    await robotsForPage(visitorPage).landing.startInvoice()
+    await robotsForPage(visitorPage).pwa.expectRunningVersion(releaseA)
     await pwaBrowser.closePage(visitorPage)
     await expect(pageA).toHaveURL(
       `${deployment.baseUrl}/de/einstellungen/profil`,

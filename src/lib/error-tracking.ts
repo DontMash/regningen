@@ -1,6 +1,7 @@
 import * as Sentry from '@sentry/react'
 import type { BuildIdentity } from './build-identity'
 import type { ErrorTrackingPolicy } from './deployment-policy'
+import { isLandingPage } from './app-entry'
 
 // Vite replaces this with a literal in the artifact, never a runtime env lookup.
 declare const __BUILD_IDENTITY__: BuildIdentity
@@ -17,8 +18,12 @@ function carriesUiText(category: string | undefined) {
   )
 }
 
-/** Drop request credentials and any user identity from an outgoing event. */
-function scrubEvent(event: Sentry.ErrorEvent): Sentry.ErrorEvent {
+/**
+ * Drop request credentials and any user identity from an outgoing event. The
+ * Landing Page reports nothing, also if this tab was in the Application before.
+ */
+function scrubEvent(event: Sentry.ErrorEvent): Sentry.ErrorEvent | null {
+  if (isLandingPage(window.location.pathname)) return null
   if (event.request) {
     delete event.request.cookies
     delete event.request.headers
