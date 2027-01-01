@@ -69,11 +69,10 @@ export const invoicePdfCapability: InvoicePdfCapability = {
 
 async function renderInvoicePdf({
   profile,
-  invoice: validated,
+  invoice,
   totals,
   language: locale,
 }: InvoiceDocument): Promise<Uint8Array> {
-  const invoice = validated.draft
   const pdf = await PDFDocument.create()
   pdf.setTitle(m.pdf_title({ number: invoice.number }, { locale }))
   pdf.setLanguage(locale)
@@ -209,7 +208,7 @@ async function renderInvoicePdf({
   line(y - 8)
   y -= 27
 
-  for (const item of validated.positions) {
+  for (const item of invoice.positions) {
     const amount = item.grossAmount
 
     const descriptionLines = wrapText(item.description.trim(), font, 9, 350)

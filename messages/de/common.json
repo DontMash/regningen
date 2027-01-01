@@ -15,5 +15,12 @@
   "common_invalid": "Bitte prüfen Sie diese Eingabe.",
   "common_invalid_type": "Bitte geben Sie einen gültigen Wert ein.",
   "common_too_long": "Bitte geben Sie höchstens {maximum} Zeichen ein.",
-  "common_too_short": "Bitte geben Sie mindestens {minimum} Zeichen ein."
+  "common_too_short": "Bitte geben Sie mindestens {minimum} Zeichen ein.",
+  "database_unavailable": "Dieser Browser kann die lokale Datenbank nicht öffnen. Private Fenster bieten sie mitunter nicht an.",
+  "database_storage_failed": "Die lokale Datenbank konnte die Daten nicht lesen oder speichern. Es wurde nichts geändert.",
+  "database_outdated_title": "Seite neu laden",
+  "database_outdated_description": "Eine neuere Version von regningen hat die lokalen Daten in einem anderen Tab geändert. Dieser Tab liest und speichert nichts, bis er neu geladen wird.",
+  "database_failed_title": "Lokale Daten nicht verfügbar",
+  "database_failed_description": "Die lokalen Daten konnten nicht auf diese Version von regningen aktualisiert werden. Es wurde nichts geändert. Laden Sie die Seite neu, um es erneut zu versuchen.",
+  "database_reload": "Neu laden"
 }

@@ -20,6 +20,7 @@ import { PwaProvider } from '@/features/pwa/PwaProvider'
 import { Toaster } from '@/components/ui/toast'
 import SettingsGuards from '@/features/settings/SettingsGuards'
 import ApplicationResetListener from '@/features/settings/ApplicationResetListener'
+import DatabaseBlockDialog from '@/features/invoicing/DatabaseBlockDialog'
 import StoreDevtools from '../lib/theme-store-devtools'
 import TanStackQueryDevtools from '../integrations/tanstack-query/devtools'
 import appCss from '../styles.css?url'
@@ -168,6 +169,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
             <ReleaseNotesProvider>
               <ApplicationResetListener />
               <SettingsGuards />
+              <DatabaseBlockDialog />
               <Header />
               <main id="hauptinhalt" tabIndex={-1} className="min-h-screen">
                 {children}

@@ -4,9 +4,9 @@ import type { InvoiceScenarioInput } from '../../scenarios/invoice'
 import { createInvoiceGeneration } from '@/features/invoicing/generation-domain'
 import { businessValidation } from '@/features/invoicing/validation-composition'
 import type { InvoiceDocument } from '@/features/invoicing/generation-contract'
-import { createInvoiceArchive } from '@/features/invoicing/invoice-archive-domain'
-import { createInvoiceArchiveRepository } from '@/features/invoicing/invoice-archive-repository'
-import { sha256ContentHash } from '@/features/invoicing/invoice-archive-hash'
+import { database } from '@/features/invoicing/database/client'
+import { createInvoiceStore } from '@/features/invoicing/database-stores'
+import { setDatabaseClock } from './database'
 
 const validateOnly = createInvoiceGeneration(businessValidation, {
   render: () => Promise.reject(new Error('Archive support never renders.')),
@@ -48,11 +48,8 @@ export function sequentialArchiveClock() {
   return () => `2026-06-15T10:00:${String(tick++).padStart(2, '0')}.000Z`
 }
 
-/** The browser archive over this test's localStorage, with a deterministic clock. */
+/** The page's Invoice store over this test's database, with a deterministic clock. */
 export function openTestInvoiceArchive(now = sequentialArchiveClock()) {
-  return createInvoiceArchive(
-    createInvoiceArchiveRepository(window.localStorage),
-    sha256ContentHash,
-    now,
-  )
+  setDatabaseClock(now)
+  return createInvoiceStore(database)
 }

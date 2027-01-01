@@ -68,13 +68,13 @@ function createArchiveAccess(
       ) => {
         version += 1
         creations.push({
-          number: document.invoice.draft.number,
+          number: document.invoice.number,
           profileVersionId,
         })
         return {
           status: 'created' as const,
           kind: version === 1 ? ('new' as const) : ('version' as const),
-          record: { number: document.invoice.draft.number, versions: [] },
+          record: { number: document.invoice.number, versions: [] },
           version: {
             version,
             createdAt: '2026-06-15T10:00:00.000Z',

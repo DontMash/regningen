@@ -9,6 +9,10 @@ import {
   disposeTestRouters,
 } from '../../tests/support/vitest/render'
 import { saveBusinessProfile } from '../../tests/support/vitest/business-profile'
+import {
+  failDatabase,
+  resetTestDatabase,
+} from '../../tests/support/vitest/database'
 import { createBusinessProfileScenario } from '../../tests/scenarios/business-profile'
 import { businessProfileStorageStatus } from '@/features/invoicing/business-profile-storage-status'
 import { Route } from './index'
@@ -20,6 +24,7 @@ beforeEach(() => {
   setLocale('de', { reload: false })
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   window.localStorage.clear()
+  resetTestDatabase()
   businessProfileStorageStatus.setState(() => ({ error: null }))
 })
 
@@ -85,12 +90,8 @@ describe('home route', () => {
   it('explains browser storage failures in English and retries entry without losing the introduction', async () => {
     setLocale('en', { reload: false })
     const user = userEvent.setup()
-    saveBusinessProfile(createBusinessProfileScenario())
-    const storageFault = vi
-      .spyOn(Storage.prototype, 'getItem')
-      .mockImplementation(() => {
-        throw new DOMException('storage unavailable', 'SecurityError')
-      })
+    await saveBusinessProfile(createBusinessProfileScenario())
+    const restoreDatabase = failDatabase()
     await renderAtRoute('/', Home)
 
     expect(
@@ -107,7 +108,7 @@ describe('home route', () => {
         name: 'Create invoices. Directly in your browser.',
       }),
     ).toBeVisible()
-    storageFault.mockRestore()
+    restoreDatabase()
     await user.click(screen.getByRole('button', { name: 'Try again' }))
     expect(
       await screen.findByRole('heading', { name: 'Rechnungsseite geöffnet' }),
@@ -115,7 +116,7 @@ describe('home route', () => {
   })
 
   it('keeps its public introduction visible for a returning visitor instead of redirecting', async () => {
-    saveBusinessProfile(createBusinessProfileScenario())
+    await saveBusinessProfile(createBusinessProfileScenario())
     await renderAtRoute('/', Home)
 
     expect(
@@ -157,7 +158,7 @@ describe('home route', () => {
 
   it('selects the invoice editor after an explicit action with a complete saved profile', async () => {
     const user = userEvent.setup()
-    saveBusinessProfile(createBusinessProfileScenario())
+    await saveBusinessProfile(createBusinessProfileScenario())
     await renderAtRoute('/', Home)
 
     expect(
@@ -175,7 +176,9 @@ describe('home route', () => {
 
   it('uses the final create action to open profile setup when the saved profile is incomplete', async () => {
     const user = userEvent.setup()
-    saveBusinessProfile(createBusinessProfileScenario({ businessName: '' }))
+    await saveBusinessProfile(
+      createBusinessProfileScenario({ businessName: '' }),
+    )
     await renderAtRoute('/', Home)
 
     const actions = screen.getAllByRole('button', {
@@ -195,9 +198,7 @@ describe('home route', () => {
 
   it('keeps the introduction readable and explains entry retries while browser storage is unavailable', async () => {
     const user = userEvent.setup()
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-      throw new DOMException('storage unavailable', 'SecurityError')
-    })
+    failDatabase()
     await renderAtRoute('/', Home)
 
     await user.click(
@@ -235,12 +236,8 @@ describe('home route', () => {
 
   it('retries profile loading and selects the invoice editor once storage becomes readable again', async () => {
     const user = userEvent.setup()
-    saveBusinessProfile(createBusinessProfileScenario())
-    const storageFault = vi
-      .spyOn(Storage.prototype, 'getItem')
-      .mockImplementation(() => {
-        throw new DOMException('storage unavailable', 'SecurityError')
-      })
+    await saveBusinessProfile(createBusinessProfileScenario())
+    const restoreDatabase = failDatabase()
     await renderAtRoute('/', Home)
 
     expect(
@@ -248,7 +245,7 @@ describe('home route', () => {
         name: 'Unternehmensprofil nicht verfügbar',
       }),
     ).toBeVisible()
-    storageFault.mockRestore()
+    restoreDatabase()
     expect(
       screen.queryByRole('heading', { name: 'Rechnungsseite geöffnet' }),
     ).not.toBeInTheDocument()

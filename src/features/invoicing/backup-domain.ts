@@ -1,5 +1,8 @@
 import type {
   BackupCollaborators,
+  BackupData,
+  BackupDataPlan,
+  BackupDataPlanning,
   BackupKind,
   BackupPreferences,
   Backups,
@@ -12,6 +15,7 @@ import type {
   PreferenceChange,
 } from './backup-contract'
 import { isBackupStorageFailure } from './backup-contract'
+import { contentHashInput } from './invoice-archive-domain'
 import type { InvoiceRecord } from './invoice-archive-contract'
 import type { BusinessProfileVersion } from './profile-contract'
 
@@ -40,133 +44,151 @@ function mergePreferences(
   }
 }
 
+/** The Business Profile Versions the Invoices refer to. */
+function referencedVersions(
+  invoices: InvoiceRecord[],
+  versions: BusinessProfileVersion[],
+) {
+  const referenced = new Set(
+    invoices.flatMap((record) =>
+      record.versions.map((version) => version.profileVersionId),
+    ),
+  )
+  return versions.filter((version) => referenced.has(version.id))
+}
+
+function archiveBackupOf(
+  data: BackupData,
+  exportedAt: string,
+): InvoiceArchiveBackup {
+  return {
+    exportedAt,
+    invoices: data.invoices,
+    profileVersions: referencedVersions(data.invoices, data.profileVersions),
+  }
+}
+
+/** The database part of a decoded file, with every Business Profile Version it holds. */
+function dataOf(decoded: DecodedBackup): BackupData {
+  if (decoded.kind === 'archive')
+    return {
+      invoices: decoded.backup.invoices,
+      profileVersions: decoded.backup.profileVersions,
+    }
+  const { invoiceArchive, profileVersions, currentProfileVersionId } =
+    decoded.backup
+  const known = new Set(profileVersions.map((version) => version.id))
+  return {
+    invoices: invoiceArchive.invoices,
+    profileVersions: [
+      ...profileVersions,
+      ...invoiceArchive.profileVersions.filter(
+        (version) => !known.has(version.id),
+      ),
+    ],
+    ...(currentProfileVersionId === undefined
+      ? {}
+      : { currentProfileVersionId }),
+  }
+}
+
+/**
+ * Checks of a file that need no data of this browser: unique numbers and the
+ * content hash of every version. Slow, so it runs before any transaction.
+ */
+export async function checkBackupIntegrity(
+  invoices: InvoiceRecord[],
+  hash: (value: unknown) => Promise<string>,
+): Promise<'duplicate-number' | 'content-hash-mismatch' | null> {
+  const numbers = new Set<string>()
+  for (const record of invoices) {
+    if (numbers.has(record.number)) return 'duplicate-number'
+    numbers.add(record.number)
+  }
+  for (const record of invoices)
+    for (const version of record.versions)
+      if (
+        (await hash(
+          contentHashInput(version.invoice, version.profileVersionId),
+        )) !== version.contentHash
+      )
+        return 'content-hash-mismatch'
+  return null
+}
+
+/**
+ * What a file adds to this browser's data: Invoices and Business Profile
+ * Versions it does not have yet, and the file's current Business Profile only
+ * while none is current here. Never replaces or changes local data.
+ */
+export function planBackupData(
+  data: BackupData,
+  local: {
+    numbers: ReadonlySet<string>
+    profileVersionIds: ReadonlySet<string>
+    currentProfileVersionId?: string
+  },
+): BackupDataPlanning {
+  const fileVersionIds = new Set(data.profileVersions.map(({ id }) => id))
+  for (const record of data.invoices)
+    for (const version of record.versions)
+      if (
+        !fileVersionIds.has(version.profileVersionId) &&
+        !local.profileVersionIds.has(version.profileVersionId)
+      )
+        return { status: 'rejected', reason: 'missing-profile-version' }
+  const plan: BackupDataPlan = {
+    invoices: data.invoices.filter(
+      (record) => !local.numbers.has(record.number),
+    ),
+    profileVersions: data.profileVersions.filter(
+      (version) => !local.profileVersionIds.has(version.id),
+    ),
+    skippedNumbers: data.invoices
+      .filter((record) => local.numbers.has(record.number))
+      .map((record) => record.number),
+    keepsLocalProfile: false,
+  }
+  if (data.currentProfileVersionId !== undefined) {
+    if (local.currentProfileVersionId === undefined)
+      plan.adoptCurrentProfileVersionId = data.currentProfileVersionId
+    else if (local.currentProfileVersionId !== data.currentProfileVersionId)
+      plan.keepsLocalProfile = true
+  }
+  return { status: 'planned', plan }
+}
+
+/** Page-side Backups: files and preferences here, the database half in one transaction each. */
 export function createBackups({
-  archive,
-  profiles,
+  store,
   preferences,
   format,
-  hash,
   now,
 }: BackupCollaborators): Backups {
-  async function archiveBackup(
-    history: BusinessProfileVersion[],
-  ): Promise<InvoiceArchiveBackup> {
-    const invoices = (await archive.load()) ?? []
-    const referenced = new Set(
-      invoices.flatMap((record) =>
-        record.versions.map((version) => version.profileVersionId),
-      ),
-    )
-    return {
-      exportedAt: now(),
-      invoices,
-      profileVersions: history.filter((version) => referenced.has(version.id)),
-    }
-  }
-
-  /** Whole-file checks the format cannot express: identity, integrity and references. */
-  async function verify(
-    invoices: InvoiceRecord[],
-    fileVersions: BusinessProfileVersion[],
-    localVersions: BusinessProfileVersion[],
-  ) {
-    const numbers = new Set<string>()
-    for (const record of invoices) {
-      if (numbers.has(record.number)) return 'duplicate-number' as const
-      numbers.add(record.number)
-    }
-    const knownProfiles = new Set(
-      [...fileVersions, ...localVersions].map((version) => version.id),
-    )
-    for (const record of invoices) {
-      for (const version of record.versions) {
-        // Same canonical input as archive creation; the Invoice Language is not archived content.
-        const contentHash = await hash({
-          invoice: version.invoice,
-          profileVersionId: version.profileVersionId,
-        })
-        if (contentHash !== version.contentHash)
-          return 'content-hash-mismatch' as const
-        if (!knownProfiles.has(version.profileVersionId))
-          return 'missing-profile-version' as const
-      }
-    }
-    return null
-  }
-
   async function planDecoded(decoded: DecodedBackup): Promise<ImportPlanning> {
-    const importedArchive =
-      decoded.kind === 'archive'
-        ? decoded.backup
-        : decoded.backup.invoiceArchive
-    const fileVersions =
-      decoded.kind === 'archive'
-        ? importedArchive.profileVersions
-        : [
-            ...decoded.backup.profileVersions,
-            ...importedArchive.profileVersions.filter(
-              (version) =>
-                !decoded.backup.profileVersions.some(
-                  (entry) => entry.id === version.id,
-                ),
-            ),
-          ]
-    const history = await profiles.load()
-    const rejection = await verify(
-      importedArchive.invoices,
-      fileVersions,
-      history.profileVersions,
-    )
-    if (rejection) return { status: 'rejected', reason: rejection }
-
-    const localNumbers = new Set(
-      ((await archive.load()) ?? []).map((record) => record.number),
-    )
-    const invoices = importedArchive.invoices.filter(
-      (record) => !localNumbers.has(record.number),
-    )
-    const skippedNumbers = importedArchive.invoices
-      .filter((record) => localNumbers.has(record.number))
-      .map((record) => record.number)
-    const localProfileIds = new Set(
-      history.profileVersions.map((version) => version.id),
-    )
-    const profileVersions = fileVersions.filter(
-      (version) => !localProfileIds.has(version.id),
-    )
-
+    const planning = await store.planImport(dataOf(decoded))
+    if (planning.status === 'rejected') return planning
+    const data = planning.plan
     const plan: ImportPlan = {
       kind: decoded.kind,
-      invoices,
-      profileVersions,
+      data,
       summary: {
-        addedInvoices: invoices.length,
-        addedTrashedInvoices: invoices.filter(
+        addedInvoices: data.invoices.length,
+        addedTrashedInvoices: data.invoices.filter(
           (record) => record.deletedAt != null,
         ).length,
-        addedProfileVersions: profileVersions.length,
-        skippedNumbers,
-        adoptsCurrentProfile: false,
-        keepsLocalProfile: false,
+        addedProfileVersions: data.profileVersions.length,
+        skippedNumbers: data.skippedNumbers,
+        adoptsCurrentProfile: data.adoptCurrentProfileVersionId !== undefined,
+        keepsLocalProfile: data.keepsLocalProfile,
         changedPreferences: [],
         unchanged: false,
       },
     }
 
     if (decoded.kind === 'full') {
-      const imported = decoded.backup
-      if (imported.currentProfileVersionId !== undefined) {
-        if (history.currentVersionId === undefined) {
-          plan.adoptCurrentProfileVersionId = imported.currentProfileVersionId
-          plan.summary.adoptsCurrentProfile = true
-        } else if (
-          history.currentVersionId !== imported.currentProfileVersionId
-        ) {
-          plan.summary.keepsLocalProfile = true
-        }
-      }
       const local = await preferences.load()
-      const next = mergePreferences(local, imported.preferences)
+      const next = mergePreferences(local, decoded.backup.preferences)
       plan.summary.changedPreferences = IMPORTED_PREFERENCES.filter(
         (key) => local[key] !== next[key],
       )
@@ -179,8 +201,8 @@ export function createBackups({
     }
 
     plan.summary.unchanged =
-      plan.invoices.length === 0 &&
-      plan.profileVersions.length === 0 &&
+      data.invoices.length === 0 &&
+      data.profileVersions.length === 0 &&
       !plan.summary.adoptsCurrentProfile &&
       plan.preferences === undefined
     return { status: 'planned', plan }
@@ -188,25 +210,27 @@ export function createBackups({
 
   return {
     async exportArchive() {
-      const backup = await archiveBackup(
-        (await profiles.load()).profileVersions,
-      )
-      if (backup.invoices.length === 0) return null
-      return format.encode({ kind: 'archive', backup })
+      const data = await store.exportData()
+      if (data.invoices.length === 0) return null
+      return format.encode({
+        kind: 'archive',
+        backup: archiveBackupOf(data, now()),
+      })
     },
 
     async exportFull() {
-      const history = await profiles.load()
-      const current = history.profileVersions.find(
-        (version) => version.id === history.currentVersionId,
+      const data = await store.exportData()
+      const exportedAt = now()
+      const current = data.profileVersions.find(
+        (version) => version.id === data.currentProfileVersionId,
       )
       return format.encode({
         kind: 'full',
         backup: {
-          exportedAt: now(),
+          exportedAt,
           businessProfile: current?.profile ?? null,
-          invoiceArchive: await archiveBackup(history.profileVersions),
-          profileVersions: history.profileVersions,
+          invoiceArchive: archiveBackupOf(data, exportedAt),
+          profileVersions: data.profileVersions,
           ...(current ? { currentProfileVersionId: current.id } : {}),
           preferences: await preferences.load(),
         },
@@ -221,58 +245,49 @@ export function createBackups({
 
     async applyImport(plan: ImportPlan): Promise<ImportOutcome> {
       const completed: ImportStep[] = []
-      let step: ImportStep = 'profile-versions'
-      let addedInvoices = 0
-      const skippedNumbers = [...plan.summary.skippedNumbers]
+      let imported = {
+        addedInvoices: 0,
+        addedProfileVersions: 0,
+        skippedNumbers: plan.summary.skippedNumbers,
+      }
+      const writesData =
+        plan.data.invoices.length > 0 ||
+        plan.data.profileVersions.length > 0 ||
+        plan.data.adoptCurrentProfileVersionId !== undefined
       try {
-        if (
-          plan.profileVersions.length > 0 ||
-          plan.adoptCurrentProfileVersionId !== undefined
-        ) {
-          await profiles.add(
-            plan.profileVersions,
-            plan.adoptCurrentProfileVersionId,
-          )
-          completed.push(step)
-        }
-        step = 'archive'
-        if (plan.invoices.length > 0) {
-          // Re-read so a number archived since planning is skipped, never replaced.
-          const records = (await archive.load()) ?? []
-          const numbers = new Set(records.map((record) => record.number))
-          const added = plan.invoices.filter(
-            (record) => !numbers.has(record.number),
-          )
-          skippedNumbers.push(
-            ...plan.invoices
-              .filter((record) => numbers.has(record.number))
-              .map((record) => record.number),
-          )
-          if (added.length > 0) await archive.save([...records, ...added])
-          addedInvoices = added.length
-          completed.push(step)
-        }
-        step = 'preferences'
-        if (plan.preferences) {
-          await preferences.save(plan.preferences)
-          completed.push(step)
-        }
+        if (writesData) imported = await store.applyImport(plan.data)
       } catch (error) {
         if (!isBackupStorageFailure(error)) throw error
         return {
           status: 'storage-failed',
           completed,
-          failedStep: step,
+          failedStep: 'profile-versions',
           cause: error,
+        }
+      }
+      if (
+        imported.addedProfileVersions > 0 ||
+        plan.data.adoptCurrentProfileVersionId !== undefined
+      )
+        completed.push('profile-versions')
+      if (imported.addedInvoices > 0) completed.push('archive')
+      // Applied after the data has committed, so its failure is reported on its own.
+      if (plan.preferences) {
+        try {
+          await preferences.save(plan.preferences)
+        } catch (error) {
+          if (!isBackupStorageFailure(error)) throw error
+          return {
+            status: 'storage-failed',
+            completed,
+            failedStep: 'preferences',
+            cause: error,
+          }
         }
       }
       return {
         status: 'imported',
-        addedInvoices,
-        addedProfileVersions: completed.includes('profile-versions')
-          ? plan.profileVersions.length
-          : 0,
-        skippedNumbers,
+        ...imported,
         ...(plan.summary.changedPreferences.includes('interfaceLanguage') &&
         plan.preferences
           ? { interfaceLanguage: plan.preferences.interfaceLanguage }

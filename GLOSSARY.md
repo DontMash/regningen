@@ -36,7 +36,7 @@ A charge for a good or service on one invoice, with a description and gross amou
 _Avoid_: Product (when referring to a charge on an invoice)
 
 **Invoice Version**:
-One archived state of an Invoice's content, identified by its version number, creation time, and content hash within the Invoice's archive record. Saving or creating the same invoice number with changed content appends a new Invoice Version; identical content adds none, whatever the **Invoice Language**.
+One archived state of an Invoice's content: its number, date, subject, **Recipient**, VAT rate, **Invoice Positions** and totals, never the inputs of an **Invoice Draft**. Its totals stay as they were when it was created. It is identified by its version number, creation time, and content hash within the Invoice's archive record. Saving or creating the same invoice number with changed content appends a new Invoice Version; identical content adds none, whatever the **Invoice Language**.
 _Avoid_: Invoice Draft (the editable working inputs), revision (when referring to the archived state)
 
 **Issued**:

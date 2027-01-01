@@ -39,7 +39,7 @@ export type RecordCreation =
 /** Expected operational failures only. Arbitrary defects must retain their identity. */
 export class InvoiceArchiveFailure extends Error {
   constructor(
-    public readonly reason: 'storage' | 'representation' | 'reset',
+    public readonly reason: 'storage',
     message: string,
     options?: ErrorOptions,
   ) {
@@ -60,13 +60,11 @@ export type ArchiveVersionPdf = (
 
 export type ContentHash = (value: unknown) => Promise<string>
 
-/** Whole-archive storage adapter; the caller sequences reads and writes. */
-export interface InvoiceArchiveStorage {
-  load: () => Promise<InvoiceRecord[] | null>
-  save: (records: InvoiceRecord[]) => Promise<void>
-}
-
-export interface InvoiceArchive {
+/**
+ * The archived Invoices in this browser. Each operation is one transaction
+ * that every tab sees; expected failures reject with InvoiceArchiveFailure.
+ */
+export interface InvoiceStore {
   /** Appends a version when content changed, creates the record otherwise; identical content is a no-op. */
   recordCreation: (
     document: InvoiceDocument,
@@ -77,17 +75,19 @@ export interface InvoiceArchive {
   get: (number: string) => Promise<InvoiceRecord | null>
   softDelete: (number: string) => Promise<InvoiceRecord | null>
   restore: (number: string) => Promise<InvoiceRecord | null>
+  /** Deletes the record with all its versions and positions. */
   deletePermanently: (number: string) => Promise<boolean>
   /** Records the first PDF of a version; later calls and unknown versions change nothing. */
   markIssued: (number: string, version: number) => Promise<InvoiceRecord | null>
-  /**
-   * The PDF filename of an archived version: the localized name for its number
-   * (made filename-safe) and date, with "-vN" from the second version on.
-   */
-  pdfFilename: (
-    version: InvoiceVersion,
-    localizedName: (parts: { number: string; date: string }) => string,
-  ) => string
   /** Next free number derived from the highest numeric suffix across active and trashed records. */
   nextNumber: (maxLength: number) => Promise<string | null>
 }
+
+/**
+ * The PDF filename of an archived version: the localized name for its number
+ * (made filename-safe) and date, with "-vN" from the second version on.
+ */
+export type ArchivedPdfFilename = (
+  version: InvoiceVersion,
+  localizedName: (parts: { number: string; date: string }) => string,
+) => string

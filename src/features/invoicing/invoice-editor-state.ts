@@ -1,9 +1,11 @@
 import type { Store } from '@tanstack/store'
 import type {
   BusinessValidation,
+  EntryLanguage,
   InvoiceDraft,
   InvoiceEditing,
   InvoiceLineDraft,
+  ValidatedInvoice,
   ValidationFailure,
 } from './validation-contract'
 import { validationMessage } from './validation-feedback'
@@ -91,9 +93,12 @@ export function createInvoiceEditorState({
       invoice.setState(() => freshInvoice())
       unfinished.setState(() => ({ description: '', amount: '' }))
     },
-    /** Replaces the working draft; callers ask for confirmation first via requiresLoadConfirmation. */
-    loadArchivedDraft(draft: InvoiceDraft) {
-      invoice.setState(() => ({ ...draft }))
+    /**
+     * Replaces the working draft with archived content, its amounts written in
+     * the entry language; callers ask for confirmation first via requiresLoadConfirmation.
+     */
+    loadArchivedInvoice(archived: ValidatedInvoice, locale: EntryLanguage) {
+      invoice.setState(() => editing.draftOf(archived, locale))
       unfinished.setState(() => ({ description: '', amount: '' }))
     },
     derive() {

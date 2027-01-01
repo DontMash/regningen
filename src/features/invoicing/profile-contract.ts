@@ -20,8 +20,7 @@ export type ProfileSaveOutcome =
 /** Expected operational failures only. Arbitrary defects must retain their identity. */
 export class ProfileFailure extends Error {
   constructor(
-    public readonly reason:
-      'storage' | 'representation' | 'reset' | 'missing' | 'backup',
+    public readonly reason: 'storage' | 'representation' | 'missing' | 'backup',
     message: string,
     options?: ErrorOptions,
   ) {
@@ -39,20 +38,21 @@ export function isProfileStorageFailure(
   )
 }
 
-/** Persistence accepts structurally supported working data; it does not assert business validity. */
-export interface ProfilePersistence {
+/**
+ * The saved Business Profile and its versions in this browser. Each operation
+ * is one transaction that every tab sees. It stores structurally supported
+ * working data and does not assert business validity. Expected failures
+ * reject with ProfileFailure('storage').
+ */
+export interface BusinessProfileStore {
   /** The current profile together with its version id, read as one value. */
-  loadProfile: () => Promise<BusinessProfileVersion | null>
+  loadCurrent: () => Promise<BusinessProfileVersion | null>
   /** Appends a version and makes it current. */
-  saveProfile: (
-    profile: BusinessProfileDraft,
-    generation?: string,
-  ) => Promise<BusinessProfileVersion>
+  save: (profile: BusinessProfileDraft) => Promise<BusinessProfileVersion>
   /** Clears the current profile; its versions remain until an application reset. */
-  deleteProfile: (generation?: string) => Promise<void>
-  exportProfile: () => Promise<string>
-  /** Append-only profile version history referenced by archived invoices. */
-  loadProfileVersion: (id: string) => Promise<BusinessProfileDraft | null>
+  deleteCurrent: () => Promise<void>
+  /** A version referenced by archived invoices; null when it does not exist. */
+  loadVersion: (id: string) => Promise<BusinessProfileDraft | null>
 }
 
 export type ProfileReadiness =
@@ -67,12 +67,10 @@ export interface ProfileOperations {
     input: BusinessProfileDraft | null | undefined,
     unavailable?: boolean,
   ) => ProfileReadiness
-  save: (
-    input: BusinessProfileDraft,
-    generation?: string,
-  ) => Promise<ProfileSaveOutcome>
+  save: (input: BusinessProfileDraft) => Promise<ProfileSaveOutcome>
   load: () => Promise<BusinessProfileVersion | null>
-  delete: (generation?: string) => Promise<void>
+  delete: () => Promise<void>
+  /** The Business Profile Backup text; rejects with reason 'missing' without a current profile. */
   export: () => Promise<string>
   loadProfileVersion: (id: string) => Promise<BusinessProfileDraft | null>
 }

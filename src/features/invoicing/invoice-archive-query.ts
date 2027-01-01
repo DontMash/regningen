@@ -2,8 +2,9 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type {
   ArchiveFilter,
+  ArchivedPdfFilename,
   ArchiveVersionPdf,
-  InvoiceArchive,
+  InvoiceStore,
   InvoiceRecord,
   InvoiceVersion,
   RecordCreation,
@@ -43,13 +44,15 @@ function reportArchiveFailure(error: unknown, title: string) {
 
 export function createInvoiceArchiveHooks({
   archive,
+  pdfFilename,
   subscribe,
   numberLimit,
   pdf,
   download,
   print,
 }: {
-  archive: InvoiceArchive
+  archive: InvoiceStore
+  pdfFilename: ArchivedPdfFilename
   subscribe: (listener: () => void) => () => void
   numberLimit: number
   pdf: ArchiveVersionPdf
@@ -162,7 +165,7 @@ export function createInvoiceArchiveHooks({
         await invalidate()
         return outcome
       },
-      pdfFilename: archive.pdfFilename,
+      pdfFilename,
       /**
        * The trashed record holding this number, which must be restored before
        * reuse; 'failed' once an unreadable archive has been reported.

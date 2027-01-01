@@ -7,17 +7,67 @@ import type {
   FullBackup,
   InvoiceArchiveBackup,
 } from './backup-contract'
-import { invoiceRecordSchema } from './invoice-archive-repository'
+import { SUPPORTED_VAT_RATES } from './validation-contract'
 import {
   BACKUP_FORMAT as BUSINESS_PROFILE_BACKUP_FORMAT,
   businessProfileBackupSchema,
   createBusinessProfileBackup,
   profileVersionSchema,
-} from './business-profile-repository'
+} from './business-profile-backup'
 
 const ARCHIVE_FORMAT = 'regningen-invoice-archive'
 const FULL_FORMAT = 'regningen-full-backup'
 const FORMAT_VERSION = 1
+
+/**
+ * One archived Invoice. Its versions hold Invoice Positions only, so files from
+ * 1.x, which also held the editor's lines, are invalid.
+ */
+const invoiceRecordSchema = z
+  .object({
+    number: z.string(),
+    versions: z.array(
+      z
+        .object({
+          version: z.number().int().positive(),
+          createdAt: z.string(),
+          issuedAt: z.string().optional(),
+          contentHash: z.string(),
+          profileVersionId: z.string(),
+          invoice: z
+            .object({
+              number: z.string(),
+              date: z.string(),
+              subject: z.string(),
+              company: z.string(),
+              name: z.string(),
+              street: z.string(),
+              postalCode: z.string(),
+              town: z.string(),
+              rate: z.literal(SUPPORTED_VAT_RATES),
+              positions: z.array(
+                z
+                  .object({
+                    description: z.string(),
+                    grossAmount: z.number().int(),
+                  })
+                  .strict(),
+              ),
+            })
+            .strict(),
+          totals: z
+            .object({
+              gross: z.number().int(),
+              net: z.number().int(),
+              tax: z.number().int(),
+            })
+            .strict(),
+        })
+        .strict(),
+    ),
+    deletedAt: z.string().optional(),
+  })
+  .strict()
 
 const archiveBackupSchema = z
   .object({

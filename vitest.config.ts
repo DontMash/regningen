@@ -4,11 +4,21 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   resolve: {
     tsconfigPaths: true,
-    alias: {
-      'virtual:pwa-register': fileURLToPath(
-        new URL('./tests/support/vitest/pwa-register.ts', import.meta.url),
-      ),
-    },
+    alias: [
+      {
+        find: 'virtual:pwa-register',
+        replacement: fileURLToPath(
+          new URL('./tests/support/vitest/pwa-register.ts', import.meta.url),
+        ),
+      },
+      // The real worker code runs in the test process; see the module.
+      {
+        find: /^@\/features\/invoicing\/database\/start-worker$/,
+        replacement: fileURLToPath(
+          new URL('./tests/support/vitest/database-worker.ts', import.meta.url),
+        ),
+      },
+    ],
   },
   test: {
     environment: 'node',

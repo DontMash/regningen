@@ -21,6 +21,8 @@ The sole inline concession is `style-src-attr 'unsafe-inline'`, for existing ser
 
 `/sw.js` receives its own CSP response header: same-origin scripts/imports and connections, with no nonce, eval, or inline script permission. The document's `worker-src` alone would not protect worker execution. Workbox caches each prepared HTML response with its original headers and nonce. Offline reuse of that complete origin-local response is intentional; fresh network renders never share a deployment-wide nonce.
 
+The database worker script (`/assets/database.worker-*.js`) also receives its own CSP response header: the document policy plus `'wasm-unsafe-eval'` in `script-src`, which SQLite's WebAssembly build needs to compile. It permits compiling WebAssembly, not JavaScript eval. Documents and every other response keep the policy without it; `isDatabaseWorker()` in `src/lib/security-policy.ts` decides which response gets it. See [the SQLite decision](adr/0001-sqlite-in-the-browser.md).
+
 ## Deployment inputs and cached updates
 
 See [environment configuration](configuration.md) for accepted inputs, t3-env validation, local file loading, and explicit production injection. Absent or empty settings retain safe defaults; explicitly malformed nonempty settings fail development/build/server startup before readiness instead of silently selecting fallback policy.

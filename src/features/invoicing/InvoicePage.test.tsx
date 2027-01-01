@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PDFDocument } from 'pdf-lib'
 import InvoicePage from './invoice-page-composition'
 import { invoiceArchive } from './invoice-archive-composition'
-import { INVOICE_ARCHIVE_STORAGE_KEY } from './invoice-archive-repository'
 import { beginApplicationReset } from '@/lib/application-reset-generation'
 import {
   resetInvoiceLanguage,
@@ -26,12 +25,15 @@ import {
   INVOICE_DRAFT_STORAGE_KEY,
 } from './invoice-draft-store'
 import { initializeInvoiceDraftPersistence } from './invoice-draft'
-import { createBusinessProfileRepository } from './business-profile-repository'
 import { businessProfileStorageStatus } from './business-profile-storage-status'
 import {
   saveBusinessProfile,
-  profileDraftOf,
+  savedBusinessProfile,
 } from '../../../tests/support/vitest/business-profile'
+import {
+  failDatabase,
+  resetTestDatabase,
+} from '../../../tests/support/vitest/database'
 import {
   disposeTestRouters,
   renderAtRoute,
@@ -47,6 +49,7 @@ beforeEach(async () => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   window.localStorage.clear()
   window.sessionStorage.clear()
+  resetTestDatabase()
   resetInvoiceLanguage()
   setLocale('de', { reload: false })
   invoiceDraftStore.setState(() => createEmptyInvoiceDraft())
@@ -67,7 +70,7 @@ afterEach(async () => {
 describe('invoice editor', () => {
   it('constrains Invoice details and Recipient input to the domain character ceilings', async () => {
     const invoice = new InvoiceRobot(userEvent.setup())
-    saveBusinessProfile(createBusinessProfileScenario())
+    await saveBusinessProfile(createBusinessProfileScenario())
     await renderAtRoute('/invoice', InvoicePage)
     await invoice.expectReady()
 
@@ -86,7 +89,7 @@ describe('invoice editor', () => {
 
   it('offers every supported VAT rate and retains the choice when pressed again', async () => {
     const invoice = new InvoiceRobot(userEvent.setup())
-    saveBusinessProfile(createBusinessProfileScenario())
+    await saveBusinessProfile(createBusinessProfileScenario())
     await renderAtRoute('/invoice', InvoicePage)
     await invoice.expectReady()
 
@@ -101,7 +104,7 @@ describe('invoice editor', () => {
 
   it('preserves subject-only work on cancellation and clears it only on confirmation', async () => {
     const invoice = new InvoiceRobot(userEvent.setup())
-    saveBusinessProfile(createBusinessProfileScenario())
+    await saveBusinessProfile(createBusinessProfileScenario())
     await renderAtRoute('/invoice', InvoicePage)
     await invoice.expectReady()
     await invoice.enterSubject('Only working subject')
@@ -119,7 +122,7 @@ describe('invoice editor', () => {
 
   it('keeps programmatic working changes visible, validated and persisted through the next ordinary edit', async () => {
     const invoice = new InvoiceRobot(userEvent.setup())
-    saveBusinessProfile(createBusinessProfileScenario())
+    await saveBusinessProfile(createBusinessProfileScenario())
     await renderAtRoute('/invoice', InvoicePage)
     await invoice.expectReady()
     await invoice.addPosition({ description: 'Earlier charge', amount: '7' })
@@ -207,7 +210,7 @@ describe('invoice editor', () => {
 
   it('saves the invoice to the archive without a PDF and keeps the draft for a later export', async () => {
     const invoice = new InvoiceRobot(userEvent.setup())
-    saveBusinessProfile(createBusinessProfileScenario())
+    await saveBusinessProfile(createBusinessProfileScenario())
     await renderAtRoute('/invoice', InvoicePage)
     await invoice.expectReady()
     await invoice.enterInvoiceNumber('2026-100')
@@ -243,7 +246,7 @@ describe('invoice editor', () => {
 
   it('suggests the number after the saved invoice for the next fresh invoice', async () => {
     const invoice = new InvoiceRobot(userEvent.setup())
-    saveBusinessProfile(createBusinessProfileScenario())
+    await saveBusinessProfile(createBusinessProfileScenario())
     await renderAtRoute('/invoice', InvoicePage)
     await invoice.expectReady()
     await invoice.enterInvoiceNumber('2026-100')
@@ -265,7 +268,7 @@ describe('invoice editor', () => {
 
   it('reports an unreadable archive instead of creating when checking the number for the trash', async () => {
     const invoice = new InvoiceRobot(userEvent.setup())
-    saveBusinessProfile(createBusinessProfileScenario())
+    await saveBusinessProfile(createBusinessProfileScenario())
     await renderAtRoute('/invoice', InvoicePage)
     await invoice.expectReady()
     await invoice.enterInvoiceNumber('2026-300')
@@ -278,7 +281,7 @@ describe('invoice editor', () => {
     await invoice.addPosition({ description: 'Catering', amount: '107,00' })
     const downloads = vi.fn()
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(downloads)
-    window.localStorage.setItem(INVOICE_ARCHIVE_STORAGE_KEY, '{not json')
+    failDatabase(['archiveInvoice'])
 
     await invoice.createPdf()
 
@@ -288,7 +291,7 @@ describe('invoice editor', () => {
 
   it('restores a trashed number and then saves, not creates, when Save opened the dialog', async () => {
     const invoice = new InvoiceRobot(userEvent.setup())
-    saveBusinessProfile(createBusinessProfileScenario())
+    await saveBusinessProfile(createBusinessProfileScenario())
     await renderAtRoute('/invoice', InvoicePage)
     await invoice.expectReady()
     await invoice.enterInvoiceNumber('2026-200')
@@ -330,7 +333,7 @@ describe('invoice editor', () => {
 
   it('cannot resurrect pre-reset working values through a subsequent edit', async () => {
     const invoice = new InvoiceRobot(userEvent.setup())
-    saveBusinessProfile(createBusinessProfileScenario())
+    await saveBusinessProfile(createBusinessProfileScenario())
     await renderAtRoute('/invoice', InvoicePage)
     await invoice.expectReady()
     await invoice.enterInvoiceNumber('old-number')
@@ -357,7 +360,7 @@ describe('invoice editor', () => {
 
   it('renders English editor text, tax wording and day-first dates from the interface locale', async () => {
     const invoice = new InvoiceRobot(userEvent.setup())
-    saveBusinessProfile(createBusinessProfileScenario())
+    await saveBusinessProfile(createBusinessProfileScenario())
     invoiceDraftStore.setState((current) => ({
       ...current,
       date: '2026-06-15',
@@ -384,7 +387,7 @@ describe('invoice editor', () => {
       const position = createInvoiceScenario({
         positions: [{ description: 'Catering', amount: '10' }],
       }).input.positions[0]
-      saveBusinessProfile(createBusinessProfileScenario())
+      await saveBusinessProfile(createBusinessProfileScenario())
       setLocale(locale, { reload: false })
       await renderAtRoute('/invoice', InvoicePage)
 
@@ -412,15 +415,12 @@ describe('invoice editor', () => {
 
   it('reports a local profile read failure and preserves an existing draft when the profile is missing', async () => {
     const invoice = new InvoiceRobot(userEvent.setup())
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-      throw new Error('storage unavailable')
-    })
+    const restoreDatabase = failDatabase(['loadCurrentProfile'])
     await renderAtRoute('/invoice', InvoicePage)
     await invoice.expectBlockingNotice('Rechnungen sind gesperrt')
 
     cleanup()
-    vi.restoreAllMocks()
-    window.localStorage.clear()
+    restoreDatabase()
     businessProfileStorageStatus.setState(() => ({ error: null }))
     invoiceDraftStore.setState((current) => ({
       ...current,
@@ -440,7 +440,7 @@ describe('invoice editor', () => {
   it('reports a missing Recipient street when invoice fields are touched', async () => {
     const invoice = new InvoiceRobot(userEvent.setup())
     const scenario = createInvoiceScenario()
-    saveBusinessProfile(createBusinessProfileScenario())
+    await saveBusinessProfile(createBusinessProfileScenario())
     await renderAtRoute('/invoice', InvoicePage)
     await invoice.expectReady()
 
@@ -458,7 +458,7 @@ describe('invoice editor', () => {
         totals: { net: '100,00 €', tax: '7,00 €', gross: '107,00 €' },
       },
     })
-    saveBusinessProfile(createBusinessProfileScenario())
+    await saveBusinessProfile(createBusinessProfileScenario())
     await renderAtRoute('/invoice', InvoicePage)
     await invoice.expectReady()
 
@@ -480,7 +480,7 @@ describe('invoice editor', () => {
         totals: { net: '100,00 €', tax: '7,00 €', gross: '107,00 €' },
       },
     })
-    saveBusinessProfile(createBusinessProfileScenario())
+    await saveBusinessProfile(createBusinessProfileScenario())
     await renderAtRoute('/invoice', InvoicePage)
     await invoice.expectReady()
 
@@ -496,7 +496,7 @@ describe('invoice editor', () => {
   it('rejects a non-positive position amount and reindexes positions after removal', async () => {
     const invoice = new InvoiceRobot(userEvent.setup())
     const scenario = createInvoiceScenario()
-    saveBusinessProfile(createBusinessProfileScenario())
+    await saveBusinessProfile(createBusinessProfileScenario())
     await renderAtRoute('/invoice', InvoicePage)
     await invoice.expectReady()
 
@@ -512,7 +512,7 @@ describe('invoice editor', () => {
 
   it('displays valid source-locale amounts in German without reinterpreting unfinished entry', async () => {
     const invoice = new InvoiceRobot(userEvent.setup())
-    saveBusinessProfile(createBusinessProfileScenario())
+    await saveBusinessProfile(createBusinessProfileScenario())
     invoiceDraftStore.setState((current) => ({
       ...current,
       items: [
@@ -553,7 +553,7 @@ describe('invoice editor', () => {
   it('validates new positions only on their own submission and resets feedback after adding', async () => {
     const invoice = new InvoiceRobot(userEvent.setup())
     const position = createInvoiceScenario().input.positions[0]
-    saveBusinessProfile(createBusinessProfileScenario())
+    await saveBusinessProfile(createBusinessProfileScenario())
     await renderAtRoute('/invoice', InvoicePage)
     await invoice.expectReady()
 
@@ -583,7 +583,7 @@ describe('invoice editor', () => {
   it('marks recipient identity as an either/or requirement and shows feedback after touching either input', async () => {
     const invoice = new InvoiceRobot(userEvent.setup())
     const { recipient } = createInvoiceScenario().input
-    saveBusinessProfile(createBusinessProfileScenario())
+    await saveBusinessProfile(createBusinessProfileScenario())
     await renderAtRoute('/invoice', InvoicePage)
     await invoice.expectReady()
     invoice.expectRecipientIdentityOptional()
@@ -601,7 +601,7 @@ describe('invoice editor', () => {
   it('marks mandatory invoice and position controls without marking optional fields required', async () => {
     const invoice = new InvoiceRobot(userEvent.setup())
     const position = createInvoiceScenario().input.positions[0]
-    saveBusinessProfile(createBusinessProfileScenario())
+    await saveBusinessProfile(createBusinessProfileScenario())
     await renderAtRoute('/invoice', InvoicePage)
     await invoice.expectReady()
     invoice.expectRequiredControlSemantics()
@@ -612,7 +612,7 @@ describe('invoice editor', () => {
 
   it('retains and displays an invalid calendar day without normalizing it into a different date', async () => {
     const invoice = new InvoiceRobot(userEvent.setup())
-    saveBusinessProfile(createBusinessProfileScenario())
+    await saveBusinessProfile(createBusinessProfileScenario())
     invoiceDraftStore.setState((current) => ({
       ...current,
       date: '2026-02-29',
@@ -628,7 +628,7 @@ describe('invoice editor', () => {
   it('selects the requested calendar date and preserves invoice data when reset is cancelled', async () => {
     const invoice = new InvoiceRobot(userEvent.setup())
     const { input } = createInvoiceScenario({ number: 'keep-me' })
-    saveBusinessProfile(createBusinessProfileScenario())
+    await saveBusinessProfile(createBusinessProfileScenario())
     invoiceDraftStore.setState((current) => ({
       ...current,
       date: '2026-06-10',
@@ -661,7 +661,7 @@ describe('invoice editor', () => {
         recipient: { company: 'Muster GmbH', name: '' },
       })
       setInvoiceLanguage(locale)
-      saveBusinessProfile(createBusinessProfileScenario())
+      await saveBusinessProfile(createBusinessProfileScenario())
       invoiceDraftStore.setState((current) => ({
         ...current,
         date: input.date,
@@ -704,7 +704,7 @@ describe('invoice editor', () => {
     const { input } = createInvoiceScenario({
       positions: [{ description: 'Service 🧾', amount: '107,00' }],
     })
-    saveBusinessProfile(createBusinessProfileScenario())
+    await saveBusinessProfile(createBusinessProfileScenario())
     setInvoiceLanguage('en')
     const anchorClick = vi
       .spyOn(HTMLAnchorElement.prototype, 'click')
@@ -728,7 +728,7 @@ describe('invoice editor', () => {
     const { input } = createInvoiceScenario({
       recipient: { company: 'Muster GmbH', name: '' },
     })
-    saveBusinessProfile(createBusinessProfileScenario())
+    await saveBusinessProfile(createBusinessProfileScenario())
     const createObjectURL = vi.fn(() => {
       throw new Error('Browser-Download nicht verfügbar.')
     })
@@ -758,7 +758,7 @@ describe('invoice editor', () => {
     const invoice = new InvoiceRobot(userEvent.setup())
     const profile = createBusinessProfileScenario()
     const { input } = createInvoiceScenario({ number: 'reset-me' })
-    saveBusinessProfile(profile)
+    await saveBusinessProfile(profile)
     await renderAtRoute('/invoice', InvoicePage)
     await invoice.expectReady()
     await invoice.expectPdfDisabled()
@@ -776,12 +776,7 @@ describe('invoice editor', () => {
     await invoice.closeBlockingNotice()
     await invoice.expectPdfDisabled()
 
-    const savedProfile = await createBusinessProfileRepository(
-      window.localStorage,
-    )
-      .loadProfile()
-      .then(profileDraftOf)
-    expect(savedProfile).toEqual(profile)
+    expect(await savedBusinessProfile()).toEqual(profile)
   })
 })
 
@@ -808,7 +803,7 @@ describe('Print on a mobile device', () => {
 
   async function enterCompleteInvoice(invoice: InvoiceRobot) {
     const { input } = createInvoiceScenario()
-    saveBusinessProfile(createBusinessProfileScenario())
+    await saveBusinessProfile(createBusinessProfileScenario())
     invoiceDraftStore.setState((current) => ({ ...current, date: input.date }))
     await renderAtRoute('/invoice', InvoicePage)
     await invoice.expectReady()

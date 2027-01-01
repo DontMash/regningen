@@ -22,18 +22,15 @@ function document(): InvoiceDocument {
       taxNumber: '',
     },
     invoice: {
-      draft: {
-        number: '2026-001',
-        date: '2026-04-01',
-        subject: 'Speisen',
-        company: 'Muster GmbH',
-        name: 'Max Mustermann',
-        street: 'Musterstraße 1',
-        postalCode: '20095',
-        town: 'Hamburg',
-        rate: 7,
-        items: [{ description: 'Catering', amount: '107,00' }],
-      },
+      number: '2026-001',
+      date: '2026-04-01',
+      subject: 'Speisen',
+      company: 'Muster GmbH',
+      name: 'Max Mustermann',
+      street: 'Musterstraße 1',
+      postalCode: '20095',
+      town: 'Hamburg',
+      rate: 7,
       positions: [{ description: 'Catering', grossAmount: 10700 }],
     },
     totals: { net: 10000, tax: 700, gross: 10700 },
@@ -87,7 +84,7 @@ describe('browser-local PDF capability', () => {
       vatId: '',
       taxNumber: '12/345/67890',
     })
-    Object.assign(input.invoice.draft, { company: '', subject: '' })
+    Object.assign(input.invoice, { company: '', subject: '' })
     const pdf = await PDFDocument.load(await invoicePdfCapability.render(input))
     expect(pdf.getPageCount()).toBe(1)
     expect(pdf.getAuthor()).toBe('Nordlicht Catering')
@@ -119,7 +116,7 @@ describe('browser-local PDF capability', () => {
         }
         break
       case 'subject':
-        input.invoice.draft.subject = 'Betreff '.repeat(80)
+        input.invoice.subject = 'Betreff '.repeat(80)
         break
       case 'description':
         input.invoice.positions = [

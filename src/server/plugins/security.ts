@@ -2,6 +2,7 @@ import { definePlugin } from 'nitro'
 import {
   contentSecurityPolicy,
   deploymentCspOrigins,
+  isDatabaseWorker,
   securityHeaders,
 } from '../../lib/security-policy'
 import { publicRequestUrl } from '../../lib/public-request'
@@ -20,7 +21,10 @@ export default definePlugin((nitro) => {
     if (!response.headers.has('Content-Security-Policy')) {
       response.headers.set(
         'Content-Security-Policy',
-        contentSecurityPolicy(deploymentCspOrigins(environment)),
+        contentSecurityPolicy({
+          ...deploymentCspOrigins(environment),
+          webAssembly: isDatabaseWorker(new URL(event.req.url).pathname),
+        }),
       )
     }
   })

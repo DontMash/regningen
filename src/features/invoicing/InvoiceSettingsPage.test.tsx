@@ -5,10 +5,7 @@ import { cleanup, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import InvoiceSettingsPage from './invoice-settings-page-composition'
-import {
-  saveBusinessProfile,
-  SCENARIO_PROFILE_VERSION_ID,
-} from '../../../tests/support/vitest/business-profile'
+import { saveBusinessProfile } from '../../../tests/support/vitest/business-profile'
 import {
   archivedInvoiceDocument,
   openTestInvoiceArchive,
@@ -26,8 +23,11 @@ import {
   resetInvoiceLanguage,
 } from '@/lib/invoice-language'
 import { setLocale } from '@/paraglide/runtime'
+import { resetTestDatabase } from '../../../tests/support/vitest/database'
 
 const profile = createBusinessProfileScenario()
+
+let profileVersionId: string
 
 async function archiveInvoices(numbers: string[], subject?: string) {
   const archive = openTestInvoiceArchive()
@@ -37,18 +37,19 @@ async function archiveInvoices(numbers: string[], subject?: string) {
         createInvoiceScenario({ number, ...(subject ? { subject } : {}) })
           .input,
       ),
-      SCENARIO_PROFILE_VERSION_ID,
+      profileVersionId,
     )
   return archive
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   localStorage.clear()
+  resetTestDatabase()
   sessionStorage.clear()
   setLocale('de', { reload: false })
   resetInvoiceLanguage()
-  saveBusinessProfile(profile)
+  profileVersionId = await saveBusinessProfile(profile)
 })
 
 afterEach(() => {
@@ -118,7 +119,9 @@ describe('Invoice Archive Backup', () => {
 
     cleanup()
     localStorage.clear()
-    saveBusinessProfile(profile)
+    // Another browser: an empty database with its own Business Profile.
+    resetTestDatabase()
+    profileVersionId = await saveBusinessProfile(profile)
     const target = await archiveInvoices(['2026-001'], 'Hier geschrieben')
     const local = await target.get('2026-001')
     await renderAtRoute('/settings/invoices', InvoiceSettingsPage)
@@ -140,7 +143,7 @@ describe('Invoice Archive Backup', () => {
     await settings.importInvoices(backup)
     await settings.confirmImport()
     await settings.expectMessage(
-      'Rechnungen hinzugefügt: 1. Übersprungen: 1. Versionen des Unternehmensprofils hinzugefügt: 0.',
+      'Rechnungen hinzugefügt: 1. Übersprungen: 1. Versionen des Unternehmensprofils hinzugefügt: 1.',
     )
     expect(await target.get('2026-002')).toEqual(exported)
     expect(await target.get('2026-001')).toEqual(local)

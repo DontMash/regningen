@@ -15,7 +15,7 @@ import type {
 import { InvoicePdfFailure } from './generation-contract'
 import { InvoiceArchiveFailure } from './invoice-archive-contract'
 import type {
-  InvoiceArchive,
+  ArchivedPdfFilename,
   InvoiceRecord,
   RecordCreation,
 } from './invoice-archive-contract'
@@ -61,7 +61,7 @@ export type InvoiceArchiveAccess = {
     profileVersionId: string,
   ) => Promise<RecordCreation>
   markIssued: (number: string, version: number) => Promise<InvoiceRecord | null>
-  pdfFilename: InvoiceArchive['pdfFilename']
+  pdfFilename: ArchivedPdfFilename
 }
 
 function validationFailureMessages(result: InvalidInvoiceOutcome): string {
@@ -231,13 +231,15 @@ export function useInvoiceGeneration(
           return 'created'
         }
         download(bytes, filename)
+        // Before the toast: the editor starts the next invoice once this
+        // returns, and must not clear what is typed after the toast.
+        await markIssued(creation)
         toast.add({
           title: m.invoice_pdf_created(),
           description: `${archivedDescription(creation)} ${m.invoice_pdf_downloaded()}`,
           type: 'success',
         })
         void pwa?.reportPdfExport(filename)
-        await markIssued(creation)
         return 'created'
       },
     )

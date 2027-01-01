@@ -1,6 +1,6 @@
 import type { JSHandle, Page } from '@playwright/test'
+import type { DatabaseOperation } from '../../../src/features/invoicing/database/protocol'
 
-const businessProfileStorageKey = 'regningen.business-profile'
 const releaseNotesStorageKey = 'regningen.release-notes.acknowledged-versions'
 const invoiceDraftStorageKey = 'regningen.invoice-draft'
 
@@ -52,10 +52,68 @@ function installDraftStorageFault({
   }
 }
 
+/**
+ * Answers or delays database worker requests at the message boundary, the way
+ * a failing or busy database would. Runs in the page.
+ */
+function interceptDatabaseRequests({
+  operations,
+  mode,
+}: {
+  operations: DatabaseOperation[]
+  mode: 'fail' | 'hold'
+}) {
+  const postMessage = Worker.prototype.postMessage
+  const held: Array<() => void> = []
+  let active = true
+  Worker.prototype.postMessage = function (this: Worker, ...args: unknown[]) {
+    const [request] = args as [{ id?: unknown; operation?: unknown } | null]
+    const forward = () => postMessage.apply(this, args as never)
+    if (
+      !active ||
+      typeof request?.id !== 'number' ||
+      typeof request.operation !== 'string' ||
+      !operations.includes(request.operation as DatabaseOperation)
+    )
+      return forward()
+    if (mode === 'hold') {
+      held.push(forward)
+      return
+    }
+    const { id } = request
+    setTimeout(() =>
+      this.dispatchEvent(
+        new MessageEvent('message', {
+          data: {
+            id,
+            error: {
+              kind: 'storage',
+              message: 'Injected database failure',
+              code: 13,
+            },
+          },
+        }),
+      ),
+    )
+  } as typeof postMessage
+  return () => {
+    active = false
+    Worker.prototype.postMessage = postMessage
+    for (const send of held.splice(0)) send()
+  }
+}
+
+function intercepted(
+  operations: DatabaseOperation[],
+  mode: 'fail' | 'hold',
+): { operations: DatabaseOperation[]; mode: 'fail' | 'hold' } {
+  return { operations, mode }
+}
+
 export class StorageFaults {
   private themeFaultCleanup: JSHandle<() => void> | null = null
   private draftFaultCleanup: JSHandle<() => void> | null = null
-  private profileRemovalCleanup: JSHandle<() => void> | null = null
+  private databaseResetCleanup: JSHandle<() => void> | null = null
   private profileWriteCleanup: JSHandle<() => void> | null = null
 
   constructor(private readonly page: Page) {}
@@ -135,43 +193,27 @@ export class StorageFaults {
     )
   }
 
+  /** From the next page load: the Business Profile cannot be read. */
   async preventProfileReads() {
-    await this.page.addInitScript((storageKey) => {
-      const originalGetItem = Storage.prototype.getItem
-      Storage.prototype.getItem = function (key) {
-        if (key === storageKey)
-          throw new DOMException('storage unavailable', 'SecurityError')
-        return originalGetItem.call(this, key)
-      }
-    }, businessProfileStorageKey)
+    await this.page.addInitScript(
+      interceptDatabaseRequests,
+      intercepted(['loadCurrentProfile'], 'fail'),
+    )
   }
 
+  /** From the next page load: the Business Profile cannot be saved. */
   async preventProfileWrites() {
-    await this.page.addInitScript((storageKey) => {
-      const originalSetItem = Storage.prototype.setItem
-      Storage.prototype.setItem = function (key, value) {
-        if (key === storageKey)
-          throw new DOMException('storage unavailable', 'QuotaExceededError')
-        return originalSetItem.call(this, key, value)
-      }
-    }, businessProfileStorageKey)
+    await this.page.addInitScript(
+      interceptDatabaseRequests,
+      intercepted(['saveProfile'], 'fail'),
+    )
   }
 
   async preventProfilePersistence() {
-    this.profileWriteCleanup = await this.page.evaluateHandle((storageKey) => {
-      const setItem = Storage.prototype.setItem
-      Storage.prototype.setItem = function (key, value) {
-        if (this === window.localStorage && key === storageKey)
-          throw new DOMException(
-            'Injected profile write failure',
-            'QuotaExceededError',
-          )
-        return setItem.call(this, key, value)
-      }
-      return () => {
-        Storage.prototype.setItem = setItem
-      }
-    }, businessProfileStorageKey)
+    this.profileWriteCleanup = await this.page.evaluateHandle(
+      interceptDatabaseRequests,
+      intercepted(['saveProfile'], 'fail'),
+    )
   }
 
   async restoreProfilePersistence() {
@@ -180,30 +222,29 @@ export class StorageFaults {
     this.profileWriteCleanup = null
   }
 
-  async preventProfileRemoval() {
-    this.profileRemovalCleanup = await this.page.evaluateHandle(
-      (storageKey) => {
-        const removeItem = Storage.prototype.removeItem
-        Storage.prototype.removeItem = function (key) {
-          if (this === window.localStorage && key === storageKey)
-            throw new DOMException(
-              'Injected profile removal failure',
-              'SecurityError',
-            )
-          return removeItem.call(this, key)
-        }
-        return () => {
-          Storage.prototype.removeItem = removeItem
-        }
-      },
-      businessProfileStorageKey,
+  async preventDatabaseReset() {
+    this.databaseResetCleanup = await this.page.evaluateHandle(
+      interceptDatabaseRequests,
+      intercepted(['reset'], 'fail'),
     )
   }
 
-  async restoreProfileRemoval() {
-    await this.profileRemovalCleanup?.evaluate((restore) => restore())
-    await this.profileRemovalCleanup?.dispose()
-    this.profileRemovalCleanup = null
+  async restoreDatabaseReset() {
+    await this.databaseResetCleanup?.evaluate((restore) => restore())
+    await this.databaseResetCleanup?.dispose()
+    this.databaseResetCleanup = null
+  }
+
+  /** Delays saving the Business Profile until the returned release is called. */
+  async slowDownProfileSaves() {
+    const release = await this.page.evaluateHandle(
+      interceptDatabaseRequests,
+      intercepted(['saveProfile'], 'hold'),
+    )
+    return async () => {
+      await release.evaluate((restore) => restore())
+      await release.dispose()
+    }
   }
 
   async preventReleaseNotesWrites() {

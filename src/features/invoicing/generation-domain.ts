@@ -34,7 +34,7 @@ export function createInvoiceGeneration(
       invoice: validated.data,
       totals: calculateInvoiceTotals(
         validated.data.positions.map((position) => position.grossAmount),
-        validated.data.draft.rate,
+        validated.data.rate,
       ),
       language,
     }
