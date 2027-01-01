@@ -1,4 +1,4 @@
-import HomePage from './HomePage'
+import LandingContent from './LandingContent'
 import LandingHeader from './LandingHeader'
 import SiteFooter from '@/components/SiteFooter'
 
@@ -8,7 +8,7 @@ export default function LandingPage() {
     <>
       <LandingHeader />
       <main id="hauptinhalt" tabIndex={-1} className="min-h-screen">
-        <HomePage />
+        <LandingContent />
       </main>
       <SiteFooter home="/" />
     </>

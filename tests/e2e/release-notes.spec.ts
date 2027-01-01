@@ -7,7 +7,6 @@ test('acknowledges the running release once and keeps its notes available from t
   releaseNotes,
 }) => {
   await harness.arriveWithEarlierRelease()
-  await harness.arriveWithEarlierRelease()
   const current = await currentRelease()
   await harness.open('/settings/profile')
   await releaseNotes.expectReleaseNotesDialog()

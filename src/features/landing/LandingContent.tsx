@@ -135,7 +135,7 @@ function CreateInvoiceLink() {
   )
 }
 
-export default function HomePage() {
+export default function LandingContent() {
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-8">
       <div className="grid min-w-0 items-center gap-12 py-14 sm:py-20 lg:grid-cols-[1.05fr_1fr] lg:gap-16 lg:py-24">

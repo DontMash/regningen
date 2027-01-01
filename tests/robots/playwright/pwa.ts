@@ -10,13 +10,6 @@ export class PwaRobot {
     ).toBeVisible()
   }
 
-  async acknowledgeRunningReleaseNotes() {
-    await this.page
-      .getByRole('dialog', { name: 'Versionshinweise' })
-      .getByRole('button', { name: 'Verstanden' })
-      .click()
-  }
-
   async expectRunningVersion(version: string) {
     await expect(
       this.page.getByRole('button', {
