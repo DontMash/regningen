@@ -1,6 +1,5 @@
 import { Store } from '@tanstack/store'
 import * as m from '@/paraglide/messages'
-import { toast } from '@/components/ui/toast'
 
 import {
   THEME_STORAGE_KEY,
@@ -75,12 +74,14 @@ function isStorageUnavailable(error: unknown): boolean {
   )
 }
 
-/** Both controls commit the session choice before attempting optional persistence.
- * Omitting the mode selects the header shortcut's next mode.
+/** All controls commit the session choice before attempting optional persistence.
+ * Omitting the mode selects the header shortcut's next mode. The Landing Page
+ * has no notifications, so only the Application passes `onSaveFailed`.
  */
-export function selectThemeMode(
+export function selectThemeMode({
   mode = nextThemeMode(themeStore.store.state.mode),
-) {
+  onSaveFailed,
+}: { mode?: ThemeMode; onSaveFailed?: () => void } = {}) {
   applyThemeMode(mode)
   themeStore.setMode(mode)
   try {
@@ -91,11 +92,7 @@ export function selectThemeMode(
       mode,
       cause: error,
     })
-    toast.add({
-      title: m.settings_theme_failed(),
-      type: 'warning',
-      priority: 'high',
-    })
+    onSaveFailed?.()
   }
 }
 

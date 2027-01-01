@@ -15,6 +15,7 @@
   "shell_field_hint": "Hinweis zu {label}",
   "shell_description": "Rechnungen erstellen und als PDF herunterladen. Direkt im Browser.",
   "shell_footer_navigation": "Funktionsnavigation",
+  "shell_landing_page": "Über regningen",
   "shell_imprint": "Impressum",
   "shell_privacy": "Datenschutz",
   "shell_credit": "Mit {heart} von {author} erstellt",

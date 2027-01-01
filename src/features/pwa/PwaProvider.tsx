@@ -1,19 +1,22 @@
 'use client'
 
 import * as React from 'react'
-import { registerSW } from 'virtual:pwa-register'
+import { useSelector } from '@tanstack/react-store'
 import AdaptiveDialog from '@/components/AdaptiveDialog'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/toast'
 import {
   initializeInvoiceDraftPersistence,
   invoiceDraftPersistenceStore,
-  waitForInvoiceDraftPersistence,
 } from '@/features/invoicing/invoice-draft'
-import { waitForPwaCriticalOperations } from './pwa-critical-operations'
 import { PDF_NOTIFICATION_PREFERENCE_KEY } from './notification-preference'
-import { confirmDiscardProfileChanges } from '@/features/invoicing/profile-editing'
-import { getCompletedApplicationResetGeneration } from '@/lib/application-reset-generation'
+import {
+  applyPwaUpdate,
+  getPwaRegistration,
+  pwaUpdatesStore,
+  setPwaUpdatePromptOpen,
+  startPwaUpdates,
+} from './pwa-updates'
 import * as m from '@/paraglide/messages'
 
 type NotificationStatus =
@@ -55,19 +58,11 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
     React.useState(false)
   const [notificationRequiresInstall, setNotificationRequiresInstall] =
     React.useState(false)
-  const [offlineReady, setOfflineReady] = React.useState(false)
-  const [updateAvailable, setUpdateAvailable] = React.useState(false)
-  const [updateDialogOpen, setUpdateDialogOpen] = React.useState(false)
-  const [updateRequested, setUpdateRequested] = React.useState(false)
-  const [reloadDeferred, setReloadDeferred] = React.useState(false)
-  const [updateError, setUpdateError] = React.useState<string | null>(null)
-  const registrationRef = React.useRef<ServiceWorkerRegistration | null>(null)
-  const updateServiceWorkerRef = React.useRef<ReturnType<
-    typeof registerSW
-  > | null>(null)
-  const reloadStartedRef = React.useRef(false)
-  const promptShownRef = React.useRef(false)
-  const lastUpdateErrorRef = React.useRef<string | null>(null)
+  const updates = useSelector(pwaUpdatesStore)
+  const updateError = updates.error
+  const updateAvailable = updates.updateAvailable || updates.reloadDeferred
+  // Coming back from the Landing Page does not repeat an earlier warning.
+  const lastUpdateErrorRef = React.useRef(updates.error)
   const draftPersistence = React.useSyncExternalStore(
     (onChange) => {
       const subscription = invoiceDraftPersistenceStore.subscribe(onChange)
@@ -78,53 +73,7 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
   )
   const hasHandledDraftError = React.useRef(false)
 
-  const onNeedReload = React.useCallback(() => {
-    if (reloadStartedRef.current) return
-    reloadStartedRef.current = true
-    const resetGeneration = getCompletedApplicationResetGeneration()
-    void (async () => {
-      await waitForPwaCriticalOperations()
-      await waitForInvoiceDraftPersistence()
-      if (!(await confirmDiscardProfileChanges())) {
-        reloadStartedRef.current = false
-        setReloadDeferred(true)
-        setUpdateRequested(false)
-        setUpdateDialogOpen(false)
-        return
-      }
-      await waitForPwaCriticalOperations()
-      if (resetGeneration !== getCompletedApplicationResetGeneration()) {
-        // Successful reset already navigates to fresh Profil setup.
-        reloadStartedRef.current = false
-        return
-      }
-      setReloadDeferred(false)
-      window.location.reload()
-    })()
-  }, [])
-  const onRegisterError = React.useCallback((error: unknown) => {
-    setUpdateError(
-      error instanceof Error
-        ? m.pwa_registration_error_detail({ detail: error.message })
-        : m.pwa_registration_error(),
-    )
-  }, [])
-  React.useEffect(() => {
-    // The React plugin hook registers during render. Use the same public plugin
-    // interface after hydration instead, without remounting children or mirroring
-    // hook state. The ref also prevents duplicate registration in Strict Mode.
-    if (updateServiceWorkerRef.current) return
-    updateServiceWorkerRef.current = registerSW({
-      immediate: true,
-      onNeedRefresh: () => setUpdateAvailable(true),
-      onOfflineReady: () => setOfflineReady(true),
-      onNeedReload,
-      onRegisteredSW: (_scriptUrl, registration) => {
-        registrationRef.current = registration ?? null
-      },
-      onRegisterError,
-    })
-  }, [onNeedReload, onRegisterError])
+  React.useEffect(startPwaUpdates, [])
 
   React.useEffect(() => {
     if (draftPersistence.initialized) return
@@ -197,21 +146,13 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   React.useEffect(() => {
-    if (!updateAvailable) {
-      promptShownRef.current = false
-      return
-    }
-    if (promptShownRef.current) return
-    promptShownRef.current = true
-    setUpdateDialogOpen(true)
-  }, [updateAvailable])
-
-  React.useEffect(() => {
     const checkForUpdates = () => {
       if (document.visibilityState !== 'visible') return
-      void registrationRef.current?.update().catch(() => {
-        // Update checks are optional and will be retried on a later focus.
-      })
+      void getPwaRegistration()
+        ?.update()
+        .catch(() => {
+          // Update checks are optional and will be retried on a later focus.
+        })
     }
     window.addEventListener('focus', checkForUpdates)
     document.addEventListener('visibilitychange', checkForUpdates)
@@ -259,7 +200,7 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
       )
         return
       try {
-        const registration = registrationRef.current
+        const registration = getPwaRegistration()
         if (!registration) return
         await registration.showNotification(m.pwa_pdf_created(), {
           body: m.pwa_pdf_downloaded({ filename }),
@@ -278,32 +219,6 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
     ],
   )
 
-  const applyUpdate = React.useCallback(() => {
-    if (updateRequested || (!reloadDeferred && !updateAvailable)) return
-    setUpdateRequested(true)
-    setUpdateError(null)
-    void (async () => {
-      if (!(await confirmDiscardProfileChanges())) {
-        setUpdateRequested(false)
-        return
-      }
-      if (reloadDeferred) {
-        onNeedReload()
-        return
-      }
-      try {
-        await updateServiceWorkerRef.current?.()
-      } catch (error) {
-        setUpdateRequested(false)
-        setUpdateError(
-          error instanceof Error
-            ? m.pwa_update_error_detail({ detail: error.message })
-            : m.pwa_update_error(),
-        )
-      }
-    })()
-  }, [updateAvailable, updateRequested, reloadDeferred, onNeedReload])
-
   const notificationStatus: NotificationStatus = !notificationSupported
     ? 'unavailable'
     : notificationRequiresInstall
@@ -314,32 +229,26 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
           ? 'enabled'
           : 'disabled'
 
-  const openUpdatePrompt = React.useCallback(() => {
-    if (updateAvailable || reloadDeferred) setUpdateDialogOpen(true)
-  }, [updateAvailable, reloadDeferred])
   const value = React.useMemo(
     () => ({
       notificationStatus,
       enableNotifications,
       disableNotifications,
       reportPdfExport,
-      offlineReady,
-      updateAvailable: updateAvailable || reloadDeferred,
-      openUpdatePrompt,
+      offlineReady: updates.offlineReady,
+      updateAvailable,
+      openUpdatePrompt: () => setPwaUpdatePromptOpen(true),
       updateError,
-      applyUpdate,
+      applyUpdate: () => void applyPwaUpdate(),
     }),
     [
       notificationStatus,
       enableNotifications,
       disableNotifications,
       reportPdfExport,
-      offlineReady,
+      updates.offlineReady,
       updateAvailable,
-      reloadDeferred,
-      openUpdatePrompt,
       updateError,
-      applyUpdate,
     ],
   )
 
@@ -347,20 +256,25 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
     <PwaContext.Provider value={value}>
       {children}
       <AdaptiveDialog
-        open={updateDialogOpen}
-        onOpenChange={setUpdateDialogOpen}
+        open={updates.promptOpen}
+        onOpenChange={setPwaUpdatePromptOpen}
         title={m.pwa_update_title()}
         description={m.pwa_update_description()}
         footer={
           <div className="flex flex-wrap justify-end gap-2">
             <Button
               variant="outline"
-              onClick={() => setUpdateDialogOpen(false)}
+              onClick={() => setPwaUpdatePromptOpen(false)}
             >
               {m.pwa_update_later()}
             </Button>
-            <Button onClick={applyUpdate} disabled={updateRequested}>
-              {updateRequested ? m.pwa_update_starting() : m.pwa_update_now()}
+            <Button
+              onClick={() => void applyPwaUpdate()}
+              disabled={updates.updateRequested}
+            >
+              {updates.updateRequested
+                ? m.pwa_update_starting()
+                : m.pwa_update_now()}
             </Button>
           </div>
         }

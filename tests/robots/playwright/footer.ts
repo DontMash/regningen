@@ -23,8 +23,8 @@ export class FooterRobot {
     const footer = this.page.getByRole('contentinfo')
     await expect(footer).toBeVisible()
     await expect(
-      footer.getByRole('link', { name: 'regningen' }),
-    ).toHaveAttribute('href', '/de')
+      footer.getByRole('link', { name: 'regningen', exact: true }),
+    ).toHaveAttribute('href', '/de/rechnung')
     await expect(footer.locator('img')).toHaveAttribute('src', '/favicon.svg')
     await expect(
       footer.getByText(
@@ -34,13 +34,16 @@ export class FooterRobot {
     const features = footer.getByRole('navigation', {
       name: 'Funktionsnavigation',
     })
-    await expect(features.locator('a[href^="/"]')).toHaveCount(2)
+    await expect(features.locator('a[href^="/"]')).toHaveCount(3)
     await expect(
       features.getByRole('link', { name: 'Rechnungen' }),
     ).toHaveAttribute('href', '/de/rechnungen')
     await expect(
       features.getByRole('link', { name: 'Erstellen' }),
     ).toHaveAttribute('href', '/de/rechnung')
+    await expect(
+      features.getByRole('link', { name: 'Über regningen' }),
+    ).toHaveAttribute('href', '/de')
     for (const [name, href] of [
       ['Impressum', 'https://www.soren.codes/de/impressum'],
       ['Datenschutz', 'https://www.soren.codes/de/datenschutz'],

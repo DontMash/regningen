@@ -9,16 +9,13 @@ const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } =
 test.use({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch })
 
 test.describe('invoice Print on a mobile device', () => {
-  test.beforeEach(
-    async ({ shareMenu, harness, releaseNotes, businessProfile }) => {
-      await shareMenu.emulate()
-      await harness.open('/settings/profile')
-      await releaseNotes.acknowledgeReleaseNotes()
-      await businessProfile.configureBusinessProfile(
-        createBusinessProfileScenario(),
-      )
-    },
-  )
+  test.beforeEach(async ({ shareMenu, harness, businessProfile }) => {
+    await shareMenu.emulate()
+    await harness.open('/settings/profile')
+    await businessProfile.configureBusinessProfile(
+      createBusinessProfileScenario(),
+    )
+  })
 
   test('prints a created invoice from the created dialog and can also download it', async ({
     harness,

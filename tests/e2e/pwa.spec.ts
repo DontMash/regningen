@@ -53,14 +53,12 @@ test('generated production workers prepare offline routes and prompt for same-ve
     invoice: invoiceA,
     pwa: pwaA,
     settings: settingsA,
-    releaseNotes: releaseNotesA,
   } = robotsA
   const {
     appShell: shellB,
     businessProfile: profileB,
     invoice: invoiceB,
     pwa: pwaB,
-    releaseNotes: releaseNotesB,
   } = robotsB
 
   try {
@@ -71,7 +69,6 @@ test('generated production workers prepare offline routes and prompt for same-ve
 
     // Start on a public document without entering either Settings route.
     await pageA.goto(`${deployment.baseUrl}/de/rechnung`)
-    await pwaA.acknowledgeRunningReleaseNotes()
     await shellA.expectApplicationShell()
     await pwaA.expectOfflineReady()
     expect(
@@ -415,10 +412,6 @@ test('generated production workers prepare offline routes and prompt for same-ve
       await shellA.navigateToSettings()
       await settingsA.requestReset()
       await settingsA.confirmReset()
-      await releaseNotesA.expectReleaseNotesDialog()
-      await releaseNotesB.expectReleaseNotesDialog()
-      await releaseNotesA.acknowledgeReleaseNotes()
-      await releaseNotesB.expectReleaseNotesClosed()
       await shellA.expectProfilePage()
       await profileA.expectFieldValue('businessName', '')
       await pageA.reload()
@@ -478,7 +471,6 @@ test('a configuration-only rebuild refreshes offline visibility through the exis
     ).toEqual(await readdir(deployment.artifactPath('a', 'public/assets')))
     await deployment.deploy('a')
     await page.goto(`${deployment.baseUrl}/de`)
-    await pwa.acknowledgeRunningReleaseNotes()
     await pwa.expectOfflineReady()
     const heldPage = await controls.openPage(`${deployment.baseUrl}/de`)
     await robotsForPage(heldPage).landing.expectIntroduction()
@@ -545,7 +537,6 @@ test('unvisited license pages and accompanying notices stay available offline th
     // Prepare elsewhere so neither license page nor the text resource has
     // already been cached through an incidental online visit.
     await page.goto(`${deployment.baseUrl}/de/rechnung`)
-    await pwa.acknowledgeRunningReleaseNotes()
     await pwa.expectOfflineReady()
     expect(
       requests
@@ -739,7 +730,6 @@ test('one prepared worker opens both languages offline and exports a real Englis
   try {
     await deployment.deploy('a')
     await page.goto(`${deployment.baseUrl}/de/rechnung`)
-    await pwa.acknowledgeRunningReleaseNotes()
     await pwa.expectOfflineReady()
     const manifest = await readManifest(deployment.baseUrl)
     await expectGeneratedWorker(deployment.baseUrl, deployment, 'a')
@@ -781,7 +771,7 @@ test('one prepared worker opens both languages offline and exports a real Englis
         path === '/de' || path === '/en' ? 'index, follow' : 'noindex, follow',
       ])
       if (path === '/de' || path === '/en')
-        await landing.expectIntroduction({ locale })
+        await landing.expectIntroduction(locale)
       if (path === '/en/invoice') await invoice.expectProfileSetupPrompt('en')
       if (path.endsWith('/profile'))
         await businessProfile.expectEditorReady('en')
@@ -885,7 +875,7 @@ test('one prepared worker opens both languages offline and exports a real Englis
     await language.expectInterfaceLanguage('en')
     await expect(page).toHaveURL(`${deployment.baseUrl}/en`)
     await page.reload()
-    await landing.expectIntroduction({ locale: 'en' })
+    await landing.expectIntroduction('en')
     for (const request of requests.snapshot())
       expect(new URL(request.url).origin).toBe(deployment.baseUrl)
   } finally {

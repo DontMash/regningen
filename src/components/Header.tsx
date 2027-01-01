@@ -14,6 +14,7 @@ import {
   useProfileStorageSync,
 } from '@/features/invoicing/business-profile-query'
 import ThemeToggle from './ThemeToggle'
+import { reportThemeSaveFailure } from '@/features/settings/theme-save-failure'
 import { LanguageSelect } from '@/components/LanguageSelect'
 import * as m from '@/paraglide/messages'
 import { buttonVariants } from './ui/button'
@@ -107,7 +108,7 @@ export default function Header() {
       >
         <div className="flex min-w-0 items-center gap-3">
           <Link
-            to="/"
+            to="/invoice"
             className="wordmark shrink-0 text-foreground no-underline"
           >
             regningen
@@ -132,7 +133,7 @@ export default function Header() {
             </Link>
             <InvoiceLink />
             <SettingsShortcut />
-            <ThemeToggle />
+            <ThemeToggle onSaveFailed={reportThemeSaveFailure} />
           </div>
           <LanguageSelect compact />
           <Drawer
@@ -229,7 +230,7 @@ export default function Header() {
                 </nav>
               </div>
               <div className="flex shrink-0 items-center justify-end gap-3 p-4">
-                <ThemeToggle />
+                <ThemeToggle onSaveFailed={reportThemeSaveFailure} />
               </div>
             </DrawerContent>
           </Drawer>

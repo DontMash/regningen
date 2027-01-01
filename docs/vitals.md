@@ -25,15 +25,15 @@ Playwright's `webServer` must make a fresh full `pnpm build` (including worker g
 
 Five page-owned scenarios each use Lighthouse's actual **mobile and desktop presets**, including their device/throttling assumptions. Three sequential, independent measurements per state/device produce **30 audits**; no parallel audits or retries that mask a failed measurement.
 
-1. Home: `/de`, release notes acknowledged through their UI.
+1. Home: `/de`, the Landing Page.
 2. Invoice: `/de/rechnung`, saved fictional Business Profile and populated fictional Invoice Draft.
-3. General settings: `/de/einstellungen`, normal Allgemein screen, notes acknowledged.
-4. Business Profile: `/de/einstellungen/profil`, saved fictional Business Profile open for editing, notes acknowledged.
-5. Licenses: `/de/einstellungen/lizenzen`, normal readable screen, notes acknowledged.
+3. General settings: `/de/einstellungen`, normal Allgemein screen.
+4. Business Profile: `/de/einstellungen/profil`, saved fictional Business Profile open for editing.
+5. Licenses: `/de/einstellungen/lizenzen`, normal readable screen.
 
-The five `*.vitals.spec.ts` files own coverage; Playwright's selected specs and mobile/desktop projects establish completeness, without a second scenario registry. First-visit release notes remain covered by ordinary functional browser tests, not a duplicate performance scenario.
+The five `*.vitals.spec.ts` files own coverage; Playwright's selected specs and mobile/desktop projects establish completeness, without a second scenario registry. Release notes stay covered by ordinary functional browser tests: no scenario shows them, because a fresh browser belongs to a new user.
 
-Use existing feature robots and deterministic fictional data from `tests/scenarios/`. Profile saving, draft entry, and acknowledgment cross the UI, never storage seeding. All scenarios use German UI, `de-DE` browser locale, Europe/Berlin timezone, and light presentation. Check prerequisites through the UI and verify the intended screen/data after measurement; a missing-profile prompt is not the populated Invoice editor.
+Use existing feature robots and deterministic fictional data from `tests/scenarios/`. Profile saving and draft entry cross the UI, never storage seeding. All scenarios use German UI, `de-DE` browser locale, Europe/Berlin timezone, and light presentation. Check prerequisites through the UI and verify the intended screen/data after measurement; a missing-profile prompt is not the populated Invoice editor.
 
 Every repetition starts with fresh test-owned browser state. Before measured navigation, technical support clears HTTP/browser caches, service workers/controllers, and Cache Storage while retaining UI-created local storage and the **same tab's session storage**. Normal production PWA startup remains enabled. This is cold navigation, not offline or warm-cache performance.
 
@@ -43,7 +43,7 @@ Playwright prepares the UI; Puppeteer connects through CDP to that **exact tab**
 
 All four categories—Performance, Accessibility, Best Practices, and SEO—are reported. Default runs gate **only LCP, CLS, and TBT medians**, calculated independently from all three measurements per state/device, against explicit committed budgets. Exceeding a budget fails; missing budgets never silently select report-only mode. Other findings/category scores are informational.
 
-Each `vitals.audit()` caller declares `expectedNoindex`: `false` for public introductions (German and English), `true` for intentionally private Invoice and settings screens (including Business Profile and licenses). A Playwright visibility annotation identifies intentionally private pages using only this explicit expectation, never the URL shape. Keep unrelated SEO findings and public introduction crawlability visible in the standard reports. Raw Lighthouse reports and scores stay untouched; no SEO finding is suppressed or rewritten.
+Each `vitals.audit()` caller declares `expectedNoindex`: `false` for the public Landing Page (German and English), `true` for intentionally private Invoice and settings screens (including Business Profile and licenses). A Playwright visibility annotation identifies intentionally private pages using only this explicit expectation, never the URL shape. Keep unrelated SEO findings and Landing Page crawlability visible in the standard reports. Raw Lighthouse reports and scores stay untouched; no SEO finding is suppressed or rewritten.
 
 Open the standard Playwright HTML report, with untouched Lighthouse **HTML and JSON attached for every measurement**:
 

@@ -11,7 +11,11 @@ import {
 import { Button } from '@/components/ui/button'
 import * as m from '@/paraglide/messages'
 
-export default function ThemeToggle() {
+export default function ThemeToggle({
+  onSaveFailed,
+}: {
+  onSaveFailed?: () => void
+}) {
   const mode = useSelector(themeStore.store, (state) => state.mode)
   const [isHydrated, setIsHydrated] = useState(false)
 
@@ -32,17 +36,13 @@ export default function ThemeToggle() {
     return () => media.removeEventListener('change', onChange)
   }, [mode])
 
-  function toggleMode() {
-    selectThemeMode()
-  }
-
   return (
     <Button
       variant="outline"
       size="icon"
       type="button"
       disabled={!isHydrated}
-      onClick={toggleMode}
+      onClick={() => selectThemeMode({ onSaveFailed })}
       aria-label={m.shell_theme_toggle()}
       title={m.shell_theme_title({ mode: themeModeLabels[mode] })}
     >

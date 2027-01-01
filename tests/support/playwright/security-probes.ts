@@ -18,7 +18,7 @@ try { new Function('window.prohibitedEvaluation = true')(); } catch { window.sec
 fetch('https://blocked.security.invalid/connect').catch(() => { window.securityProbe.connectionBlocked = true; });`,
     }),
   )
-  await context.route(`${origin}/de?security-probes`, async (route) => {
+  await context.route(`${origin}/**/*?security-probes`, async (route) => {
     const response = await route.fetch()
     const html = await response.text()
     await route.fulfill({

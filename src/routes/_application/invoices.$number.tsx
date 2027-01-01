@@ -1,11 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { pageHead } from '@/lib/page-head'
 import { invoiceArchiveVisibility } from '@/features/invoicing/invoice-archive-visibility'
-import InvoiceDetailPageComposition, {
-  InvoiceDetailPending,
-} from '@/features/invoicing/invoice-detail-page-composition'
+import InvoiceDetailPending from '@/features/invoicing/InvoiceDetailPending'
+import InvoiceDetailPageComposition from '@/features/invoicing/invoice-detail-page-composition'
 
-export const Route = createFileRoute('/invoices/$number')({
+export const Route = createFileRoute('/_application/invoices/$number')({
   // The record lives only in browser storage. Rendering it in the client lets
   // one prepared document serve every invoice number offline.
   ssr: false,

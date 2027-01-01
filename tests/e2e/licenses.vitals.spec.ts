@@ -6,18 +6,14 @@ test('licenses in its normal readable state', async ({ vitals }) => {
     path: '/de/einstellungen/lizenzen',
     expectedNoindex: true,
     budgets: budgets.licenses,
-    prepare: async ({ page, releaseNotes, settings }) => {
+    prepare: async ({ page, settings }) => {
       await page.goto('/de')
-      await releaseNotes.expectReleaseNotesDialog()
-      await releaseNotes.acknowledgeReleaseNotes()
-      await releaseNotes.expectReleaseNotesClosed()
       await page.goto('/de/einstellungen')
       await settings.selectAppearance('Hell')
       await settings.openLicenses()
       await settings.expectLicensesPage()
     },
-    verify: async ({ releaseNotes, settings }) => {
-      await releaseNotes.expectReleaseNotesClosed()
+    verify: async ({ settings }) => {
       await settings.expectLicensesPage()
     },
   })

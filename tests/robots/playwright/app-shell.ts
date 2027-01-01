@@ -49,7 +49,7 @@ export class AppShellRobot {
     ).toBeVisible()
     await expect(
       navigation.getByRole('link', { name: 'regningen' }),
-    ).toHaveAttribute('href', '/de')
+    ).toHaveAttribute('href', '/de/rechnung')
     await expect(
       navigation.getByRole('button', { name: 'Menü öffnen' }),
     ).toBeVisible()

@@ -1,14 +1,11 @@
-import { useState } from 'react'
-import { useNavigate } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import {
   IconDeviceLaptop,
   IconFileTypePdf,
   IconReceipt,
 } from '@tabler/icons-react'
-import { Button } from '@/components/ui/button'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { buttonVariants } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
-import { useBusinessProfile } from '@/features/invoicing/business-profile-query'
 import * as m from '@/paraglide/messages'
 import { formatDate, formatEuro } from '@/lib/i18n'
 
@@ -130,21 +127,15 @@ function IllustrativeInvoice() {
   )
 }
 
+function CreateInvoiceLink() {
+  return (
+    <Link to="/invoice" className={buttonVariants({ size: 'lg' })}>
+      {m.landing_create_invoice()}
+    </Link>
+  )
+}
+
 export default function HomePage() {
-  const profileQuery = useBusinessProfile()
-  const navigate = useNavigate()
-  const [isEntering, setIsEntering] = useState(false)
-
-  async function enterApplication() {
-    setIsEntering(true)
-    try {
-      const destination = await profileQuery.entryDestination()
-      if (destination) await navigate({ to: destination })
-    } finally {
-      setIsEntering(false)
-    }
-  }
-
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-8">
       <div className="grid min-w-0 items-center gap-12 py-14 sm:py-20 lg:grid-cols-[1.05fr_1fr] lg:gap-16 lg:py-24">
@@ -156,44 +147,11 @@ export default function HomePage() {
             {m.landing_intro()}
           </p>
           <div className="flex flex-col items-start gap-3">
-            <Button
-              size="lg"
-              disabled={isEntering}
-              onClick={() => void enterApplication()}
-            >
-              {m.landing_create_invoice()}
-            </Button>
+            <CreateInvoiceLink />
             <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
               {m.landing_local_processing()}
             </p>
-            <p role="status" className="text-sm text-muted-foreground">
-              {isEntering ? m.landing_checking_profile() : null}
-            </p>
           </div>
-          {profileQuery.isError && (
-            <Alert
-              variant="destructive"
-              aria-labelledby="landing-entry-error-title"
-            >
-              <AlertTitle id="landing-entry-error-title">
-                {m.landing_entry_error_title()}
-              </AlertTitle>
-              <AlertDescription>
-                <p>
-                  {profileQuery.failureKind === 'storage'
-                    ? m.landing_entry_error_description()
-                    : m.profile_error_unexpected()}
-                </p>
-                <Button
-                  variant="outline"
-                  disabled={isEntering}
-                  onClick={() => void enterApplication()}
-                >
-                  {m.landing_retry()}
-                </Button>
-              </AlertDescription>
-            </Alert>
-          )}
         </div>
         <IllustrativeInvoice />
       </div>
@@ -481,13 +439,7 @@ export default function HomePage() {
         <p className="max-w-xl leading-relaxed text-muted-foreground">
           {m.landing_start_description()}
         </p>
-        <Button
-          size="lg"
-          disabled={isEntering}
-          onClick={() => void enterApplication()}
-        >
-          {m.landing_create_invoice()}
-        </Button>
+        <CreateInvoiceLink />
       </section>
     </div>
   )

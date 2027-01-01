@@ -3,9 +3,8 @@ import { createInvoiceScenario } from '../scenarios/invoice'
 import { expect, test } from '../support/playwright/playwright'
 
 test.describe('invoice archive', () => {
-  test.beforeEach(async ({ harness, releaseNotes, businessProfile }) => {
+  test.beforeEach(async ({ harness, businessProfile }) => {
     await harness.open('/settings/profile')
-    await releaseNotes.acknowledgeReleaseNotes()
     await businessProfile.configureBusinessProfile(
       createBusinessProfileScenario(),
     )
@@ -325,7 +324,7 @@ test.describe('invoice archive', () => {
     invoiceArchive,
     artifacts,
     settings,
-    releaseNotes,
+    businessProfile,
   }) => {
     await appShell.navigateToInvoice()
     await createInvoice(invoice, { number: '2026-001' })
@@ -360,7 +359,8 @@ test.describe('invoice archive', () => {
     await appShell.navigateToSettings()
     await settings.requestReset()
     await settings.confirmReset()
-    await releaseNotes.acknowledgeReleaseNotes()
+    await appShell.expectProfilePage()
+    await businessProfile.expectFieldValue('businessName', '')
     await invoiceArchive.openArchive()
     await invoiceArchive.expectEmptyActive()
 
@@ -404,7 +404,6 @@ test.describe('invoice archive', () => {
     const other = robotsForPage(
       await harness.openSeparateBrowserPage('/settings/profile'),
     )
-    await other.releaseNotes.acknowledgeReleaseNotes()
     await other.businessProfile.configureBusinessProfile(
       createBusinessProfileScenario({ businessName: 'Anderer Browser' }),
     )
@@ -442,7 +441,7 @@ test.describe('invoice archive before scripts run', () => {
     harness,
     invoiceArchive,
   }) => {
-    await harness.open('/invoices')
+    await harness.openWithoutScripts('/invoices')
     await invoiceArchive.expectListLoadingSkeleton()
   })
 
@@ -450,7 +449,7 @@ test.describe('invoice archive before scripts run', () => {
     harness,
     invoiceArchive,
   }) => {
-    await harness.open('/invoices/2026-001')
+    await harness.openWithoutScripts('/invoices/2026-001')
     await invoiceArchive.expectDetailLoadingSkeleton()
   })
 })

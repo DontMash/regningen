@@ -17,6 +17,7 @@ import {
   themeModeLabels,
   themeStore,
 } from '@/lib/theme-store'
+import { reportThemeSaveFailure } from './theme-save-failure'
 import { Button } from '@/components/ui/button'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Separator } from '@/components/ui/separator'
@@ -66,7 +67,8 @@ export default function GeneralSettingsPage() {
 
   function selectTheme(value: string[]) {
     const selected = value[0]
-    if (isThemeMode(selected)) selectThemeMode(selected)
+    if (isThemeMode(selected))
+      selectThemeMode({ mode: selected, onSaveFailed: reportThemeSaveFailure })
   }
   return (
     <div className="flex flex-col gap-6">

@@ -39,6 +39,15 @@ function warnAcknowledgmentStorageFailure() {
   })
 }
 
+// The provider unmounts while this tab shows the Landing Page. Notes postponed
+// before must not open again when the Owner comes back.
+let shownSinceLaunch = false
+
+/** Tests share one page load; each of them is a launch of its own. */
+export function resetReleaseNotesLaunch() {
+  shownSinceLaunch = false
+}
+
 interface ReleaseNotesProviderProps {
   children: React.ReactNode
   persistence: OpenAcknowledgmentPersistence
@@ -87,21 +96,36 @@ export function ReleaseNotesProvider({
         acknowledgedVersions = await browserStorage.load()
       } catch (error) {
         if (!(error instanceof AcknowledgmentPersistenceError)) throw error
-        // Unavailable storage behaves like an unacknowledged first visit.
+        // Whoever cannot be recognized counts as new.
       }
 
       if (!active) return
+      const isNewUser = acknowledgedVersions.length === 0
+      const open =
+        !isNewUser &&
+        !shownSinceLaunch &&
+        !acknowledgedVersions.includes(applicationVersion)
+      if (open) shownSinceLaunch = true
       store.setState((current) => {
         if (current.initialized) return current
-        const open = !acknowledgedVersions.includes(applicationVersion)
         return {
           ...current,
           initialized: true,
-          acknowledgedVersions,
+          acknowledgedVersions: isNewUser
+            ? [applicationVersion]
+            : acknowledgedVersions,
           open,
           automaticNotice: open,
         }
       })
+      // A new user knows no earlier release, so there is nothing to tell them
+      // before the next one. They did nothing, so a failure stays silent.
+      if (isNewUser && storage)
+        await storage
+          .acknowledge([applicationVersion])
+          .catch((error: unknown) => {
+            if (!(error instanceof AcknowledgmentPersistenceError)) throw error
+          })
     }
 
     void initialize()

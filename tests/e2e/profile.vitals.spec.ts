@@ -10,11 +10,8 @@ test('Business Profile editing with a saved fictional profile', async ({
     path: '/de/einstellungen/profil',
     expectedNoindex: true,
     budgets: budgets.profile,
-    prepare: async ({ page, releaseNotes, settings, businessProfile }) => {
+    prepare: async ({ page, settings, businessProfile }) => {
       await page.goto('/de')
-      await releaseNotes.expectReleaseNotesDialog()
-      await releaseNotes.acknowledgeReleaseNotes()
-      await releaseNotes.expectReleaseNotesClosed()
       await page.goto('/de/einstellungen')
       await settings.selectAppearance('Hell')
       await settings.openProfile()
@@ -22,8 +19,7 @@ test('Business Profile editing with a saved fictional profile', async ({
       await businessProfile.configureBusinessProfile(profile)
       await businessProfile.expectProfileSaved()
     },
-    verify: async ({ releaseNotes, businessProfile }) => {
-      await releaseNotes.expectReleaseNotesClosed()
+    verify: async ({ businessProfile }) => {
       await businessProfile.expectEditorReady()
       await businessProfile.expectFieldValue(
         'businessName',

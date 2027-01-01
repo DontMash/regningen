@@ -11,8 +11,10 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { selectThemeMode, themeStore } from '@/lib/theme-store'
 import { PwaProvider } from '@/features/pwa/PwaProvider'
+import { disposePwaUpdates } from '@/features/pwa/pwa-updates'
 import { disposeInvoiceDraftPersistence } from '@/features/invoicing/invoice-draft-store'
 import { resetPwaRegisterMock } from '../../../tests/support/vitest/pwa-register'
+import { reportThemeSaveFailure } from './theme-save-failure'
 import GeneralSettingsPage from './GeneralSettingsPage'
 import ThemeToggle from '@/components/ThemeToggle'
 import { Toaster } from '@/components/ui/toast'
@@ -47,6 +49,7 @@ beforeEach(() => {
 afterEach(async () => {
   cleanup()
   await disposeInvoiceDraftPersistence()
+  disposePwaUpdates()
   resetPwaRegisterMock()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -143,7 +146,7 @@ for (const locale of ['de', 'en'] as const) {
         render(
           <Toaster>
             <PwaProvider>
-              <ThemeToggle />
+              <ThemeToggle onSaveFailed={reportThemeSaveFailure} />
               <GeneralSettingsPage />
             </PwaProvider>
           </Toaster>,
@@ -192,7 +195,7 @@ for (const locale of ['de', 'en'] as const) {
           { mode: 'light', cause: failure },
         )
         cleanup()
-        render(<ThemeToggle />)
+        render(<ThemeToggle onSaveFailed={reportThemeSaveFailure} />)
         expect(
           await screen.findByRole('button', { name: toggleName }),
         ).toHaveAttribute('title', title)
@@ -207,14 +210,14 @@ it('does not conceal a programming defect in preference persistence', () => {
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
     throw failure
   })
-  expect(() => selectThemeMode('dark')).toThrow(failure)
+  expect(() => selectThemeMode({ mode: 'dark' })).toThrow(failure)
 })
 
 it('applies and persists explicit appearance choices and can return to System mode', async () => {
   const user = userEvent.setup()
   render(
     <PwaProvider>
-      <ThemeToggle />
+      <ThemeToggle onSaveFailed={reportThemeSaveFailure} />
       <GeneralSettingsPage />
     </PwaProvider>,
   )

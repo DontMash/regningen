@@ -5,9 +5,8 @@ import { cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import InvoiceArchivePage from './invoice-archive-page-composition'
-import InvoiceDetailPageComposition, {
-  InvoiceDetailPending,
-} from './invoice-detail-page-composition'
+import InvoiceDetailPageComposition from './invoice-detail-page-composition'
+import InvoiceDetailPending from './InvoiceDetailPending'
 import {
   invoiceDraftStore,
   createEmptyInvoiceDraft,
@@ -171,7 +170,9 @@ describe('invoice archive list', () => {
 
     await archive.expectIssued('2026-001', false)
     await archive.requestRowAction('2026-001', 'download')
-    expect(downloads).toEqual(['Rechnung_2026-001_2026-06-15-v2.pdf'])
+    await waitFor(() =>
+      expect(downloads).toEqual(['Rechnung_2026-001_2026-06-15-v2.pdf']),
+    )
     await archive.expectIssued('2026-001', true)
     expect(
       (await stored.get('2026-001'))?.versions.map((v) => v.issuedAt != null),
