@@ -22,7 +22,18 @@ Foreign or unverifiable requests remain crawlable, with noindex in HTML and `X-R
 
 ## Offline content and artwork
 
-The resolved non-secret origin/publication policy is serialized with the server-rendered router state and retained across hydration and client navigation, including prepared offline routes. Client head evaluation never guesses publication from browser location or requires a server call. Discovery endpoints are not precached as public documents. Both languages' page documents are prepared, and a nonce-authorized pre-content bootstrap sends cached unprefixed offline entry to the remembered/browser-selected localized introduction. Explicit language URLs bypass language detection; cached trailing-slash variants canonicalize before page content is parsed. Localized manifests retain the same application identity and root launch URL.
+The resolved non-secret origin/publication policy is serialized with the server-rendered router state and retained across hydration and client navigation, including prepared offline routes. Client head evaluation never guesses publication from browser location or requires a server call. Discovery endpoints are not precached as public documents. The Application's pages are prepared in both languages. Explicit language URLs bypass language detection; cached trailing-slash variants canonicalize before page content is parsed.
+
+The Landing Page is never prepared, so that it is never outdated: the service worker fetches it from the network, and redirects to the Invoice page in the same language if that fails. Its code is stored with the rest, so the Application's footer link also works offline; it then shows the Landing Page of the running version.
+
+Addresses without a language are answered by a small prepared entry document, `/app-entry.html` (`src/lib/app-entry.ts`). It has no content and only forwards, keeping query and fragment, in the remembered language, then the browser's, then German:
+
+| Address                                      | Installed app | Browser tab                                           |
+| -------------------------------------------- | ------------- | ----------------------------------------------------- |
+| `/invoice`, the manifest's `start_url`       | Invoice page  | Invoice page                                          |
+| `/`, where earlier installations still start | Invoice page  | Landing Page, which offline leads to the Invoice page |
+
+Localized manifests retain the same application identity (`id` `/`, scope `/`) and start address. An app installed before this entry document existed, whose service worker the browser has removed since, opens the Landing Page once when online.
 
 The existing service-worker document revision includes built client/server assets, the security/proxy policy source, and the build's effective validated `ORIGIN`, `TRUST_PROXY`, `HSTS_STAGE`, optional `ANALYTICS_ORIGIN`/`ANALYTICS_WEBSITE_ID`, and optional `ERROR_TRACKING_DSN` values. When changing deployment configuration, rebuild and restart with matching effective runtime settings; normal update acceptance refreshes cached documents. A separate server invocation does not inherit the build's environment. Matching is an operational requirement, not an artifact lock or a new update protocol. Do not change runtime identity while retaining an old worker indefinitely. Landing copy and page declarations affect built asset hashes, including same-version content updates.
 

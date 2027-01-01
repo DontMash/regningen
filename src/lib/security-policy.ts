@@ -24,12 +24,20 @@ export function deploymentCspOrigins(environment: {
  */
 export function contentSecurityPolicy(options?: {
   nonce?: string
+  /**
+   * SHA-256 hashes (Base64) of a stored document's own inline scripts. A nonce
+   * must be new for every response, so a stored document cannot use one.
+   */
+  scriptHashes?: readonly string[]
   collectorOrigin?: string
   trackerOrigin?: string
   /** WebAssembly compilation, not JavaScript eval; for the database worker only. */
   webAssembly?: boolean
 }) {
   const authorization = options?.nonce ? ` 'nonce-${options.nonce}'` : ''
+  const hashes = (options?.scriptHashes ?? [])
+    .map((hash) => ` 'sha256-${hash}'`)
+    .join('')
   const collector = options?.collectorOrigin
     ? ` ${options.collectorOrigin}`
     : ''
@@ -38,7 +46,7 @@ export function contentSecurityPolicy(options?: {
 
   return [
     "default-src 'self'",
-    `script-src 'self'${authorization}${webAssembly}${collector}`,
+    `script-src 'self'${authorization}${hashes}${webAssembly}${collector}`,
     `style-src 'self'${authorization}`,
     `style-src-elem 'self'${authorization}`,
     // Base UI positioning, React styles and the theme's color-scheme require

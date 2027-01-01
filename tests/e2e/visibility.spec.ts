@@ -354,7 +354,7 @@ test.describe('server-delivered visibility', () => {
       id: '/',
       name: 'regningen',
       lang: 'de',
-      start_url: '/',
+      start_url: '/invoice',
       scope: '/',
     })
   })

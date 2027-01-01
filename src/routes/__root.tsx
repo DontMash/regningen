@@ -1,5 +1,6 @@
-import { baseLocale, cookieName, getLocale, locales } from '@/paraglide/runtime'
+import { getLocale } from '@/paraglide/runtime'
 import * as m from '@/paraglide/messages'
+import { CHOOSE_LOCALE_SCRIPT } from '@/lib/app-entry'
 import { THEME_INIT_SCRIPT } from '@/lib/theme-policy'
 import {
   HeadContent,
@@ -23,10 +24,10 @@ interface MyRouterContext extends DeploymentContext {
   queryClient: QueryClient
 }
 
-// The worker's cached unprefixed entry cannot negotiate a cookie on the server.
-// Canonicalize cached slash variants before parsing content; only '/' needs
-// language negotiation. Explicit locale URLs retain their chosen language.
-const LANGUAGE_ENTRY_SCRIPT = `(function(){var path=location.pathname;while(path.length>1&&path.endsWith('/'))path=path.slice(0,-1);if(path!==location.pathname){location.replace(path+location.search+location.hash);return}if(path!=='/')return;var supported=${JSON.stringify(locales)},fallback=${JSON.stringify(baseLocale)},name=${JSON.stringify(cookieName)}+'=';var saved=document.cookie.split(';').map(function(v){return v.trim()}).find(function(v){return v.indexOf(name)===0});var locale=saved?saved.slice(name.length):'';if(supported.indexOf(locale)<0){locale=(navigator.languages||[navigator.language]).map(function(v){return v.toLowerCase().split('-')[0]}).find(function(v){return supported.indexOf(v)>=0})||fallback}location.replace('/'+locale+location.search+location.hash)})();`
+// The server redirects to an address with a language and without a trailing
+// slash wherever it can. Prepared offline documents and browsers that do not
+// announce navigations need the same before content is parsed.
+const LANGUAGE_ENTRY_SCRIPT = `(function(){var path=location.pathname;while(path.length>1&&path.endsWith('/'))path=path.slice(0,-1);if(path!==location.pathname){location.replace(path+location.search+location.hash);return}if(path!=='/')return;${CHOOSE_LOCALE_SCRIPT}location.replace('/'+locale+location.search+location.hash)})();`
 
 export const Route = createRootRouteWithContext<MyRouterContext>()({
   beforeLoad: ({ serverContext, context }) => ({

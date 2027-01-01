@@ -1,5 +1,9 @@
 import type { CompilerOptions } from '@inlang/paraglide-js'
 
+export const locales = ['de', 'en'] as const
+/** The language used when neither a choice nor the browser decides. */
+export const sourceLocale = 'de'
+
 /** The public page contract also drives production offline preparation. */
 export const localizedPages = [
   { internal: '/', de: '/de', en: '/en' },

@@ -252,6 +252,7 @@ test.describe('production browser security', () => {
       ['/en/unknown-security-page', 404, 'text/html'],
       ['/de/visibility-failure', 500, 'text/html'],
       ['/en/visibility-failure', 500, 'text/html'],
+      ['/app-entry.html', 200, 'text/html'],
       ['/robots.txt', 200, 'text/plain'],
       ['/sitemap.xml', 200, 'xml'],
       ['/llms.txt', 200, 'text/plain'],

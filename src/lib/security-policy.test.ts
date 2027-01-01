@@ -29,6 +29,14 @@ describe('content security policy', () => {
     )
   })
 
+  it('authorizes only the listed inline scripts of a stored document, without a nonce', () => {
+    const csp = contentSecurityPolicy({ scriptHashes: ['first=', 'second='] })
+    expect(csp).toContain("script-src 'self' 'sha256-first=' 'sha256-second=';")
+    expect(csp).toContain("style-src 'self';")
+    expect(csp).toContain("style-src-elem 'self';")
+    expect(csp).not.toMatch(/nonce-|script-src[^;]*unsafe-inline/)
+  })
+
   it('allows exactly the configured collector origin for scripts and connections only', () => {
     const collector = 'https://analytics.example.com'
     const csp = contentSecurityPolicy({

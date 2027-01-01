@@ -26,6 +26,13 @@ import tailwindcss from '@tailwindcss/vite'
 import { nitro } from 'nitro/vite'
 import { paraglideVitePlugin } from '@inlang/paraglide-js'
 import { localizedPages, paraglideOptions } from './src/i18n/config.ts'
+import {
+  APP_ENTRY_DOCUMENT,
+  APP_ENTRY_PATH,
+  APP_START_PATH,
+  appStartPaths,
+  landingPaths,
+} from './src/lib/app-entry.ts'
 
 function releaseDataValidation(): Plugin {
   let rootDirectory = process.cwd()
@@ -130,6 +137,7 @@ function applicationBuildOutputRevision(
     readFileSync(resolve(rootDirectory, 'src/lib/security-policy.ts')),
   )
   hash.update(readFileSync(resolve(rootDirectory, 'src/lib/public-request.ts')))
+  hash.update(APP_ENTRY_DOCUMENT)
   hash.update(environment.HSTS_STAGE)
   // The optional analytics collector changes both the CSP and the rendered head.
   hash.update(environment.ANALYTICS_ORIGIN ?? '')
@@ -145,12 +153,11 @@ function applicationBuildOutputRevision(
 
 const routeParameter = /:[^/]+/g
 const hasNoRouteParameter = (path: string) => !path.includes(':')
-const ssrDocumentPaths = [
-  '/',
-  ...localizedPages.flatMap((page) =>
-    [page.de, page.en].flatMap((path) => [path, `${path}/`]),
-  ),
-].filter(hasNoRouteParameter)
+/** The Application's pages. The Landing Page always comes from the network. */
+const ssrDocumentPaths = localizedPages
+  .filter((page) => page.internal !== '/')
+  .flatMap((page) => [page.de, page.en].flatMap((path) => [path, `${path}/`]))
+  .filter(hasNoRouteParameter)
 /**
  * Pages with a route parameter render their content in the client, so one
  * prepared document per page and language stands in for every parameter value.
@@ -165,6 +172,7 @@ const shellDocuments = localizedPages
 const preparedDocumentPaths = [
   ...ssrDocumentPaths,
   ...shellDocuments.map(({ shell }) => shell),
+  APP_ENTRY_PATH,
 ]
 
 type RuntimeCachingEntry = NonNullable<
@@ -196,13 +204,61 @@ function shellDocumentRoute(): RuntimeCachingEntry {
     ) as RuntimeCachingEntry['handler'],
   }
 }
+
+/** Addresses without a language get the entry document, which forwards. */
+function appEntryRoute(): RuntimeCachingEntry {
+  const paths = JSON.stringify(['/', APP_START_PATH, `${APP_START_PATH}/`])
+  return {
+    urlPattern: new Function(
+      '{ request, url }',
+      `return request.mode === 'navigate' && ${paths}.includes(url.pathname)`,
+    ) as RuntimeCachingEntry['urlPattern'],
+    handler: new Function(
+      '{ request }',
+      `return caches
+        .match(${JSON.stringify(APP_ENTRY_PATH)}, { ignoreSearch: true })
+        .then((response) => response || fetch(request))`,
+    ) as RuntimeCachingEntry['handler'],
+  }
+}
+
+/**
+ * The Landing Page is never stored, so that it is never outdated. Offline, its
+ * address leads to the Invoice page. That has to be a redirect: the router
+ * would not recognize the Invoice page under the Landing Page's address.
+ */
+function landingPageRoute(): RuntimeCachingEntry {
+  const destinations = JSON.stringify(
+    Object.fromEntries(
+      Object.entries(landingPaths).flatMap(([locale, path]) => [
+        [path, appStartPaths[locale]],
+        [`${path}/`, appStartPaths[locale]],
+      ]),
+    ),
+  )
+  return {
+    urlPattern: new Function(
+      '{ request, url }',
+      `return request.mode === 'navigate' && url.pathname in ${destinations}`,
+    ) as RuntimeCachingEntry['urlPattern'],
+    handler: new Function(
+      '{ request, url }',
+      `return fetch(request).catch(() =>
+        Response.redirect(
+          new URL(${destinations}[url.pathname] + url.search, url.origin),
+        ),
+      )`,
+    ) as RuntimeCachingEntry['handler'],
+  }
+}
+
 const baseManifest = {
   id: '/',
   name: 'regningen',
   short_name: 'regningen',
   lang: 'de',
   description: 'Rechnungen erstellen und als PDF herunterladen.',
-  start_url: '/',
+  start_url: APP_START_PATH,
   scope: '/',
   display: 'standalone',
   background_color: '#ffffff',
@@ -259,6 +315,10 @@ function preparePwaWorker(
       )
     }
   }
+  writeFileSync(
+    resolve(process.cwd(), `.output/public${APP_ENTRY_PATH}`),
+    APP_ENTRY_DOCUMENT,
+  )
   const revision = applicationBuildOutputRevision(process.cwd(), environment)
   const generatedEntries = (
     options.workbox.additionalManifestEntries ?? []
@@ -355,10 +415,19 @@ const config = defineConfig(({ command, mode }) => {
         },
         workbox: {
           navigateFallback: null,
-          runtimeCaching: [shellDocumentRoute()],
+          runtimeCaching: [
+            shellDocumentRoute(),
+            appEntryRoute(),
+            landingPageRoute(),
+          ],
+          // Prepared documents do not depend on the query, and forwarding
+          // keeps whatever query an address came with.
+          ignoreURLParametersMatching: [/.*/],
           // VitePWA already injects the base manifest with its own revision.
           // Include localized manifests via globbing, but never the base twice.
-          globIgnores: ['**/manifest.webmanifest'],
+          // The entry document has the revision of the prepared documents, so
+          // that a policy-only change renews its stored headers too.
+          globIgnores: ['**/manifest.webmanifest', `**${APP_ENTRY_PATH}`],
           globPatterns: [
             // SQLite's .wasm file (0.9 MB) makes the database work offline.
             '**/*.{js,mjs,css,html,ico,png,svg,webp,woff,woff2,ttf,eot,webmanifest,wasm}',
@@ -382,6 +451,9 @@ const config = defineConfig(({ command, mode }) => {
         routeRules: {
           '/sw.js': {
             headers: { 'cache-control': 'no-cache, no-store, must-revalidate' },
+          },
+          [APP_ENTRY_PATH]: {
+            headers: { 'cache-control': 'private, no-store' },
           },
         },
       }),
