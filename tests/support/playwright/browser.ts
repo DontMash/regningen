@@ -179,7 +179,14 @@ export class BrowserControls {
     await session.detach()
     this.frozenPages.delete(page)
     await page.bringToFront()
-    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    try {
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    } catch (error) {
+      // A resumed page may react to what it missed by loading a new document
+      // before the event arrives.
+      if (!String(error).includes('Execution context was destroyed'))
+        throw error
+    }
   }
 
   /** What a visit left in this browser, apart from cookies and preferences. */
@@ -234,6 +241,15 @@ export class BrowserControls {
     await page.goto(path)
     await waitUntilInteractive(page)
     return page
+  }
+
+  /** Call it before the action that makes another page load a new document. */
+  async nextDocument(page: Page) {
+    await page.waitForEvent('framenavigated', {
+      predicate: (frame) => frame === page.mainFrame(),
+      timeout: 30_000,
+    })
+    await waitUntilInteractive(page)
   }
 
   async openAdditionalPage(path?: string) {

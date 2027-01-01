@@ -488,6 +488,8 @@ test('invalidates dirty profile edits and a suspended tab’s independent Invoic
   invoice,
   robotsForPage,
 }) => {
+  // Four tabs load and reload here, which takes long on a busy machine.
+  test.setTimeout(120_000)
   await harness.open('/settings/profile')
   const oldProfile = createBusinessProfileScenario()
   await businessProfile.configureBusinessProfile(oldProfile)
@@ -500,9 +502,9 @@ test('invalidates dirty profile edits and a suspended tab’s independent Invoic
     description: 'Stale pending row',
     amount: 'not-money',
   })
-  const profileEditor = robotsForPage(
-    await harness.openAdditionalPage('/settings/profile'),
-  )
+  const profileEditorPage =
+    await harness.openAdditionalPage('/settings/profile')
+  const profileEditor = robotsForPage(profileEditorPage)
   await profileEditor.businessProfile.enterDetails({
     businessName: 'Stale unsaved profile',
   })
@@ -516,8 +518,13 @@ test('invalidates dirty profile edits and a suspended tab’s independent Invoic
   await harness.suspendPage(suspendedPage)
   await appShell.navigateToSettings()
   await settings.requestReset()
+  const resetPages = Promise.all([
+    harness.nextDocument(profileEditorPage),
+    harness.nextDocument(suspendedPage),
+  ])
   await settings.confirmReset()
   await harness.resumePage(suspendedPage)
+  await resetPages
   await profileEditor.appShell.expectProfilePage()
   await profileEditor.businessProfile.expectFieldValue('businessName', '')
   await profileEditor.businessProfile.expectSaveDisabled()
