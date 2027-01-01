@@ -5,6 +5,7 @@ test('general settings in its normal usable state', async ({ vitals }) => {
   await vitals.audit({
     path: '/de/einstellungen',
     expectedNoindex: true,
+    expectedServiceWorker: true,
     budgets: budgets.settings,
     prepare: async ({ page, settings }) => {
       await page.goto('/de')

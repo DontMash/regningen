@@ -5,11 +5,10 @@ test('Landing Page', async ({ vitals }) => {
   await vitals.audit({
     path: '/de',
     expectedNoindex: false,
+    expectedServiceWorker: false,
     budgets: budgets.home,
-    prepare: async ({ page, settings }) => {
+    prepare: async ({ page }) => {
       await page.goto('/de')
-      await page.goto('/de/einstellungen')
-      await settings.selectAppearance('Hell')
     },
     verify: async ({ landing }) => {
       await landing.expectIntroduction()

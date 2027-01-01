@@ -27,15 +27,49 @@ async function freePort() {
 }
 
 /**
+ * Load the page's scripts only once its content is visible. The text and links
+ * work without them, and on a slow connection they would delay both. All are
+ * then requested at once, as the preloads in the original document would.
+ */
+function startAfterFirstPaint(path: string, html: string) {
+  const preloads: string[] = []
+  let entry: string | undefined
+  const document = html
+    .replace(/<link rel="modulepreload" href="([^"]*)"\/>/g, (_, href) => {
+      preloads.push(href)
+      return ''
+    })
+    .replace(
+      /<script type="module" async="" src="([^"]*)"><\/script>/,
+      (_, src) => {
+        entry = src
+        // The timer covers a browser that never reports a paint. The script
+        // removes itself, because React does not expect it during hydration.
+        return `<script>(function(){var started=false;function start(){if(started)return;started=true;${JSON.stringify(preloads)}.forEach(function(href){var link=document.createElement('link');link.rel='modulepreload';link.href=href;document.head.append(link)});var script=document.createElement('script');script.type='module';script.async=true;script.src=${JSON.stringify(src)};document.head.append(script)}setTimeout(start,3000);new PerformanceObserver(function(list){if(list.getEntriesByName('first-contentful-paint').length)start()}).observe({type:'paint',buffered:true})})();document.currentScript.remove()</script>`
+      },
+    )
+  if (
+    !entry ||
+    preloads.length === 0 ||
+    document.includes('<link rel="modulepreload"')
+  )
+    throw new Error(`The scripts of ${path} were not found.`)
+  return document
+}
+
+/**
  * Turn a response into a document that can be stored: a nonce must be new for
  * every response, so the hashes of the inline scripts replace it.
  */
 function storable(path: string, html: string, policy: string) {
   const nonce = /'nonce-([^']+)'/.exec(policy)?.[1]
   if (!nonce) throw new Error(`${path} was rendered without a nonce.`)
-  const document = html
-    .replace(`<meta property="csp-nonce" content="${nonce}"/>`, '')
-    .replaceAll(` nonce="${nonce}"`, '')
+  const document = startAfterFirstPaint(
+    path,
+    html
+      .replace(`<meta property="csp-nonce" content="${nonce}"/>`, '')
+      .replaceAll(` nonce="${nonce}"`, ''),
+  )
   if (document.includes(nonce))
     throw new Error(`${path} still contains its nonce.`)
   const scriptHashes = Array.from(

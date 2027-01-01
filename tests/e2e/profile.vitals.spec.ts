@@ -9,6 +9,7 @@ test('Business Profile editing with a saved fictional profile', async ({
   await vitals.audit({
     path: '/de/einstellungen/profil',
     expectedNoindex: true,
+    expectedServiceWorker: true,
     budgets: budgets.profile,
     prepare: async ({ page, settings, businessProfile }) => {
       await page.goto('/de')

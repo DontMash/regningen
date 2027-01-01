@@ -23,9 +23,11 @@ function LanguageLink() {
 export default function LandingHeader() {
   return (
     <header id="top" className="border-b bg-background">
+      {/* Two rows on phones by a fixed width: if the text decided, the page
+          would jump when the web fonts arrive. */}
       <nav
         aria-label={m.shell_main_navigation()}
-        className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2"
+        className="mx-auto flex min-h-16 max-w-7xl flex-col justify-between gap-x-4 gap-y-2 px-4 py-2 min-[28rem]:flex-row min-[28rem]:items-center"
       >
         <Link to="/" className="wordmark shrink-0 text-foreground no-underline">
           regningen

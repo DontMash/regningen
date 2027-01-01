@@ -5,9 +5,12 @@ import type { Metrics } from './vitals-metrics'
 // Rounded UP to integer ms / 0.0001 CLS. See docs/vitals.md for context.
 // These are fixed regression limits, never rewritten by an ordinary audit run.
 export const budgets = {
+  // Reviewed from nine samples/device on 2027-01-01, after the Landing Page was
+  // separated from the Application. The mobile LCP is a goal, not derived from
+  // measurements (median 1807 ms): keep the page below it, never raise it.
   home: {
-    mobile: { lcp: 9288, cls: 0.0217, tbt: 68 },
-    desktop: { lcp: 1732, cls: 0.0268, tbt: 50 },
+    mobile: { lcp: 2500, cls: 0.0216, tbt: 50 },
+    desktop: { lcp: 547, cls: 0.0264, tbt: 50 },
   },
   invoice: {
     mobile: { lcp: 13526, cls: 0.0203, tbt: 83 },

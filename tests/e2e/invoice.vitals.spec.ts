@@ -11,6 +11,7 @@ test('populated Invoice editor retains its per-tab Invoice Draft', async ({
   await vitals.audit({
     path: '/de/rechnung',
     expectedNoindex: true,
+    expectedServiceWorker: true,
     budgets: budgets.invoice,
     prepare: async ({ page, settings, businessProfile, invoice }) => {
       await page.goto('/de')
