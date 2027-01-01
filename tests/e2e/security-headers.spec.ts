@@ -2,7 +2,7 @@ import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { expect, test } from '../support/playwright/playwright'
-import { readHttp } from '../support/playwright/http-documents'
+import { decodedBody, readHttp } from '../support/playwright/http-documents'
 import { RequestObserver } from '../support/playwright/requests'
 import { PwaDeployment } from '../support/playwright/pwa-deployment'
 import {
@@ -331,6 +331,61 @@ test.describe('production browser security', () => {
       expect(conditional.headers['cache-control']).toBe(
         response.headers['cache-control'],
       )
+    }
+  })
+
+  test('compressed files keep the protection, type, caching and content of the originals', async () => {
+    for (const { path, mime, compressible } of [
+      ...(await representativeGeneratedAssets(
+        deployment.artifactPath('a', 'public'),
+      )),
+      { path: '/sw.js', mime: 'javascript', compressible: true },
+      { path: '/favicon.svg', mime: 'image/svg+xml', compressible: true },
+      {
+        path: '/third-party-notices.txt',
+        mime: 'text/plain',
+        compressible: true,
+      },
+    ]) {
+      const original = await readHttp(deployment.baseUrl, path)
+      expect(original.headers['content-encoding'], path).toBeUndefined()
+      for (const [accepted, encoding] of [
+        ['gzip, deflate, br, zstd', 'br'],
+        ['gzip', 'gzip'],
+      ]) {
+        const compressed = await readHttp(deployment.baseUrl, path, {
+          'accept-encoding': accepted,
+        })
+        expect(compressed.status, path).toBe(200)
+        expect(compressed.headers['content-encoding'], path).toBe(
+          compressible ? encoding : undefined,
+        )
+        expect(compressed.headers['content-type'], path).toContain(mime)
+        expect(compressed.headers.vary, path).toContain('Accept-Encoding')
+        for (const header of [
+          'content-type',
+          'cache-control',
+          'content-security-policy',
+          'permissions-policy',
+          'referrer-policy',
+          'x-content-type-options',
+          'x-frame-options',
+        ])
+          expect(compressed.headers[header], `${path} ${header}`).toBe(
+            original.headers[header],
+          )
+        expect(Number(compressed.headers['content-length'])).toBe(
+          compressed.body.length,
+        )
+        expect(decodedBody(compressed).equals(original.body), path).toBe(true)
+        if (compressible)
+          expect(compressed.body.length).toBeLessThan(original.body.length)
+        const unchanged = await readHttp(deployment.baseUrl, path, {
+          'accept-encoding': accepted,
+          'if-none-match': compressed.headers.etag!,
+        })
+        expect(unchanged.status, path).toBe(304)
+      }
     }
   })
 

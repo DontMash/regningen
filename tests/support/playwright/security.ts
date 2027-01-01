@@ -67,14 +67,18 @@ export async function scriptAuthorizations(html: string) {
 
 export async function representativeGeneratedAssets(publicDirectory: string) {
   const assets = await readdir(join(publicDirectory, 'assets'))
-  return [
-    ['.js', 'javascript'],
-    ['.css', 'text/css'],
-    ['.woff2', 'font/woff2'],
-  ].map(([extension, mime]) => {
-    const file = assets.find((name) => name.endsWith(extension))
-    if (!file) throw new Error(`Missing generated ${extension} resource.`)
-    return { path: `/assets/${file}`, mime }
+  return (
+    [
+      [/^(?!database\.worker-).+\.js$/, 'javascript', true],
+      [/^database\.worker-.+\.js$/, 'javascript', true],
+      [/\.css$/, 'text/css', true],
+      [/\.wasm$/, 'application/wasm', true],
+      [/\.woff2$/, 'font/woff2', false],
+    ] as const
+  ).map(([pattern, mime, compressible]) => {
+    const file = assets.find((name) => pattern.test(name))
+    if (!file) throw new Error(`Missing generated ${pattern} resource.`)
+    return { path: `/assets/${file}`, mime, compressible }
   })
 }
 

@@ -61,8 +61,6 @@ jobs:
         run: pnpm typecheck
       - name: build
         run: env ORIGIN="${ORIGIN}" TRUST_PROXY="${TRUST_PROXY}" HSTS_STAGE="${HSTS_STAGE}" ERROR_TRACKING_DSN="${ERROR_TRACKING_DSN}" RELEASE_BUILD=true RELEASE_COMMIT="${RELEASE_COMMIT}" pnpm build
-      - name: Inject sourcemap debug IDs into the client build
-        run: node scripts/upload-sourcemaps.ts inject
       - name: Install release browser dependencies
         run: pnpm exec playwright install --with-deps chromium
       - name: test:coverage

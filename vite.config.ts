@@ -14,6 +14,8 @@ import { validateReleaseData } from './src/lib/release-data-validation.ts'
 import { resolveBuildIdentity } from './src/lib/build-identity.ts'
 import packageManifest from './package.json' with { type: 'json' }
 import { readEnvironment } from './src/env.ts'
+import { compressPublicFiles } from './scripts/compress-public-files.ts'
+import { cliRun, injectStep } from './scripts/upload-sourcemaps.ts'
 import { devtools } from '@tanstack/devtools-vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import type { ResolvedVitePWAOptions, VitePluginPWAAPI } from 'vite-plugin-pwa'
@@ -73,9 +75,20 @@ function nitroPwa(options: Parameters<typeof VitePWA>[0]): Plugin[] {
       apply: 'build',
       applyToEnvironment: (environment) => environment.name === 'nitro',
       async buildStart() {
+        // Nitro records the size and validator of every public file next.
+        // Everything that still changes those files therefore belongs here,
+        // not after the build.
+        if (process.env.RELEASE_BUILD === 'true')
+          injectStep({
+            env: process.env,
+            cwd: process.cwd(),
+            run: cliRun,
+            log: (message) => console.log(message),
+          })
         const generator = await api.pwaAssetsGenerator()
         await generator?.generate()
         await api.generateSW()
+        await compressPublicFiles(resolve(process.cwd(), '.output/public'))
       },
     },
   ]

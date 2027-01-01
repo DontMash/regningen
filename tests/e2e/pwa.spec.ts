@@ -902,7 +902,9 @@ async function expectGeneratedWorker(
   deployment: PwaDeployment,
   release: 'a' | 'b',
 ) {
-  const response = await fetch(`${baseUrl}/sw.js`)
+  // Uncompressed, so that the announced length can be compared with the file.
+  const headers = { 'accept-encoding': 'identity' }
+  const response = await fetch(`${baseUrl}/sw.js`, { headers })
   expect(response.ok).toBe(true)
   expect(response.headers.get('cache-control')).toBe(
     'no-cache, no-store, must-revalidate',
@@ -915,7 +917,7 @@ async function expectGeneratedWorker(
   const etag = response.headers.get('etag')
   if (!etag) throw new Error('Worker response has no ETag.')
   const unchanged = await fetch(`${baseUrl}/sw.js`, {
-    headers: { 'If-None-Match': etag },
+    headers: { ...headers, 'If-None-Match': etag },
   })
   expect(unchanged.status).toBe(304)
   const artifact = await readFile(
@@ -931,7 +933,9 @@ async function expectGeneratedWorker(
     .filter((href): href is string => Boolean(href))
   expect(stylesheets.length).toBeGreaterThan(0)
   for (const stylesheet of stylesheets) {
-    const styleResponse = await fetch(new URL(stylesheet, baseUrl))
+    const styleResponse = await fetch(new URL(stylesheet, baseUrl), {
+      headers,
+    })
     expect(styleResponse.ok, `stylesheet was not served: ${stylesheet}`).toBe(
       true,
     )

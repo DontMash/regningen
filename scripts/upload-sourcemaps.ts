@@ -9,9 +9,10 @@ import packageManifest from '../package.json' with { type: 'json' }
 /**
  * Release CI sourcemap upload for the optional error tracker (Bugsink).
  *
- * `inject` runs right after `pnpm build` and stamps debug IDs into the client
- * bundles; `upload` runs after the tests, uploads the maps to the tracker, and
- * strips every `*.map` from `.output` so the packaged image ships none. Matching
+ * A release build calls `injectStep` itself to stamp debug IDs into the client
+ * bundles: the server records their sizes and the build compresses them, so they
+ * must not change afterwards. Running this script after the tests uploads the
+ * maps to the tracker and strips every `*.map` from `.output` so the packaged image ships none. Matching
  * on the tracker is by debug ID, so no `--release` flag is passed (Bugsink does
  * not implement the release-management API); the SDK already tags events with
  * the build identity `version@commit`.
@@ -208,17 +209,15 @@ export function cliRun(args: string[], env: Record<string, string>): void {
 
 async function main(): Promise<void> {
   const [command] = process.argv.slice(2)
-  if (command !== 'inject' && command !== 'upload') {
-    throw new Error('Usage: node scripts/upload-sourcemaps.ts <inject|upload>')
+  if (command !== 'upload') {
+    throw new Error('Usage: node scripts/upload-sourcemaps.ts upload')
   }
-  const deps: StepDeps = {
+  uploadStep({
     env: process.env,
     cwd: process.cwd(),
     run: cliRun,
     log: (message) => console.log(message),
-  }
-  if (command === 'inject') injectStep(deps)
-  else uploadStep(deps)
+  })
 }
 
 if (

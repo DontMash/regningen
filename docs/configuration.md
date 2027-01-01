@@ -126,6 +126,13 @@ proof of released compatibility. The investigated published Nitro
 justify an upgrade. Remove the shim when a released first-class integration
 supports this ordering and the production PWA journeys pass without it.
 
+The same `buildStart` ends with everything else that changes public files, since
+Nitro records their sizes and validators right after it: release builds stamp
+source map debug IDs, and the build stores a Brotli and a gzip version beside
+every compressible file (`scripts/compress-public-files.ts`). The server picks
+one by the request's `Accept-Encoding`, with the headers of the original, so the
+proxy does not need to compress. Pages rendered per request stay uncompressed.
+
 SSR stylesheet publication is independent. Copying emitted SSR CSS into public
 assets remains necessary: removing it failed the isolated production tests with
 an unavailable stylesheet referenced by SSR HTML, even though an ordinary local
