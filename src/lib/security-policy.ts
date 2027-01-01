@@ -1,4 +1,4 @@
-import { errorTrackingOrigin } from './deployment-policy'
+import { errorTrackingOrigin } from './deployment-policy.ts'
 
 /**
  * The deployment-configured third-party origins of the CSP: the analytics

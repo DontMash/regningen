@@ -3,11 +3,14 @@ import { paraglideMiddleware } from './paraglide/server'
 import { publicRequestUrl } from './lib/public-request'
 import { readEnvironment } from './env'
 import { resolveDeployment } from './lib/deployment-policy'
+import { prerenderedResponse } from './server/prerendered-pages.ts'
 
 export default {
   async fetch(request: Request): Promise<Response> {
     const environment = readEnvironment(process.env)
     const publicUrl = publicRequestUrl(request, environment.TRUST_PROXY)
+    const prerendered = prerenderedResponse(request, publicUrl, environment)
+    if (prerendered) return prerendered
     const response = await paraglideMiddleware(
       request,
       () => handler.fetch(request),

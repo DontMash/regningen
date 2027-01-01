@@ -106,7 +106,7 @@ Use matching **effective** `ORIGIN`, `TRUST_PROXY`, `HSTS_STAGE`, optional `ANAL
 
 Changes require a rebuild and a server restart with the intended configuration. The existing PWA document revision includes these effective settings alongside built assets and policy sources, so configuration-only changes refresh prepared offline documents through the normal update flow. A runtime-only change cannot revise an already shipped worker. Restart local commands after changing their environment; no environment hot-reload guarantee is made.
 
-Matching is an operational requirement, **not an artifact lock**: startup does not compare otherwise valid runtime settings to a build manifest. This configuration contract does not redesign PWA caching, update postponement/acceptance, or browser-local working data. See [offline visibility updates](visibility.md#offline-content-and-artwork) and [security policy updates](security.md#deployment-inputs-and-cached-updates).
+Matching is an operational requirement, **not an artifact lock**: startup does not compare otherwise valid runtime settings to a build manifest. Only the [prerendered Landing Page](visibility.md#prerendered-landing-page) is compared: with other settings than the build's, the server renders it per request instead. This configuration contract does not redesign PWA caching, update postponement/acceptance, or browser-local working data. See [offline visibility updates](visibility.md#offline-content-and-artwork) and [security policy updates](security.md#deployment-inputs-and-cached-updates).
 
 ## Production build and PWA integration
 
@@ -129,9 +129,10 @@ supports this ordering and the production PWA journeys pass without it.
 The same `buildStart` ends with everything else that changes public files, since
 Nitro records their sizes and validators right after it: release builds stamp
 source map debug IDs, and the build stores a Brotli and a gzip version beside
-every compressible file (`scripts/compress-public-files.ts`). The server picks
+every compressible file (`scripts/compress-files.ts`). The server picks
 one by the request's `Accept-Encoding`, with the headers of the original, so the
-proxy does not need to compress. Pages rendered per request stay uncompressed.
+proxy does not need to compress. The prerendered Landing Page is
+stored in the same versions. Pages rendered per request stay uncompressed.
 
 SSR stylesheet publication is independent. Copying emitted SSR CSS into public
 assets remains necessary: removing it failed the isolated production tests with
@@ -144,12 +145,14 @@ necessary assets. Runtime navigation caching alone misses unvisited screens; no
 static application shell has been established for this SSR application. The
 small document inventory (including slash aliases) and content/configuration/
 policy-sensitive revision are retained rather than replacing them with a weaker
-SemVer key or a larger prerendering adapter. Production tests cover same-version
+SemVer key or a larger prerendering adapter; prerendering covers the Landing
+Page only. Production tests cover same-version
 content, configuration, notices, and policy updates, both-language startup, and
 real offline PDFs rather than inspecting the generated revision syntax.
 
-The build wrapper remains for argument forwarding, failure propagation, and
-shipping `.output/LICENSE`. The localization wrapper remains a direct compile
+The build wrapper remains for argument forwarding, failure propagation,
+shipping `.output/LICENSE`, and prerendering the Landing Page, which needs the
+finished server. The localization wrapper remains a direct compile
 call using shared options; replacing it with a CLI plus another config re-export
 would not remove meaningful responsibility. Preview retains environment loading,
 empty-shell precedence, mode/listener selection, and production-entry validation.

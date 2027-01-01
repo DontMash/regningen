@@ -19,7 +19,10 @@ export default function ApplicationLayout() {
   const nonce = useRouter().options.ssr?.nonce
   useEffect(initializeInvoiceLanguagePreference, [])
   return (
-    <CSPProvider nonce={nonce}>
+    // A visitor who enters from the prerendered Landing Page keeps its policy,
+    // which has no nonce. Base UI's style elements would be blocked there, so
+    // styles.css contains their rules instead.
+    <CSPProvider nonce={nonce} disableStyleElements>
       <PwaProvider>
         <ReleaseNotesProvider>
           {/* Before the pages, which may notify as soon as they mount. */}

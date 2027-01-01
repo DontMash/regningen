@@ -284,7 +284,12 @@ test.describe('production browser security', () => {
       ).toBeUndefined()
       expect(response.headers['strict-transport-security']).toBeUndefined()
       if (mime === 'text/html') {
-        expect(response.headers['cache-control']).toBe('private, no-store')
+        // Browsers may keep the Landing Page, but check for a newer one.
+        expect(response.headers['cache-control'], path).toBe(
+          path === '/de' || path === '/en'
+            ? 'private, no-cache'
+            : 'private, no-store',
+        )
       }
     }
   })
@@ -340,6 +345,7 @@ test.describe('production browser security', () => {
       ...(await representativeGeneratedAssets(
         deployment.artifactPath('a', 'public'),
       )),
+      { path: '/de', mime: 'text/html', compressible: true },
       { path: '/sw.js', mime: 'javascript', compressible: true },
       { path: '/favicon.svg', mime: 'image/svg+xml', compressible: true },
       {
@@ -487,7 +493,8 @@ test.describe('production browser security', () => {
     // The default unconfigured deployment keeps the byte-strict policy and head.
     const plain = await readHttp(deployment.baseUrl, '/de')
     const plainCsp = String(plain.headers['content-security-policy'])
-    expect(plainCsp).toContain("script-src 'self' 'nonce-")
+    expect(plainCsp).toContain("script-src 'self' 'sha256-")
+    expect(plainCsp).not.toContain("'nonce-")
     expect(plainCsp).not.toContain('https://')
     expect(plain.body.toString()).not.toContain('data-website-id')
     expect(plain.body.toString()).not.toContain('rel="preconnect"')

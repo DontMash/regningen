@@ -14,7 +14,7 @@ import { validateReleaseData } from './src/lib/release-data-validation.ts'
 import { resolveBuildIdentity } from './src/lib/build-identity.ts'
 import packageManifest from './package.json' with { type: 'json' }
 import { readEnvironment } from './src/env.ts'
-import { compressPublicFiles } from './scripts/compress-public-files.ts'
+import { compressFiles } from './scripts/compress-files.ts'
 import { cliRun, injectStep } from './scripts/upload-sourcemaps.ts'
 import { devtools } from '@tanstack/devtools-vite'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -95,7 +95,7 @@ function nitroPwa(options: Parameters<typeof VitePWA>[0]): Plugin[] {
         const generator = await api.pwaAssetsGenerator()
         await generator?.generate()
         await api.generateSW()
-        await compressPublicFiles(resolve(process.cwd(), '.output/public'))
+        await compressFiles(resolve(process.cwd(), '.output/public'))
       },
     },
   ]

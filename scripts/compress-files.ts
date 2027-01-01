@@ -31,11 +31,10 @@ const compressors = {
 }
 
 /**
- * Store a Brotli and a gzip version beside every compressible file. Nitro
- * serves the one the browser accepts. It reads the directory while it builds
- * the server, so the files must be complete before that.
+ * Store a Brotli and a gzip version beside every compressible file, so that the
+ * server can send the one the browser accepts.
  */
-export async function compressPublicFiles(directory: string) {
+export async function compressFiles(directory: string) {
   const entries = await readdir(directory, {
     recursive: true,
     withFileTypes: true,
