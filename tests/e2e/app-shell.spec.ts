@@ -531,6 +531,7 @@ test('asks an older tab to reload once a newer app version changed the database'
   await businessProfile.configureBusinessProfile(
     createBusinessProfileScenario({ businessName: 'Erster Betrieb' }),
   )
+  await businessProfile.expectProfileSaved()
   const newerTab = await harness.openAdditionalPage('/settings')
   await new DatabaseControls(newerTab).upgradeAsNewerAppVersion()
 
