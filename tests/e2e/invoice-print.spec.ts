@@ -17,6 +17,7 @@ test.describe('invoice Print on a mobile device', () => {
       await businessProfile.configureBusinessProfile(
         createBusinessProfileScenario(),
       )
+      await businessProfile.expectProfileSaved()
     },
   )
 
