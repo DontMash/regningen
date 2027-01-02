@@ -7,7 +7,10 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Toaster } from '@/components/ui/toast'
-import { useReleaseNotes } from './ReleaseNotesProvider'
+import {
+  resetReleaseNotesLaunch,
+  useReleaseNotes,
+} from './ReleaseNotesProvider'
 import { ReleaseNotesComposition as ReleaseNotesProvider } from './ReleaseNotesComposition'
 import { setLocale } from '@/paraglide/runtime'
 
@@ -39,6 +42,11 @@ function renderProvider() {
       </ReleaseNotesProvider>
     </StrictMode>,
   )
+}
+
+/** An existing user, who confirmed a release before the running one. */
+function acknowledgeEarlierRelease() {
+  window.localStorage.setItem(storageKey, '["1.0.0"]')
 }
 
 function acknowledgeInAnotherTab(versions: string[]) {
@@ -74,12 +82,14 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  resetReleaseNotesLaunch()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
 describe('release-notes application state', () => {
   it('explains failed acknowledgment persistence in English without keeping the notes open', async () => {
+    acknowledgeEarlierRelease()
     setLocale('en', { reload: false })
     const user = userEvent.setup()
     const originalSetItem = Storage.prototype.setItem
@@ -112,6 +122,7 @@ describe('release-notes application state', () => {
   })
 
   it('opens unacknowledged notes, saves acknowledgment, and resets history on reopening', async () => {
+    acknowledgeEarlierRelease()
     const user = userEvent.setup()
     renderProvider()
 
@@ -123,7 +134,7 @@ describe('release-notes application state', () => {
       screen.queryByRole('dialog', { name: 'Versionshinweise' }),
     ).toBeNull()
     await waitFor(() =>
-      expect(window.localStorage.getItem(storageKey)).toBe('["2.0.0"]'),
+      expect(window.localStorage.getItem(storageKey)).toBe('["1.0.0","2.0.0"]'),
     )
 
     await user.click(
@@ -151,6 +162,7 @@ describe('release-notes application state', () => {
   })
 
   it('closes an automatic notice when another tab acknowledges the running version', async () => {
+    acknowledgeEarlierRelease()
     renderProvider()
     expect(
       await screen.findByRole('dialog', { name: 'Versionshinweise' }),
@@ -166,6 +178,7 @@ describe('release-notes application state', () => {
   })
 
   it('leaves manually reopened notes available when another tab acknowledges them', async () => {
+    acknowledgeEarlierRelease()
     const user = userEvent.setup()
     renderProvider()
     await user.click(await screen.findByRole('button', { name: 'Schließen' }))
@@ -204,6 +217,7 @@ describe('release-notes application state', () => {
       screen.queryByRole('dialog', { name: 'Versionshinweise' }),
     ).toBeNull()
     cleanup()
+    resetReleaseNotesLaunch()
     await act(async () => {
       renderProvider()
     })
@@ -213,6 +227,7 @@ describe('release-notes application state', () => {
   })
 
   it('closes for this launch and explains when acknowledgment cannot be saved', async () => {
+    acknowledgeEarlierRelease()
     const user = userEvent.setup()
     const originalSetItem = Storage.prototype.setItem
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
@@ -240,23 +255,64 @@ describe('release-notes application state', () => {
     ).toBeNull()
   })
 
-  it('remains dismissible when the browser storage driver cannot be constructed', async () => {
+  it('treats a user whose browser storage cannot be reached as new, without a warning', async () => {
     vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
       throw new Error('storage access denied')
     })
-    const user = userEvent.setup()
+    await act(async () => {
+      renderProvider()
+    })
+
+    expect(
+      screen.queryByRole('dialog', { name: 'Versionshinweise' }),
+    ).toBeNull()
+    expect(
+      screen.queryByText(
+        'Gelesene Versionshinweise konnten nicht gespeichert werden.',
+      ),
+    ).toBeNull()
+  })
+
+  it('shows a new user no notes and stores the running version as confirmed', async () => {
     renderProvider()
 
+    await waitFor(() =>
+      expect(window.localStorage.getItem(storageKey)).toBe('["2.0.0"]'),
+    )
     expect(
-      await screen.findByRole('dialog', { name: 'Versionshinweise' }),
-    ).toBeVisible()
-    await user.click(screen.getByRole('button', { name: 'Verstanden' }))
+      screen.queryByRole('dialog', { name: 'Versionshinweise' }),
+    ).toBeNull()
+  })
+
+  it('shows no warning when the confirmation of a new user cannot be saved', async () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('storage unavailable')
+    })
+    await act(async () => {
+      renderProvider()
+    })
 
     expect(
-      await screen.findByText(
+      screen.queryByRole('dialog', { name: 'Versionshinweise' }),
+    ).toBeNull()
+    expect(
+      screen.queryByText(
         'Die Versionshinweise können beim nächsten Start erneut erscheinen.',
       ),
-    ).toBeVisible()
+    ).toBeNull()
+  })
+
+  it('does not reopen postponed notes after a visit to the Landing Page', async () => {
+    acknowledgeEarlierRelease()
+    const user = userEvent.setup()
+    const view = renderProvider()
+    await user.click(await screen.findByRole('button', { name: 'Schließen' }))
+
+    view.unmount()
+    await act(async () => {
+      renderProvider()
+    })
+
     expect(
       screen.queryByRole('dialog', { name: 'Versionshinweise' }),
     ).toBeNull()
@@ -264,7 +320,7 @@ describe('release-notes application state', () => {
 
   it('merges another release acknowledgment inside the browser lock without losing either version', async () => {
     const request = vi.fn(async (_name: string, save: () => Promise<void>) => {
-      window.localStorage.setItem(storageKey, '["1.0.0"]')
+      window.localStorage.setItem(storageKey, '["1.0.0","1.5.0"]')
       await save()
     })
     vi.stubGlobal(
@@ -275,6 +331,7 @@ describe('release-notes application state', () => {
           key === 'locks' ? { request } : Reflect.get(target, key, target),
       }),
     )
+    acknowledgeEarlierRelease()
     const user = userEvent.setup()
     renderProvider()
     expect(
@@ -284,7 +341,9 @@ describe('release-notes application state', () => {
     await user.click(screen.getByRole('button', { name: 'Verstanden' }))
 
     await waitFor(() =>
-      expect(window.localStorage.getItem(storageKey)).toBe('["1.0.0","2.0.0"]'),
+      expect(window.localStorage.getItem(storageKey)).toBe(
+        '["1.0.0","1.5.0","2.0.0"]',
+      ),
     )
     expect(request).toHaveBeenCalledWith(storageKey, expect.any(Function))
     expect(
@@ -294,11 +353,13 @@ describe('release-notes application state', () => {
 
   it('treats unreadable acknowledgment data as a first visit', async () => {
     window.localStorage.setItem(storageKey, 'not valid JSON')
-    renderProvider()
+    await act(async () => {
+      renderProvider()
+    })
 
     expect(
-      await screen.findByRole('dialog', { name: 'Versionshinweise' }),
-    ).toBeVisible()
+      screen.queryByRole('dialog', { name: 'Versionshinweise' }),
+    ).toBeNull()
   })
 
   it('does not access browser storage or open a notice during server rendering', () => {

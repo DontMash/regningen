@@ -14,7 +14,6 @@ import {
   resetTestDatabase,
 } from '../../tests/support/vitest/database'
 import { createBusinessProfileScenario } from '../../tests/scenarios/business-profile'
-import { businessProfileStorageStatus } from '@/features/invoicing/business-profile-storage-status'
 import { Route } from './index'
 import { setLocale } from '@/paraglide/runtime'
 
@@ -23,18 +22,23 @@ const Home = Route.options.component!
 beforeEach(() => {
   setLocale('de', { reload: false })
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }))
   window.localStorage.clear()
   resetTestDatabase()
-  businessProfileStorageStatus.setState(() => ({ error: null }))
 })
 
 afterEach(() => {
   cleanup()
   disposeTestRouters()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
-describe('home route', () => {
+describe('Landing Page', () => {
   it('introduces the workflow in English with fictional examples and English number and date conventions', async () => {
     setLocale('en', { reload: false })
     const user = userEvent.setup()
@@ -79,182 +83,56 @@ describe('home route', () => {
     expect(
       screen.queryByText('Gestaltung eines Flyers'),
     ).not.toBeInTheDocument()
-    await user.click(
-      screen.getAllByRole('button', { name: 'Create invoice' })[0],
-    )
-    expect(
-      await screen.findByRole('heading', { name: 'Profilseite geöffnet' }),
-    ).toBeVisible()
-  })
-
-  it('explains browser storage failures in English and retries entry without losing the introduction', async () => {
-    setLocale('en', { reload: false })
-    const user = userEvent.setup()
-    await saveBusinessProfile(createBusinessProfileScenario())
-    const restoreDatabase = failDatabase()
-    await renderAtRoute('/', Home)
-
-    expect(
-      await screen.findByRole('alert', {
-        name: 'Business profile unavailable',
-      }),
-    ).toBeVisible()
-    expect(
-      screen.getByText(/Check your browser’s storage settings/),
-    ).toBeVisible()
-    expect(
-      screen.getByRole('heading', {
-        level: 1,
-        name: 'Create invoices. Directly in your browser.',
-      }),
-    ).toBeVisible()
-    restoreDatabase()
-    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    await user.click(screen.getAllByRole('link', { name: 'Create invoice' })[0])
     expect(
       await screen.findByRole('heading', { name: 'Rechnungsseite geöffnet' }),
     ).toBeVisible()
   })
 
-  it('keeps its public introduction visible for a returning visitor instead of redirecting', async () => {
+  it('leads every action to the Invoice page without reading the saved profile', async () => {
     await saveBusinessProfile(createBusinessProfileScenario())
-    await renderAtRoute('/', Home)
-
-    expect(
-      await screen.findByRole('heading', {
-        level: 1,
-        name: 'Rechnungen erstellen. Direkt im Browser.',
-      }),
-    ).toBeVisible()
-    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
-    expect(screen.getByText(/Ohne Benutzerkonto\./)).toBeVisible()
-    expect(
-      screen.queryByRole('heading', { name: 'Rechnungsseite geöffnet' }),
-    ).not.toBeInTheDocument()
-    expect(screen.queryByText('Nordlicht Catering')).not.toBeInTheDocument()
-  })
-
-  it('opens profile setup only after the visitor chooses to create an invoice without a saved profile', async () => {
-    const user = userEvent.setup()
-    await renderAtRoute('/', Home)
-
-    expect(
-      screen.getByRole('heading', {
-        level: 1,
-        name: 'Rechnungen erstellen. Direkt im Browser.',
-      }),
-    ).toBeVisible()
-    expect(
-      screen.queryByRole('heading', { name: 'Profilseite geöffnet' }),
-    ).not.toBeInTheDocument()
-
-    await user.click(
-      screen.getAllByRole('button', { name: 'Rechnung erstellen' })[0],
-    )
-
-    expect(
-      await screen.findByRole('heading', { name: 'Profilseite geöffnet' }),
-    ).toBeVisible()
-  })
-
-  it('selects the invoice editor after an explicit action with a complete saved profile', async () => {
-    const user = userEvent.setup()
-    await saveBusinessProfile(createBusinessProfileScenario())
-    await renderAtRoute('/', Home)
-
-    expect(
-      screen.queryByRole('heading', { name: 'Rechnungsseite geöffnet' }),
-    ).not.toBeInTheDocument()
-
-    await user.click(
-      screen.getAllByRole('button', { name: 'Rechnung erstellen' })[0],
-    )
-
-    expect(
-      await screen.findByRole('heading', { name: 'Rechnungsseite geöffnet' }),
-    ).toBeVisible()
-  })
-
-  it('uses the final create action to open profile setup when the saved profile is incomplete', async () => {
-    const user = userEvent.setup()
-    await saveBusinessProfile(
-      createBusinessProfileScenario({ businessName: '' }),
-    )
-    await renderAtRoute('/', Home)
-
-    const actions = screen.getAllByRole('button', {
-      name: 'Rechnung erstellen',
-    })
-    expect(actions).toHaveLength(2)
-    expect(
-      screen.queryByRole('heading', { name: 'Profilseite geöffnet' }),
-    ).not.toBeInTheDocument()
-
-    await user.click(actions[1])
-
-    expect(
-      await screen.findByRole('heading', { name: 'Profilseite geöffnet' }),
-    ).toBeVisible()
-  })
-
-  it('keeps the introduction readable and explains entry retries while browser storage is unavailable', async () => {
-    const user = userEvent.setup()
     failDatabase()
     await renderAtRoute('/', Home)
 
-    await user.click(
-      screen.getAllByRole('button', { name: 'Rechnung erstellen' })[0],
-    )
-
-    expect(
-      await screen.findByRole('alert', {
-        name: 'Unternehmensprofil nicht verfügbar',
-      }),
-    ).toBeVisible()
-    expect(
-      screen.getByText(/Prüfen Sie die Speichereinstellungen/),
-    ).toBeVisible()
-    expect(
-      screen.getByRole('heading', {
-        level: 1,
-        name: 'Rechnungen erstellen. Direkt im Browser.',
-      }),
-    ).toBeVisible()
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
-
-    expect(
-      screen.getByRole('alert', { name: 'Unternehmensprofil nicht verfügbar' }),
-    ).toBeVisible()
-    expect(
-      screen.queryByRole('heading', { name: 'Profilseite geöffnet' }),
-    ).not.toBeInTheDocument()
-    expect(
-      screen.queryByRole('heading', { name: 'Rechnungsseite geöffnet' }),
-    ).not.toBeInTheDocument()
+    const actions = screen.getAllByRole('link', { name: 'Rechnung erstellen' })
+    expect(actions).toHaveLength(3)
+    for (const action of actions)
+      expect(action).toHaveAttribute('href', '/invoice')
+    expect(screen.queryByText('Nordlicht Catering')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('retries profile loading and selects the invoice editor once storage becomes readable again', async () => {
-    const user = userEvent.setup()
-    await saveBusinessProfile(createBusinessProfileScenario())
-    const restoreDatabase = failDatabase()
+  it('offers only the entry, the other language and the appearance in its header', async () => {
     await renderAtRoute('/', Home)
 
+    const header = within(screen.getByRole('banner'))
+    expect(header.getAllByRole('link').map((link) => link.textContent)).toEqual(
+      ['regningen', 'Rechnung erstellen', 'English'],
+    )
+    expect(header.getByRole('link', { name: 'English' })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/en$/),
+    )
+    expect(header.getAllByRole('button')).toHaveLength(1)
     expect(
-      await screen.findByRole('alert', {
-        name: 'Unternehmensprofil nicht verfügbar',
-      }),
+      header.getByRole('button', { name: 'Darstellung umschalten' }),
     ).toBeVisible()
-    restoreDatabase()
+  })
+
+  it('keeps the links of the Application out of its footer', async () => {
+    await renderAtRoute('/', Home)
+
+    const footer = within(screen.getByRole('contentinfo'))
+    expect(footer.getByRole('link', { name: 'regningen' })).toHaveAttribute(
+      'href',
+      '/',
+    )
+    expect(footer.getByRole('link', { name: 'Impressum' })).toBeVisible()
+    expect(footer.getByRole('link', { name: 'GitHub' })).toBeVisible()
     expect(
-      screen.queryByRole('heading', { name: 'Rechnungsseite geöffnet' }),
+      footer.queryByRole('link', { name: 'Rechnungen' }),
     ).not.toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
-
-    expect(
-      await screen.findByRole('heading', { name: 'Rechnungsseite geöffnet' }),
-    ).toBeVisible()
+    expect(footer.queryByRole('button')).not.toBeInTheDocument()
   })
 
   it('explains the six actual capabilities and their limits with a clearly fictional invoice', async () => {

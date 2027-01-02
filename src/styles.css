@@ -185,6 +185,16 @@
   }
 }
 
+/* Base UI's own rules for its select and scroll area. ApplicationLayout turns off
+   the style elements that Base UI would otherwise add for them. */
+.base-ui-disable-scrollbar {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 .typeset-default {
   --typeset-font-body: var(--font-sans);
   --typeset-font-heading: var(--font-serif);

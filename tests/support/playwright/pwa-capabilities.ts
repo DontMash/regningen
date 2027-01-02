@@ -55,6 +55,19 @@ export class PwaBrowserCapabilities {
     )
   }
 
+  /** Browsers report this for a window opened from the installed app's icon. */
+  async emulateInstalledApp(page: Page) {
+    await page.addInitScript(() => {
+      const matchMedia = window.matchMedia.bind(window)
+      window.matchMedia = (query) => {
+        const result = matchMedia(query)
+        if (query === '(display-mode: standalone)')
+          Object.defineProperty(result, 'matches', { value: true })
+        return result
+      }
+    })
+  }
+
   async setNotificationPermission(
     page: Page,
     permission: NotificationPermission,

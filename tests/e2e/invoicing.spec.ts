@@ -9,7 +9,6 @@ for (const width of [320, 1280]) {
   for (const locale of ['de', 'en'] as const) {
     test(`reads Invoice amount guidance by keyboard and continues editing in ${locale} at ${width}px`, async ({
       harness,
-      releaseNotes,
       businessProfile,
       appShell,
       invoice,
@@ -17,7 +16,6 @@ for (const width of [320, 1280]) {
     }) => {
       await harness.setViewport(width, 900)
       await harness.open('/settings/profile')
-      await releaseNotes.acknowledgeReleaseNotes()
       await businessProfile.configureBusinessProfile(
         createBusinessProfileScenario(),
       )
@@ -53,14 +51,12 @@ for (const width of [320, 768, 1024, 1440]) {
   test(`reserves one error line and lets wrapped feedback expand at ${width}px`, async ({
     harness,
     appShell,
-    releaseNotes,
     businessProfile,
     invoice,
     layout,
   }) => {
     await harness.setViewport(width, 900)
     await harness.open('/settings/profile')
-    await releaseNotes.dismissReleaseNotes()
     await establishBusinessProfile(businessProfile)
     if (width < 1024) await appShell.openMenu()
     await appShell.navigateToInvoice()
@@ -177,7 +173,6 @@ for (const width of [375, 1024]) {
     test(`styles the date picker like an input in ${theme} mode at ${width}px`, async ({
       harness,
       appShell,
-      releaseNotes,
       businessProfile,
       invoice,
       layout,
@@ -185,7 +180,6 @@ for (const width of [375, 1024]) {
       await harness.setViewport(width, 900)
       await harness.useSystemTheme(theme)
       await harness.open('/settings/profile')
-      await releaseNotes.dismissReleaseNotes()
       await establishBusinessProfile(businessProfile)
       if (width < 1024) await appShell.openMenu()
       await appShell.navigateToInvoice()
@@ -206,7 +200,6 @@ for (const locale of ['de', 'en'] as const) {
   for (const width of [375, 1024]) {
     test(`keyboard date navigation moves actual focus and restores editing in ${locale} at ${width}px`, async ({
       harness,
-      releaseNotes,
       businessProfile,
       invoice,
     }) => {
@@ -214,11 +207,9 @@ for (const locale of ['de', 'en'] as const) {
       await harness.open(
         locale === 'de' ? '/de/einstellungen/profil' : '/en/settings/profile',
       )
-      await releaseNotes.dismissReleaseNotes()
       await establishBusinessProfile(businessProfile)
       await businessProfile.expectProfileSaved()
       await harness.open(locale === 'de' ? '/de/rechnung' : '/en/invoice')
-      await releaseNotes.dismissReleaseNotes()
       await invoice.expectReady(locale)
       await invoice.chooseInvoiceDate('2026-06-24', locale)
       await invoice.openDatePickerWithKeyboard()
@@ -290,13 +281,11 @@ for (const locale of ['de', 'en'] as const) {
 test('submits new positions with Enter without downloading or validating the invoice form', async ({
   harness,
   appShell,
-  releaseNotes,
   businessProfile,
   invoice,
   artifacts,
 }) => {
   await harness.open('/settings/profile')
-  await releaseNotes.dismissReleaseNotes()
   await establishBusinessProfile(businessProfile)
   await appShell.navigateToInvoice()
   const scenario = createInvoiceScenario({
@@ -365,12 +354,10 @@ test('submits new positions with Enter without downloading or validating the inv
 test('defaults a fresh Invoice Draft to the 19% VAT rate', async ({
   harness,
   appShell,
-  releaseNotes,
   businessProfile,
   invoice,
 }) => {
   await harness.open('/settings/profile')
-  await releaseNotes.dismissReleaseNotes()
   await establishBusinessProfile(businessProfile)
   await appShell.navigateToInvoice()
   await invoice.expectReady()
@@ -381,14 +368,12 @@ for (const width of [320, 1280]) {
   test(`keeps the gross total and the create action reachable at ${width}px`, async ({
     harness,
     appShell,
-    releaseNotes,
     businessProfile,
     invoice,
     layout,
   }) => {
     await harness.setViewport(width, 900)
     await harness.open('/settings/profile')
-    await releaseNotes.dismissReleaseNotes()
     await establishBusinessProfile(businessProfile)
     if (width < 1024) await appShell.openMenu()
     await appShell.navigateToInvoice()
@@ -411,7 +396,6 @@ for (const width of [320, 1280]) {
 for (const locale of ['de', 'en'] as const) {
   test(`previews only explicitly added positive charges while retaining unfinished and invalid edits in ${locale}`, async ({
     harness,
-    releaseNotes,
     businessProfile,
     invoice,
   }) => {
@@ -419,7 +403,6 @@ for (const locale of ['de', 'en'] as const) {
     await harness.open(
       locale === 'en' ? '/en/settings/profile' : '/de/einstellungen/profil',
     )
-    await releaseNotes.acknowledgeReleaseNotes()
     await establishBusinessProfile(businessProfile)
     await businessProfile.expectProfileSaved()
     await harness.open(locale === 'en' ? '/en/invoice' : '/de/rechnung')
@@ -463,13 +446,11 @@ for (const locale of ['de', 'en'] as const) {
 
 test('reports failed profile Save and retains edits for retry without reloading or retyping', async ({
   harness,
-  releaseNotes,
   businessProfile,
   invoice,
   storageFaults,
 }) => {
   await harness.open('/settings/profile')
-  await releaseNotes.dismissReleaseNotes()
   await businessProfile.configureBusinessProfile(
     createBusinessProfileScenario(),
   )
@@ -490,37 +471,33 @@ test('reports failed profile Save and retains edits for retry without reloading 
   await invoice.expectStorageFailureAbsent()
 })
 
-test('keeps the introduction readable but reports failed application entry when the Business Profile cannot load', async ({
+test('reports a Business Profile that cannot load on the Invoice page, not on the Landing Page', async ({
   harness,
   landing,
-  releaseNotes,
+  invoice,
   storageFaults,
 }) => {
   await harness.open('/settings/profile')
-  await releaseNotes.expectReleaseNotesDialog()
-  await releaseNotes.acknowledgeReleaseNotes()
   await storageFaults.preventProfileReads()
   await harness.open('/')
   await landing.expectIntroduction()
+  await landing.expectUndisturbed()
   await landing.startInvoice()
-  await landing.expectEntryError()
+  await invoice.expectProfileUnavailable()
 })
 
 test('keeps invoicing blocked after an existing Business Profile fails to save', async ({
   harness,
   appShell,
-  releaseNotes,
   businessProfile,
   invoice,
   storageFaults,
 }) => {
   await harness.open('/settings/profile')
-  await releaseNotes.dismissReleaseNotes()
   await establishBusinessProfile(businessProfile)
   await businessProfile.expectProfileSaved()
   await storageFaults.preventProfileWrites()
   await harness.reload()
-  await releaseNotes.dismissReleaseNotes()
   await businessProfile.enterDetails({
     businessName: 'Nicht gespeicherter Name',
   })
@@ -538,17 +515,16 @@ test('configures a Business Profile through its UI before opening Invoices', asy
   harness,
   appShell,
   landing,
-  releaseNotes,
   businessProfile,
   invoice,
   requests: requestObserver,
 }) => {
   const observedRequests = requestObserver.observeRequests()
   await harness.open('/')
-  await releaseNotes.dismissReleaseNotes()
   await landing.expectIntroduction()
   await landing.startInvoice()
-  await appShell.expectProfilePage()
+  await invoice.expectProfileSetupPrompt()
+  await appShell.navigateToBusinessProfile()
   await businessProfile.expectEditorReady()
   await businessProfile.expectSaveDisabled()
   await businessProfile.openIbanGuidance()
@@ -576,7 +552,6 @@ test('configures a Business Profile through its UI before opening Invoices', asy
   await invoice.expectReady()
 
   await harness.reload()
-  await releaseNotes.dismissReleaseNotes()
   await invoice.expectReady()
   await invoice.expectBusinessName(profile.businessName)
   const scenario = createInvoiceScenario({
@@ -622,7 +597,6 @@ test('creates and downloads a one-page invoice PDF in the browser', async ({
   harness,
   language,
   appShell,
-  releaseNotes,
   businessProfile,
   invoice,
   artifacts,
@@ -630,7 +604,6 @@ test('creates and downloads a one-page invoice PDF in the browser', async ({
   const pageErrors = await harness.observePageErrors()
   const profile = createBusinessProfileScenario()
   await harness.open('/settings/profile')
-  await releaseNotes.acknowledgeReleaseNotes()
   await establishBusinessProfile(businessProfile, profile)
   await appShell.navigateToInvoice()
   await invoice.expectPdfDisabled()
@@ -775,7 +748,6 @@ test('can read release notes from the footer without losing the in-memory invoic
   invoice,
 }) => {
   await harness.open('/settings/profile')
-  await releaseNotes.dismissReleaseNotes()
   await businessProfile.configureBusinessProfile(
     createBusinessProfileScenario(),
   )
@@ -793,12 +765,10 @@ test('can read release notes from the footer without losing the in-memory invoic
 test('caps invoices at 16 line items and confirms starting a new invoice', async ({
   harness,
   appShell,
-  releaseNotes,
   businessProfile,
   invoice,
 }) => {
   await harness.open('/settings/profile')
-  await releaseNotes.dismissReleaseNotes()
   await establishBusinessProfile(businessProfile)
   await appShell.navigateToInvoice()
   const scenario = createInvoiceScenario({
@@ -825,7 +795,6 @@ test('caps invoices at 16 line items and confirms starting a new invoice', async
   await invoice.cancelNewInvoice()
   await invoice.expectInvoiceNumber('2026-001')
   await harness.reload()
-  await releaseNotes.dismissReleaseNotes()
   await invoice.expectInvoiceNumber('2026-001')
   await invoice.expectPositionValue(2, 'amount', 'abc')
   await invoice.startNewInvoice()
@@ -839,7 +808,6 @@ test('caps invoices at 16 line items and confirms starting a new invoice', async
   await invoice.expectNewInvoiceDraft()
   await invoice.expectNewPositionValues({ description: '' })
   await harness.reload()
-  await releaseNotes.dismissReleaseNotes()
   await invoice.expectNewInvoiceDraft()
   await invoice.expectNewPositionValues({ description: '' })
 })
@@ -847,14 +815,12 @@ test('caps invoices at 16 line items and confirms starting a new invoice', async
 test('reflects a Business Profile change from another tab without discarding Invoice entries', async ({
   harness,
   appShell,
-  releaseNotes,
   businessProfile,
   invoice,
   robotsForPage,
   artifacts,
 }) => {
   await harness.open('/settings/profile')
-  await releaseNotes.dismissReleaseNotes()
   await establishBusinessProfile(businessProfile)
   await appShell.navigateToInvoice()
   const scenario = createInvoiceScenario({
@@ -866,7 +832,6 @@ test('reflects a Business Profile change from another tab without discarding Inv
   const profileTab = robotsForPage(
     await harness.openAdditionalPage('/settings/profile'),
   )
-  await profileTab.releaseNotes.dismissReleaseNotes()
   await profileTab.businessProfile.enterDetails({
     businessName: 'Nordlicht Partyservice',
   })
@@ -893,12 +858,10 @@ test('reflects a Business Profile change from another tab without discarding Inv
 
 test('rejects invalid Business Profile backups without locking the editor and restores a valid backup', async ({
   harness,
-  releaseNotes,
   businessProfile,
   artifacts,
 }) => {
   await harness.open('/settings/profile')
-  await releaseNotes.dismissReleaseNotes()
   await establishBusinessProfile(businessProfile)
   await businessProfile.expectBackupGuidance()
 
@@ -933,12 +896,10 @@ test('rejects invalid Business Profile backups without locking the editor and re
 test('stages an incomplete Business Profile backup without saving or unlocking invoicing', async ({
   harness,
   appShell,
-  releaseNotes,
   businessProfile,
   invoice,
 }) => {
   await harness.open('/settings/profile')
-  await releaseNotes.dismissReleaseNotes()
   await businessProfile.expectEditorReady()
   const partialProfile = {
     businessName: 'Teilprofil Betrieb',
@@ -975,12 +936,10 @@ test('stages an incomplete Business Profile backup without saving or unlocking i
 test('restores incomplete Invoice Draft inputs after an ordinary reload', async ({
   harness,
   appShell,
-  releaseNotes,
   businessProfile,
   invoice,
 }) => {
   await harness.open('/settings/profile')
-  await releaseNotes.dismissReleaseNotes()
   await establishBusinessProfile(businessProfile)
   await appShell.navigateToInvoice()
 
@@ -1005,7 +964,6 @@ test('restores incomplete Invoice Draft inputs after an ordinary reload', async 
   const expectedDate = await invoice.readSelectedDate()
 
   await harness.reload()
-  await releaseNotes.dismissReleaseNotes()
 
   await invoice.expectInvoiceNumber('  draft-reload  ')
   await invoice.expectSubject('  unfinished subject  ')
@@ -1023,13 +981,11 @@ test('restores incomplete Invoice Draft inputs after an ordinary reload', async 
 test('retains unsaved Invoice Draft edits when a native reload warning is cancelled and saves again after storage recovers', async ({
   harness,
   appShell,
-  releaseNotes,
   businessProfile,
   invoice,
   storageFaults,
 }) => {
   await harness.open('/settings/profile')
-  await releaseNotes.acknowledgeReleaseNotes()
   await establishBusinessProfile(businessProfile)
   await appShell.navigateToInvoice()
   const scenario = createInvoiceScenario({ number: 'storage-recovered' })
@@ -1052,13 +1008,11 @@ test('retains unsaved Invoice Draft edits when a native reload warning is cancel
 test('refuses to discard the Invoice Draft when session removal fails and can reset after recovery', async ({
   harness,
   appShell,
-  releaseNotes,
   businessProfile,
   invoice,
   storageFaults,
 }) => {
   await harness.open('/settings/profile')
-  await releaseNotes.acknowledgeReleaseNotes()
   await establishBusinessProfile(businessProfile)
   await appShell.navigateToInvoice()
   const scenario = createInvoiceScenario({
@@ -1091,13 +1045,11 @@ for (const fault of ['access', 'read'] as const) {
   test(`keeps the Invoice editor usable when draft-session ${fault} fails`, async ({
     harness,
     appShell,
-    releaseNotes,
     businessProfile,
     invoice,
     storageFaults,
   }) => {
     await harness.open('/settings/profile')
-    await releaseNotes.acknowledgeReleaseNotes()
     await establishBusinessProfile(businessProfile)
     await appShell.navigateToInvoice()
     // Leaving the profile page waits for its running save; reloading earlier
@@ -1119,13 +1071,11 @@ for (const kind of ['malformed', 'unsupported'] as const) {
   test(`warns and opens an empty Invoice Draft for ${kind} session data`, async ({
     harness,
     appShell,
-    releaseNotes,
     businessProfile,
     invoice,
     storageFaults,
   }) => {
     await harness.open('/settings/profile')
-    await releaseNotes.acknowledgeReleaseNotes()
     await establishBusinessProfile(businessProfile)
     await appShell.navigateToInvoice()
     const scenario = createInvoiceScenario({ number: 'never-guess-recovery' })
@@ -1141,12 +1091,10 @@ for (const kind of ['malformed', 'unsupported'] as const) {
 test('shows validation feedback for a missing recipient and an invalid line amount', async ({
   harness,
   appShell,
-  releaseNotes,
   businessProfile,
   invoice,
 }) => {
   await harness.open('/settings/profile')
-  await releaseNotes.dismissReleaseNotes()
   await establishBusinessProfile(businessProfile)
   await appShell.navigateToInvoice()
   const scenario = createInvoiceScenario({
@@ -1180,12 +1128,10 @@ test('shows validation feedback for a missing recipient and an invalid line amou
 test('keeps Invoice entries while the Business Profile is deleted and set up again', async ({
   harness,
   appShell,
-  releaseNotes,
   businessProfile,
   invoice,
 }) => {
   await harness.open('/settings/profile')
-  await releaseNotes.dismissReleaseNotes()
   await establishBusinessProfile(businessProfile)
   await appShell.navigateToInvoice()
   await invoice.enterInvoiceNumber('preserved-001')
@@ -1219,12 +1165,10 @@ test('keeps Invoice entries while the Business Profile is deleted and set up aga
 test('preserves independent profile edits and silently lets the last successful tab save win', async ({
   appShell,
   harness,
-  releaseNotes,
   businessProfile,
   robotsForPage,
 }) => {
   await harness.open('/settings/profile')
-  await releaseNotes.dismissReleaseNotes()
   await establishBusinessProfile(businessProfile)
   await businessProfile.expectProfileSaved()
   await businessProfile.enterDetails({ businessName: 'Lokale Firma' })
@@ -1232,7 +1176,6 @@ test('preserves independent profile edits and silently lets the last successful 
   const otherProfileTab = robotsForPage(
     await harness.openAdditionalPage('/settings/profile'),
   )
-  await otherProfileTab.releaseNotes.dismissReleaseNotes()
   await otherProfileTab.businessProfile.enterDetails({
     businessName: 'Aktualisierte Firma',
   })
@@ -1248,7 +1191,6 @@ test('preserves independent profile edits and silently lets the last successful 
   // profile.
   await appShell.expectDesktopHeader('Lokale Firma')
   await harness.reload()
-  await releaseNotes.dismissReleaseNotes()
   await businessProfile.expectFieldValue('businessName', 'Lokale Firma')
 
   await otherProfileTab.businessProfile.deleteProfile()
@@ -1259,7 +1201,6 @@ test('preserves independent profile edits and silently lets the last successful 
   await businessProfile.saveProfile()
   await businessProfile.expectProfileSaved()
   await harness.reload()
-  await releaseNotes.dismissReleaseNotes()
   await businessProfile.expectFieldValue('businessName', 'Lokale Firma')
 })
 
@@ -1270,7 +1211,7 @@ test.describe('before scripts run', () => {
     harness,
     invoice,
   }) => {
-    await harness.open('/invoice')
+    await harness.openWithoutScripts('/invoice')
     await invoice.expectLoadingSkeleton()
   })
 })

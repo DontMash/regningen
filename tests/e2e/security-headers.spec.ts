@@ -1,7 +1,8 @@
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
+import type { Page } from '@playwright/test'
 import { expect, test } from '../support/playwright/playwright'
-import { readHttp } from '../support/playwright/http-documents'
+import { decodedBody, readHttp } from '../support/playwright/http-documents'
 import { RequestObserver } from '../support/playwright/requests'
 import { PwaDeployment } from '../support/playwright/pwa-deployment'
 import {
@@ -45,6 +46,22 @@ function envelopeRequestCount(observer: { snapshot: () => { url: string }[] }) {
     ).length
 }
 
+/**
+ * Resolves once the error has fired every window error handler: a running
+ * tracker then already has its envelope request in flight.
+ */
+async function causeUncaughtError(page: Page) {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        window.addEventListener('error', () => resolve(), { once: true })
+        setTimeout(() => {
+          throw new Error('error-tracking probe')
+        })
+      }),
+  )
+}
+
 // HTTP over loopback with controlled proxy headers proves delivery, not TLS.
 test.describe('production browser security', () => {
   // Keep one mutable deployment sequential without skipping independent checks
@@ -68,7 +85,9 @@ test.describe('production browser security', () => {
 
   test('fresh concurrent documents have independent matching script authorization', async () => {
     const documents = await Promise.all(
-      Array.from({ length: 8 }, () => readHttp(deployment.baseUrl)),
+      Array.from({ length: 8 }, () =>
+        readHttp(deployment.baseUrl, '/de/rechnung'),
+      ),
     )
     const nonces = new Set<string>()
     for (const response of documents) {
@@ -92,18 +111,19 @@ test.describe('production browser security', () => {
     const diagnostics = new SecurityDiagnostics()
     await diagnostics.observe(context)
     const page = await context.newPage()
-    const { appShell, releaseNotes, theme, businessProfile, pwa } =
+    const { appShell, landing, language, theme, businessProfile, pwa } =
       robotsForPage(page)
     const controls = new BrowserControls(page, context)
     await controls.useSystemTheme('dark')
     try {
       await page.goto(`${deployment.baseUrl}/de`)
       await theme.expectResolvedTheme('dark')
-      await releaseNotes.selectReleaseVersion('v1.0.0')
-      await releaseNotes.acknowledgeReleaseNotes()
-      await pwa.expectOfflineReady()
       await theme.cycleTheme()
       await theme.expectResolvedTheme('light')
+      // The Application keeps the policy of the Landing Page's document.
+      await landing.startInvoice()
+      await pwa.expectOfflineReady()
+      await language.expectHeaderChoices('de')
       await appShell.navigateToSettings()
       await appShell.navigateToBusinessProfile()
       const profile = createBusinessProfileScenario()
@@ -187,7 +207,6 @@ test.describe('production browser security', () => {
       robotsForPage(page)
     try {
       await page.goto(`${deployment.baseUrl}/de/einstellungen`)
-      await pwa.acknowledgeRunningReleaseNotes()
       await pwa.expectOfflineReady()
       await settings.expectNotificationsDenied()
       await appShell.navigateToBusinessProfile()
@@ -233,6 +252,7 @@ test.describe('production browser security', () => {
       ['/en/unknown-security-page', 404, 'text/html'],
       ['/de/visibility-failure', 500, 'text/html'],
       ['/en/visibility-failure', 500, 'text/html'],
+      ['/app-entry.html', 200, 'text/html'],
       ['/robots.txt', 200, 'text/plain'],
       ['/sitemap.xml', 200, 'xml'],
       ['/llms.txt', 200, 'text/plain'],
@@ -264,7 +284,12 @@ test.describe('production browser security', () => {
       ).toBeUndefined()
       expect(response.headers['strict-transport-security']).toBeUndefined()
       if (mime === 'text/html') {
-        expect(response.headers['cache-control']).toBe('private, no-store')
+        // Browsers may keep the Landing Page, but check for a newer one.
+        expect(response.headers['cache-control'], path).toBe(
+          path === '/de' || path === '/en'
+            ? 'private, no-cache'
+            : 'private, no-store',
+        )
       }
     }
   })
@@ -312,6 +337,62 @@ test.describe('production browser security', () => {
       expect(conditional.headers['cache-control']).toBe(
         response.headers['cache-control'],
       )
+    }
+  })
+
+  test('compressed files keep the protection, type, caching and content of the originals', async () => {
+    for (const { path, mime, compressible } of [
+      ...(await representativeGeneratedAssets(
+        deployment.artifactPath('a', 'public'),
+      )),
+      { path: '/de', mime: 'text/html', compressible: true },
+      { path: '/sw.js', mime: 'javascript', compressible: true },
+      { path: '/favicon.svg', mime: 'image/svg+xml', compressible: true },
+      {
+        path: '/third-party-notices.txt',
+        mime: 'text/plain',
+        compressible: true,
+      },
+    ]) {
+      const original = await readHttp(deployment.baseUrl, path)
+      expect(original.headers['content-encoding'], path).toBeUndefined()
+      for (const [accepted, encoding] of [
+        ['gzip, deflate, br, zstd', 'br'],
+        ['gzip', 'gzip'],
+      ]) {
+        const compressed = await readHttp(deployment.baseUrl, path, {
+          'accept-encoding': accepted,
+        })
+        expect(compressed.status, path).toBe(200)
+        expect(compressed.headers['content-encoding'], path).toBe(
+          compressible ? encoding : undefined,
+        )
+        expect(compressed.headers['content-type'], path).toContain(mime)
+        expect(compressed.headers.vary, path).toContain('Accept-Encoding')
+        for (const header of [
+          'content-type',
+          'cache-control',
+          'content-security-policy',
+          'permissions-policy',
+          'referrer-policy',
+          'x-content-type-options',
+          'x-frame-options',
+        ])
+          expect(compressed.headers[header], `${path} ${header}`).toBe(
+            original.headers[header],
+          )
+        expect(Number(compressed.headers['content-length'])).toBe(
+          compressed.body.length,
+        )
+        expect(decodedBody(compressed).equals(original.body), path).toBe(true)
+        if (compressible)
+          expect(compressed.body.length).toBeLessThan(original.body.length)
+        const unchanged = await readHttp(deployment.baseUrl, path, {
+          'accept-encoding': accepted,
+          'if-none-match': compressed.headers.etag!,
+        })
+        expect(unchanged.status, path).toBe(304)
+      }
     }
   })
 
@@ -386,6 +467,15 @@ test.describe('production browser security', () => {
       expect(trackerTag).toContain(`data-website-id="${websiteId}"`)
       expect(trackerTag).toContain(`data-domains="${siteHost}"`)
       expect(html).toContain(`<link rel="preconnect" href="${collector}"`)
+      const application = await readHttp(deployment.baseUrl, '/de/rechnung')
+      expectCollectorOnlyInScriptAndConnect(
+        parseCspDirectives(
+          String(application.headers['content-security-policy']),
+        ),
+      )
+      expect(application.body.toString()).toContain(
+        `data-website-id="${websiteId}"`,
+      )
 
       // A foreign-origin request is not published: no tracker tag in its head,
       // while the env-level CSP carve-out stays limited to script/connect sources.
@@ -403,14 +493,16 @@ test.describe('production browser security', () => {
     // The default unconfigured deployment keeps the byte-strict policy and head.
     const plain = await readHttp(deployment.baseUrl, '/de')
     const plainCsp = String(plain.headers['content-security-policy'])
-    expect(plainCsp).toContain("script-src 'self' 'nonce-")
+    expect(plainCsp).toContain("script-src 'self' 'sha256-")
+    expect(plainCsp).not.toContain("'nonce-")
     expect(plainCsp).not.toContain('https://')
     expect(plain.body.toString()).not.toContain('data-website-id')
     expect(plain.body.toString()).not.toContain('rel="preconnect"')
   })
 
-  test('a configured error tracker is allowed in CSP connect-src only and reports published client errors', async ({
+  test('a configured error tracker is allowed in CSP connect-src only and reports published errors of the Application', async ({
     browser,
+    robotsForPage,
   }) => {
     await deployment.deploy('a', { ERROR_TRACKING_DSN: errorTrackingDsn })
     try {
@@ -426,22 +518,45 @@ test.describe('production browser security', () => {
         expect(value, name).not.toContain(errorTrackerOrigin)
       }
 
-      // A client error on the published deployment is reported to the tracker.
       const context = await browser.newContext({ serviceWorkers: 'block' })
       const page = await context.newPage()
+      const { landing, invoice } = robotsForPage(page)
       const requests = new RequestObserver(page).observeRequests()
+      // The Landing Page does not load the tracker, so its errors go unreported.
       await page.goto(`${deployment.baseUrl}/de`)
-      await page.evaluate(() => {
-        setTimeout(() => {
-          throw new Error('error-tracking published probe')
-        })
-      })
-      await expect
-        .poll(
-          () => envelopeRequestCount(requests),
-          'envelope request to the tracker',
-        )
-        .toBeGreaterThan(0)
+      await landing.expectIntroduction()
+      await causeUncaughtError(page)
+      await page.waitForTimeout(1000)
+      expect(envelopeRequestCount(requests)).toBe(0)
+
+      // Entering starts it, and so does opening the Application directly.
+      await landing.startInvoice()
+      await invoice.expectProfileSetupPrompt()
+      for (const enter of [
+        async () => {},
+        async () => {
+          await page.goto(`${deployment.baseUrl}/de/rechnung`)
+          await invoice.expectProfileSetupPrompt()
+        },
+      ]) {
+        await enter()
+        const before = envelopeRequestCount(requests)
+        await causeUncaughtError(page)
+        await expect
+          .poll(
+            () => envelopeRequestCount(requests),
+            'envelope request to the tracker',
+          )
+          .toBeGreaterThan(before)
+      }
+
+      // Back on the Landing Page, errors go unreported again.
+      await landing.returnHome()
+      await landing.expectIntroduction()
+      const reported = envelopeRequestCount(requests)
+      await causeUncaughtError(page)
+      await page.waitForTimeout(1000)
+      expect(envelopeRequestCount(requests)).toBe(reported)
       await context.close()
     } finally {
       await deployment.deploy('a')
@@ -455,6 +570,7 @@ test.describe('production browser security', () => {
 
   test('an unpublished deployment keeps the CSP carve-out but never reports errors', async ({
     browser,
+    robotsForPage,
   }) => {
     // The canonical ORIGIN deliberately disagrees with the served base URL.
     await deployment.deploy('a', {
@@ -472,21 +588,9 @@ test.describe('production browser security', () => {
       const context = await browser.newContext({ serviceWorkers: 'block' })
       const page = await context.newPage()
       const requests = new RequestObserver(page).observeRequests()
-      await page.goto(`${deployment.baseUrl}/de`)
-      // Resolves once the uncaught error has fired every window error handler;
-      // had the tracker initialized, its envelope request would already be in flight.
-      const errorSeen = page.evaluate(
-        () =>
-          new Promise<boolean>((resolve) => {
-            window.addEventListener('error', () => resolve(true), {
-              once: true,
-            })
-            setTimeout(() => {
-              throw new Error('error-tracking unpublished probe')
-            })
-          }),
-      )
-      expect(await errorSeen).toBe(true)
+      await page.goto(`${deployment.baseUrl}/de/rechnung`)
+      await robotsForPage(page).invoice.expectProfileSetupPrompt()
+      await causeUncaughtError(page)
       await page.waitForTimeout(1000)
       expect(envelopeRequestCount(requests)).toBe(0)
       await context.close()
@@ -495,51 +599,53 @@ test.describe('production browser security', () => {
     }
   })
 
-  test('the browser rejects unauthorized inline code, handlers, evaluation and foreign resources', async ({
-    browser,
-    robotsForPage,
-  }) => {
-    const context = await browser.newContext({ serviceWorkers: 'block' })
-    const diagnostics = new SecurityDiagnostics()
-    await diagnostics.observe(context)
-    const probes = await installExecutionProbes(context, deployment.baseUrl)
-    const page = await context.newPage()
-    try {
-      await page.goto(`${deployment.baseUrl}/de?security-probes`)
-      await robotsForPage(page).releaseNotes.dismissReleaseNotes()
-      await activateProhibitedHandler(page)
-      await expect
-        .poll(() => executionProbeResult(page))
-        .toEqual({
-          authorized: true,
-          evalBlocked: true,
-          connectionBlocked: true,
-          inlineExecuted: false,
-          handlerExecuted: false,
-          evaluationExecuted: false,
-        })
-      expect(probes.prohibitedRequests()).toBe(0)
-      await expect
-        .poll(() => diagnostics.violations)
-        .toEqual(
-          expect.arrayContaining([
-            { directive: 'script-src-elem', blocked: 'inline' },
-            { directive: 'script-src', blocked: 'eval' },
-            { directive: 'script-src-attr', blocked: 'inline' },
-            {
-              directive: 'img-src',
-              blocked: 'https://blocked.security.invalid/image.png',
-            },
-            {
-              directive: 'connect-src',
-              blocked: 'https://blocked.security.invalid/connect',
-            },
-          ]),
+  for (const path of ['/de', '/de/rechnung'])
+    test(`the browser rejects unauthorized inline code, handlers, evaluation and foreign resources on ${path}`, async ({
+      browser,
+    }) => {
+      const context = await browser.newContext({ serviceWorkers: 'block' })
+      const diagnostics = new SecurityDiagnostics()
+      await diagnostics.observe(context)
+      const probes = await installExecutionProbes(context, deployment.baseUrl)
+      const page = await context.newPage()
+      try {
+        // React holds back clicks while it attaches to the page.
+        await new BrowserControls(page, context).open(
+          `${deployment.baseUrl}${path}?security-probes`,
         )
-    } finally {
-      await context.close()
-    }
-  })
+        await activateProhibitedHandler(page)
+        await expect
+          .poll(() => executionProbeResult(page))
+          .toEqual({
+            authorized: true,
+            evalBlocked: true,
+            connectionBlocked: true,
+            inlineExecuted: false,
+            handlerExecuted: false,
+            evaluationExecuted: false,
+          })
+        expect(probes.prohibitedRequests()).toBe(0)
+        await expect
+          .poll(() => diagnostics.violations)
+          .toEqual(
+            expect.arrayContaining([
+              { directive: 'script-src-elem', blocked: 'inline' },
+              { directive: 'script-src', blocked: 'eval' },
+              { directive: 'script-src-attr', blocked: 'inline' },
+              {
+                directive: 'img-src',
+                blocked: 'https://blocked.security.invalid/image.png',
+              },
+              {
+                directive: 'connect-src',
+                blocked: 'https://blocked.security.invalid/connect',
+              },
+            ]),
+          )
+      } finally {
+        await context.close()
+      }
+    })
 
   test('even a same-origin parent cannot frame the application', async ({
     browser,
@@ -565,13 +671,11 @@ test.describe('production browser security', () => {
     const context = await browser.newContext({ serviceWorkers: 'block' })
     const destination = await interceptPersonalWebsite(context)
     const page = await context.newPage()
-    const { footer, releaseNotes } = robotsForPage(page)
+    const { footer } = robotsForPage(page)
     try {
       await page.goto(
         `${deployment.baseUrl}/de?utm_source=private&invoice=fictional-secret`,
       )
-      await releaseNotes.dismissReleaseNotes()
-      await footer.expectFooterDestinations()
       await footer.expectAuthorAttribution()
       expect(destination.snapshot()).toEqual([])
       await footer.followAuthorCredit()
@@ -652,14 +756,13 @@ test.describe('production browser security', () => {
     const diagnostics = new SecurityDiagnostics()
     await diagnostics.observe(pwaBrowser.context)
     const page = await pwaBrowser.openPage()
-    const { pwa, businessProfile, appShell, invoice, landing } =
+    const { pwa, businessProfile, appShell, invoice, invoiceArchive } =
       robotsForPage(page)
     const profile = createBusinessProfileScenario()
     try {
       await deployment.deploy('a')
       expect(deployment.version('a')).toBe(deployment.version('b'))
       await page.goto(`${deployment.baseUrl}/de/rechnung`)
-      await pwa.acknowledgeRunningReleaseNotes()
       await pwa.expectOfflineReady()
       await appShell.navigateToBusinessProfile()
       await businessProfile.configureBusinessProfile(profile)
@@ -692,9 +795,9 @@ test.describe('production browser security', () => {
       await businessProfile.saveProfile()
       await businessProfile.expectProfileSaved()
       await pwaBrowser.setOffline(true)
-      // The landing route was prepared, but never visited online.
-      const oldResponse = await page.goto(`${deployment.baseUrl}/de`)
-      await landing.expectIntroduction()
+      // The invoice list was prepared, but never visited online.
+      const oldResponse = await page.goto(`${deployment.baseUrl}/de/rechnungen`)
+      await invoiceArchive.expectArchivePage()
       const oldPolicy = await oldResponse!.allHeaders()
       expect(oldPolicy['permissions-policy']).toBe(
         'camera=(), microphone=(), geolocation=()',
@@ -713,10 +816,10 @@ test.describe('production browser security', () => {
       })
       await pwa.applyUpdate()
       await reloaded
-      await landing.expectIntroduction()
+      await invoiceArchive.expectArchivePage()
       await pwaBrowser.setOffline(true)
       const newResponse = await page.reload()
-      await landing.expectIntroduction()
+      await invoiceArchive.expectArchivePage()
       const newPolicy = await newResponse!.allHeaders()
       expect(newPolicy['permissions-policy']).toBe(
         'camera=(), microphone=(), geolocation=(), display-capture=()',

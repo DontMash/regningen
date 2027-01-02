@@ -2,12 +2,11 @@ import { expect, test } from '../support/playwright/playwright'
 
 test('cycles and persists the selected theme mode', async ({
   harness,
+  landing,
   layout,
-  releaseNotes,
   theme,
 }) => {
   await harness.open('/')
-  await releaseNotes.dismissReleaseNotes()
   await theme.expectThemePreference('System')
 
   await theme.cycleTheme()
@@ -23,10 +22,13 @@ test('cycles and persists the selected theme mode', async ({
     .not.toBe(lightBackground)
 
   await harness.reload()
-  await releaseNotes.expectReleaseNotesDialog()
-  await releaseNotes.dismissReleaseNotes()
   await theme.expectThemePreference('Dunkel')
   await theme.expectResolvedTheme('dark')
+  await landing.startInvoice()
+  await theme.expectThemePreference('Dunkel')
+  await theme.expectResolvedTheme('dark')
+  await landing.returnHome()
+  await landing.expectIntroduction()
 
   await theme.cycleTheme()
   await theme.expectThemePreference('System')
@@ -36,12 +38,10 @@ test('cycles and persists the selected theme mode', async ({
 
 test('follows the operating-system theme in system mode', async ({
   harness,
-  releaseNotes,
   theme,
 }) => {
   await harness.useSystemTheme('dark')
   await harness.open('/')
-  await releaseNotes.dismissReleaseNotes()
 
   await theme.expectThemePreference('System')
   await theme.expectResolvedTheme('dark')
@@ -49,11 +49,9 @@ test('follows the operating-system theme in system mode', async ({
 
 test('updates when the operating-system theme changes in system mode', async ({
   harness,
-  releaseNotes,
   theme,
 }) => {
   await harness.open('/')
-  await releaseNotes.dismissReleaseNotes()
   await theme.expectResolvedTheme('light')
 
   await harness.useSystemTheme('dark')
@@ -63,12 +61,28 @@ test('updates when the operating-system theme changes in system mode', async ({
   await theme.expectResolvedTheme('light')
 })
 
+test('applies the Landing Page choice for this visit, without a message, when it cannot be saved', async ({
+  harness,
+  landing,
+  theme,
+  storageFaults,
+}) => {
+  await harness.open('/')
+  await theme.expectResolvedTheme('light')
+  await storageFaults.preventThemePersistence('write')
+  await theme.cycleTheme()
+  await theme.cycleTheme()
+  await theme.expectThemePreference('Dunkel')
+  await theme.expectResolvedTheme('dark')
+  await landing.expectUndisturbed()
+  await storageFaults.restoreThemePersistence()
+})
+
 for (const locale of ['de', 'en'] as const) {
   for (const fault of ['access', 'write'] as const) {
     for (const control of ['header', 'settings'] as const) {
       test(`applies ${control} choice for this session despite storage ${fault} failure (${locale})`, async ({
         harness,
-        releaseNotes,
         theme,
         settings,
         storageFaults,
@@ -77,7 +91,6 @@ for (const locale of ['de', 'en'] as const) {
         await harness.open(
           locale === 'de' ? '/de/einstellungen' : '/en/settings',
         )
-        await releaseNotes.dismissReleaseNotes()
         await settings.expectGeneralPage(locale)
         await settings.expectAppearance('System')
         await theme.expectThemePreference('System')
@@ -103,7 +116,6 @@ for (const locale of ['de', 'en'] as const) {
 
 test('retains the session choice when opening a newly mounted mobile shortcut after a failed write', async ({
   harness,
-  releaseNotes,
   settings,
   theme,
   appShell,
@@ -112,7 +124,6 @@ test('retains the session choice when opening a newly mounted mobile shortcut af
   await harness.setViewport(390, 844)
   await harness.useSystemTheme('dark')
   await harness.open('/de/einstellungen')
-  await releaseNotes.dismissReleaseNotes()
   await settings.expectGeneralPage()
   await storageFaults.preventThemePersistence('write')
   await settings.selectAppearance('Hell')

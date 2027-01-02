@@ -2,6 +2,7 @@ import { vi } from 'vitest'
 import type { RegisterSWOptions } from 'vite-plugin-pwa/types'
 
 let controls: RegisterSWOptions | null = null
+let registrationCalls = 0
 let updateServiceWorkerCalls = 0
 let updateServiceWorkerError: unknown = null
 const registration = {
@@ -11,6 +12,7 @@ const registration = {
 
 export function registerSW(options: RegisterSWOptions = {}) {
   controls = options
+  registrationCalls += 1
   options.onRegisteredSW?.('/sw.js', registration)
   return async () => {
     updateServiceWorkerCalls += 1
@@ -38,6 +40,10 @@ export function setPwaUpdateServiceWorkerError(error: unknown) {
   updateServiceWorkerError = error
 }
 
+export function getPwaRegistrationCalls() {
+  return registrationCalls
+}
+
 export function getPwaUpdateServiceWorkerCalls() {
   return updateServiceWorkerCalls
 }
@@ -48,6 +54,7 @@ export function getPwaRegistration() {
 
 export function resetPwaRegisterMock() {
   controls = null
+  registrationCalls = 0
   updateServiceWorkerCalls = 0
   updateServiceWorkerError = null
   vi.mocked(registration.update).mockClear()

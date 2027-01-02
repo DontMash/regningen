@@ -1,5 +1,6 @@
 import { request } from 'node:http'
 import type { IncomingHttpHeaders } from 'node:http'
+import { brotliDecompressSync, gunzipSync } from 'node:zlib'
 import { JSDOM } from 'jsdom'
 
 export function readHttp(
@@ -36,6 +37,18 @@ export function readHttp(
     outgoing.once('error', reject)
     outgoing.end()
   })
+}
+
+/** The body as the browser sees it, whatever the server sent it as. */
+export function decodedBody({
+  headers,
+  body,
+}: Awaited<ReturnType<typeof readHttp>>) {
+  const encoding = headers['content-encoding']
+  if (encoding === 'br') return brotliDecompressSync(body)
+  if (encoding === 'gzip') return gunzipSync(body)
+  if (encoding) throw new Error(`Unexpected encoding: ${encoding}`)
+  return body
 }
 
 export function inspectHtml(body: string) {

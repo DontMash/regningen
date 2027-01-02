@@ -1,26 +1,16 @@
-import { useEffect } from 'react'
-import { baseLocale, cookieName, getLocale, locales } from '@/paraglide/runtime'
+import { getLocale } from '@/paraglide/runtime'
 import * as m from '@/paraglide/messages'
-import { initializeInvoiceLanguagePreference } from '@/lib/invoice-language'
+import { CHOSEN_LOCALE_EXPRESSION } from '@/lib/app-entry'
 import { THEME_INIT_SCRIPT } from '@/lib/theme-policy'
 import {
   HeadContent,
-  Link,
   Scripts,
   createRootRouteWithContext,
   useRouter,
 } from '@tanstack/react-router'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import { TanStackDevtools } from '@tanstack/react-devtools'
-import { CSPProvider } from '@base-ui/react/csp-provider'
-import Footer from '../components/Footer'
-import Header from '../components/Header'
-import { ReleaseNotesComposition as ReleaseNotesProvider } from '@/features/release-notes/ReleaseNotesComposition'
-import { PwaProvider } from '@/features/pwa/PwaProvider'
-import { Toaster } from '@/components/ui/toast'
-import SettingsGuards from '@/features/settings/SettingsGuards'
-import ApplicationResetListener from '@/features/settings/ApplicationResetListener'
-import DatabaseBlockDialog from '@/features/invoicing/DatabaseBlockDialog'
+import { ErrorPage, NotFoundPage } from '@/components/UnavailablePage'
 import StoreDevtools from '../lib/theme-store-devtools'
 import TanStackQueryDevtools from '../integrations/tanstack-query/devtools'
 import appCss from '../styles.css?url'
@@ -34,10 +24,10 @@ interface MyRouterContext extends DeploymentContext {
   queryClient: QueryClient
 }
 
-// The worker's cached unprefixed entry cannot negotiate a cookie on the server.
-// Canonicalize cached slash variants before parsing content; only '/' needs
-// language negotiation. Explicit locale URLs retain their chosen language.
-const LANGUAGE_ENTRY_SCRIPT = `(function(){var path=location.pathname;while(path.length>1&&path.endsWith('/'))path=path.slice(0,-1);if(path!==location.pathname){location.replace(path+location.search+location.hash);return}if(path!=='/')return;var supported=${JSON.stringify(locales)},fallback=${JSON.stringify(baseLocale)},name=${JSON.stringify(cookieName)}+'=';var saved=document.cookie.split(';').map(function(v){return v.trim()}).find(function(v){return v.indexOf(name)===0});var locale=saved?saved.slice(name.length):'';if(supported.indexOf(locale)<0){locale=(navigator.languages||[navigator.language]).map(function(v){return v.toLowerCase().split('-')[0]}).find(function(v){return supported.indexOf(v)>=0})||fallback}location.replace('/'+locale+location.search+location.hash)})();`
+// The server redirects to an address with a language and without a trailing
+// slash wherever it can. Prepared offline documents and browsers that do not
+// announce navigations need the same before content is parsed.
+const LANGUAGE_ENTRY_SCRIPT = `(function(){var path=location.pathname;while(path.length>1&&path.endsWith('/'))path=path.slice(0,-1);if(path!==location.pathname){location.replace(path+location.search+location.hash);return}if(path!=='/')return;location.replace('/'+${CHOSEN_LOCALE_EXPRESSION}+location.search+location.hash)})();`
 
 export const Route = createRootRouteWithContext<MyRouterContext>()({
   beforeLoad: ({ serverContext, context }) => ({
@@ -104,48 +94,22 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
     }
   },
   shellComponent: RootDocument,
-  notFoundComponent: () => <UnavailablePage title={m.common_not_found()} />,
+  // Only what fails outside both layouts ends up here. Unknown addresses and
+  // failures of an Application page keep the Application's header and footer.
+  notFoundComponent: () => (
+    <main id="hauptinhalt" className="min-h-screen">
+      <NotFoundPage />
+    </main>
+  ),
   errorComponent: ({ error }) => (
-    <ReportedUnavailablePage error={error} title={m.common_unavailable()} />
+    <main id="hauptinhalt" className="min-h-screen">
+      <ErrorPage error={error} />
+    </main>
   ),
 })
 
-// Route render and loader errors are caught by the router's boundary, so the
-// SDK's global handlers never see them: report them here, once per error. The
-// tracker module loads client-only; effects never run during SSR.
-function ReportedUnavailablePage({
-  error,
-  title,
-}: {
-  error: unknown
-  title: string
-}) {
-  useEffect(() => {
-    if (import.meta.env.SSR) return
-    void import('@/lib/error-tracking').then(({ captureError }) =>
-      captureError(error),
-    )
-  }, [error])
-  return <UnavailablePage title={title} />
-}
-
-function UnavailablePage({ title }: { title: string }) {
-  return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-12">
-      <h1 className="heading-1">{title}</h1>
-      <Link
-        to="/"
-        className="paragraph text-primary underline underline-offset-4"
-      >
-        {m.common_home()}
-      </Link>
-    </div>
-  )
-}
-
 function RootDocument({ children }: { children: React.ReactNode }) {
   const nonce = useRouter().options.ssr?.nonce
-  useEffect(initializeInvoiceLanguagePreference, [])
   return (
     <html lang={getLocale()} suppressHydrationWarning>
       <head>
@@ -164,35 +128,21 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body className="relative min-h-screen antialiased">
-        <CSPProvider nonce={nonce}>
-          <PwaProvider>
-            <ReleaseNotesProvider>
-              <ApplicationResetListener />
-              <SettingsGuards />
-              <DatabaseBlockDialog />
-              <Header />
-              <main id="hauptinhalt" tabIndex={-1} className="min-h-screen">
-                {children}
-              </main>
-              <Footer />
-              <Toaster />
-              <TanStackDevtools
-                config={{
-                  position: 'bottom-right',
-                }}
-                plugins={[
-                  {
-                    name: 'Tanstack Router',
-                    render: <TanStackRouterDevtoolsPanel />,
-                  },
-                  StoreDevtools,
-                  TanStackQueryDevtools,
-                ]}
-              />
-              <Scripts />
-            </ReleaseNotesProvider>
-          </PwaProvider>
-        </CSPProvider>
+        {children}
+        <TanStackDevtools
+          config={{
+            position: 'bottom-right',
+          }}
+          plugins={[
+            {
+              name: 'Tanstack Router',
+              render: <TanStackRouterDevtoolsPanel />,
+            },
+            StoreDevtools,
+            TanStackQueryDevtools,
+          ]}
+        />
+        <Scripts />
       </body>
     </html>
   )

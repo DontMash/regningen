@@ -72,3 +72,11 @@ _Avoid_: Personal Steuer-ID
 **Tax Number (Steuernummer)**:
 The number issued by a tax office to identify the business for tax purposes, distinct from its VAT ID.
 _Avoid_: Personal Steuer-ID, VAT ID
+
+**Landing Page**:
+The public page that introduces regningen to people deciding whether to use it. It knows nothing about the visitor's data and shows everyone the same content.
+_Avoid_: Introduction, home
+
+**Application**:
+The pages where the **Owner** works with their own data: the Invoice, Invoices and settings pages, including licenses. Everything except the **Landing Page**.
+_Avoid_: App shell, product

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { captureError, initErrorTracking } from './error-tracking'
 
 const sentry = vi.hoisted(() => ({
@@ -23,7 +23,7 @@ type InitOptions = {
   beforeBreadcrumb: (breadcrumb: {
     category?: string
   }) => { category?: string } | null
-  beforeSend: (event: Record<string, unknown>) => Record<string, unknown>
+  beforeSend: (event: Record<string, unknown>) => Record<string, unknown> | null
 }
 
 function initOptions(): InitOptions {
@@ -35,11 +35,14 @@ describe('error tracking initialization', () => {
   beforeEach(() => {
     sentry.init.mockClear()
     sentry.captureException.mockClear()
+    vi.stubGlobal('window', { location: { pathname: '/de/rechnung' } })
     ;(globalThis as Record<string, unknown>).__BUILD_IDENTITY__ = {
       version: '1.2.3',
       commit: 'a'.repeat(40),
     }
   })
+
+  afterEach(() => vi.unstubAllGlobals())
 
   it('initializes with the policy DSN and the build release tag', () => {
     initErrorTracking(policy)
@@ -120,6 +123,12 @@ describe('error tracking initialization', () => {
       message: 'boom',
       request: { url: 'https://regningen.example/de/invoice' },
     })
+  })
+
+  it('reports nothing after the tab returned to the Landing Page', () => {
+    initErrorTracking(policy)
+    vi.stubGlobal('window', { location: { pathname: '/en' } })
+    expect(initOptions().beforeSend({ message: 'boom' })).toBeNull()
   })
 })
 

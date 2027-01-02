@@ -28,6 +28,8 @@ type AuditPage = PlaywrightRobots & { page: Page }
 type AuditOptions = {
   path: string
   expectedNoindex: boolean
+  /** The Application starts its service worker; the Landing Page never does. */
+  expectedServiceWorker: boolean
   budgets: Record<Device, Metrics> | undefined
   prepare: (screen: AuditPage) => Promise<void>
   verify: (screen: AuditPage) => Promise<void>
@@ -42,6 +44,7 @@ class PageVitals {
   async audit({
     path,
     expectedNoindex,
+    expectedServiceWorker,
     budgets,
     prepare,
     verify,
@@ -152,10 +155,10 @@ class PageVitals {
             .poll(() =>
               page.evaluate(
                 async () =>
-                  (await navigator.serviceWorker.getRegistrations()).length,
+                  (await navigator.serviceWorker.getRegistrations()).length > 0,
               ),
             )
-            .toBeGreaterThan(0)
+            .toBe(expectedServiceWorker)
           measurements.push(sample)
         } finally {
           await attached?.disconnect()

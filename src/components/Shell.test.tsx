@@ -16,6 +16,7 @@ import Footer from './Footer'
 import ThemeToggle from './ThemeToggle'
 import { FieldHint } from './FieldHint'
 import { PwaProvider } from '@/features/pwa/PwaProvider'
+import { disposePwaUpdates } from '@/features/pwa/pwa-updates'
 import { ReleaseNotesComposition as ReleaseNotesProvider } from '@/features/release-notes/ReleaseNotesComposition'
 import {
   triggerPwaOfflineReady,
@@ -85,6 +86,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  disposePwaUpdates()
   resetPwaRegisterMock()
   disposeTestRouters()
   vi.restoreAllMocks()
@@ -151,6 +153,10 @@ describe('application shell', () => {
     expect(
       screen.getByRole('navigation', { name: 'Main navigation' }),
     ).toBeVisible()
+    expect(screen.getByRole('link', { name: 'regningen' })).toHaveAttribute(
+      'href',
+      '/invoice',
+    )
     expect(screen.getByRole('link', { name: 'Create' })).toHaveAttribute(
       'href',
       '/invoice',
@@ -207,15 +213,17 @@ describe('application shell', () => {
         </PwaProvider>
       )
     })
-    await user.click(await screen.findByRole('button', { name: 'Understood' }))
 
     const footer = screen.getByRole('contentinfo')
     expect(
       within(footer).getByRole('link', { name: 'regningen' }),
-    ).toHaveAttribute('href', '/')
+    ).toHaveAttribute('href', '/invoice')
     expect(
       within(footer).getByRole('navigation', { name: 'Feature navigation' }),
     ).toBeVisible()
+    expect(
+      within(footer).getByRole('link', { name: 'About regningen' }),
+    ).toHaveAttribute('href', '/')
     for (const [name, href] of [
       ['Imprint', 'https://www.soren.codes/en/imprint'],
       ['Privacy Policy', 'https://www.soren.codes/en/privacy'],
@@ -243,14 +251,10 @@ describe('application shell', () => {
     ).toBeVisible()
   })
 
-  it.each([
-    ['de', 'Verstanden'],
-    ['en', 'Understood'],
-  ] as const)(
+  it.each(['de', 'en'] as const)(
     'offers the project source in a safe new tab from the %s footer',
-    async (locale, acknowledgment) => {
+    async (locale) => {
       setLocale(locale, { reload: false })
-      const user = userEvent.setup()
       vi.stubGlobal(
         'matchMedia',
         vi.fn(() => mediaQuery(false)),
@@ -262,9 +266,6 @@ describe('application shell', () => {
           </ReleaseNotesProvider>
         )
       })
-      await user.click(
-        await screen.findByRole('button', { name: acknowledgment }),
-      )
 
       const repository = within(screen.getByRole('contentinfo')).getByRole(
         'link',
@@ -281,13 +282,12 @@ describe('application shell', () => {
   )
 
   it.each([
-    ['de', 'Meine Arbeit unterstützen', 'Verstanden'],
-    ['en', 'Support my work', 'Understood'],
+    ['de', 'Meine Arbeit unterstützen'],
+    ['en', 'Support my work'],
   ] as const)(
     'offers a safe support link in the %s footer',
-    async (locale, label, acknowledgment) => {
+    async (locale, label) => {
       setLocale(locale, { reload: false })
-      const user = userEvent.setup()
       vi.stubGlobal(
         'matchMedia',
         vi.fn(() => mediaQuery(false)),
@@ -299,9 +299,6 @@ describe('application shell', () => {
           </ReleaseNotesProvider>
         )
       })
-      await user.click(
-        await screen.findByRole('button', { name: acknowledgment }),
-      )
 
       const support = within(screen.getByRole('contentinfo')).getByRole(
         'link',

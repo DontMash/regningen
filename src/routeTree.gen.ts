@@ -10,38 +10,34 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ApplicationRouteImport } from './routes/_application'
 import { Route as HealthzRouteImport } from './routes/healthz'
-import { Route as InvoiceRouteImport } from './routes/invoice'
-import { Route as InvoicesRouteImport } from './routes/invoices'
 import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
-import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
-import { Route as InvoicesIndexRouteImport } from './routes/invoices.index'
-import { Route as InvoicesNumberRouteImport } from './routes/invoices.$number'
-import { Route as SettingsIndexRouteImport } from './routes/settings.index'
-import { Route as SettingsInvoicesRouteImport } from './routes/settings.invoices'
-import { Route as SettingsLicensesRouteImport } from './routes/settings.licenses'
-import { Route as SettingsProfileRouteImport } from './routes/settings.profile'
+import { Route as ApplicationSplatRouteImport } from './routes/_application/$'
+import { Route as ApplicationInvoiceRouteImport } from './routes/_application/invoice'
+import { Route as ApplicationInvoicesRouteImport } from './routes/_application/invoices'
+import { Route as ApplicationSettingsRouteImport } from './routes/_application/settings'
+import { Route as ApplicationInvoicesIndexRouteImport } from './routes/_application/invoices.index'
+import { Route as ApplicationInvoicesNumberRouteImport } from './routes/_application/invoices.$number'
+import { Route as ApplicationSettingsIndexRouteImport } from './routes/_application/settings.index'
+import { Route as ApplicationSettingsInvoicesRouteImport } from './routes/_application/settings.invoices'
+import { Route as ApplicationSettingsLicensesRouteImport } from './routes/_application/settings.licenses'
+import { Route as ApplicationSettingsProfileRouteImport } from './routes/_application/settings.profile'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApplicationRoute = ApplicationRouteImport.update({
+  id: '/_application',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const HealthzRoute = HealthzRouteImport.update({
   id: '/healthz',
   path: '/healthz',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const InvoiceRoute = InvoiceRouteImport.update({
-  id: '/invoice',
-  path: '/invoice',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const InvoicesRoute = InvoicesRouteImport.update({
-  id: '/invoices',
-  path: '/invoices',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
@@ -54,105 +50,131 @@ const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
   path: '/robots.txt',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SettingsRoute = SettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
-const InvoicesIndexRoute = InvoicesIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => InvoicesRoute,
+const ApplicationSplatRoute = ApplicationSplatRouteImport.update({
+  id: '/$',
+  path: '/$',
+  getParentRoute: () => ApplicationRoute,
 } as any)
-const InvoicesNumberRoute = InvoicesNumberRouteImport.update({
-  id: '/$number',
-  path: '/$number',
-  getParentRoute: () => InvoicesRoute,
+const ApplicationInvoiceRoute = ApplicationInvoiceRouteImport.update({
+  id: '/invoice',
+  path: '/invoice',
+  getParentRoute: () => ApplicationRoute,
 } as any)
-const SettingsIndexRoute = SettingsIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => SettingsRoute,
-} as any)
-const SettingsInvoicesRoute = SettingsInvoicesRouteImport.update({
+const ApplicationInvoicesRoute = ApplicationInvoicesRouteImport.update({
   id: '/invoices',
   path: '/invoices',
-  getParentRoute: () => SettingsRoute,
+  getParentRoute: () => ApplicationRoute,
 } as any)
-const SettingsLicensesRoute = SettingsLicensesRouteImport.update({
-  id: '/licenses',
-  path: '/licenses',
-  getParentRoute: () => SettingsRoute,
+const ApplicationSettingsRoute = ApplicationSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => ApplicationRoute,
 } as any)
-const SettingsProfileRoute = SettingsProfileRouteImport.update({
-  id: '/profile',
-  path: '/profile',
-  getParentRoute: () => SettingsRoute,
-} as any)
+const ApplicationInvoicesIndexRoute =
+  ApplicationInvoicesIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => ApplicationInvoicesRoute,
+  } as any)
+const ApplicationInvoicesNumberRoute =
+  ApplicationInvoicesNumberRouteImport.update({
+    id: '/$number',
+    path: '/$number',
+    getParentRoute: () => ApplicationInvoicesRoute,
+  } as any)
+const ApplicationSettingsIndexRoute =
+  ApplicationSettingsIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => ApplicationSettingsRoute,
+  } as any)
+const ApplicationSettingsInvoicesRoute =
+  ApplicationSettingsInvoicesRouteImport.update({
+    id: '/invoices',
+    path: '/invoices',
+    getParentRoute: () => ApplicationSettingsRoute,
+  } as any)
+const ApplicationSettingsLicensesRoute =
+  ApplicationSettingsLicensesRouteImport.update({
+    id: '/licenses',
+    path: '/licenses',
+    getParentRoute: () => ApplicationSettingsRoute,
+  } as any)
+const ApplicationSettingsProfileRoute =
+  ApplicationSettingsProfileRouteImport.update({
+    id: '/profile',
+    path: '/profile',
+    getParentRoute: () => ApplicationSettingsRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/healthz': typeof HealthzRoute
-  '/invoice': typeof InvoiceRoute
-  '/invoices': typeof InvoicesRouteWithChildren
   '/llms.txt': typeof LlmsDottxtRoute
   '/robots.txt': typeof RobotsDottxtRoute
-  '/settings': typeof SettingsRouteWithChildren
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/invoices/$number': typeof InvoicesNumberRoute
-  '/settings/invoices': typeof SettingsInvoicesRoute
-  '/settings/licenses': typeof SettingsLicensesRoute
-  '/settings/profile': typeof SettingsProfileRoute
-  '/invoices/': typeof InvoicesIndexRoute
-  '/settings/': typeof SettingsIndexRoute
+  '/$': typeof ApplicationSplatRoute
+  '/invoice': typeof ApplicationInvoiceRoute
+  '/invoices': typeof ApplicationInvoicesRouteWithChildren
+  '/settings': typeof ApplicationSettingsRouteWithChildren
+  '/invoices/$number': typeof ApplicationInvoicesNumberRoute
+  '/settings/invoices': typeof ApplicationSettingsInvoicesRoute
+  '/settings/licenses': typeof ApplicationSettingsLicensesRoute
+  '/settings/profile': typeof ApplicationSettingsProfileRoute
+  '/invoices/': typeof ApplicationInvoicesIndexRoute
+  '/settings/': typeof ApplicationSettingsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/healthz': typeof HealthzRoute
-  '/invoice': typeof InvoiceRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/invoices/$number': typeof InvoicesNumberRoute
-  '/settings/invoices': typeof SettingsInvoicesRoute
-  '/settings/licenses': typeof SettingsLicensesRoute
-  '/settings/profile': typeof SettingsProfileRoute
-  '/invoices': typeof InvoicesIndexRoute
-  '/settings': typeof SettingsIndexRoute
+  '/$': typeof ApplicationSplatRoute
+  '/invoice': typeof ApplicationInvoiceRoute
+  '/invoices/$number': typeof ApplicationInvoicesNumberRoute
+  '/settings/invoices': typeof ApplicationSettingsInvoicesRoute
+  '/settings/licenses': typeof ApplicationSettingsLicensesRoute
+  '/settings/profile': typeof ApplicationSettingsProfileRoute
+  '/invoices': typeof ApplicationInvoicesIndexRoute
+  '/settings': typeof ApplicationSettingsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_application': typeof ApplicationRouteWithChildren
   '/healthz': typeof HealthzRoute
-  '/invoice': typeof InvoiceRoute
-  '/invoices': typeof InvoicesRouteWithChildren
   '/llms.txt': typeof LlmsDottxtRoute
   '/robots.txt': typeof RobotsDottxtRoute
-  '/settings': typeof SettingsRouteWithChildren
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/invoices/$number': typeof InvoicesNumberRoute
-  '/settings/invoices': typeof SettingsInvoicesRoute
-  '/settings/licenses': typeof SettingsLicensesRoute
-  '/settings/profile': typeof SettingsProfileRoute
-  '/invoices/': typeof InvoicesIndexRoute
-  '/settings/': typeof SettingsIndexRoute
+  '/_application/$': typeof ApplicationSplatRoute
+  '/_application/invoice': typeof ApplicationInvoiceRoute
+  '/_application/invoices': typeof ApplicationInvoicesRouteWithChildren
+  '/_application/settings': typeof ApplicationSettingsRouteWithChildren
+  '/_application/invoices/$number': typeof ApplicationInvoicesNumberRoute
+  '/_application/settings/invoices': typeof ApplicationSettingsInvoicesRoute
+  '/_application/settings/licenses': typeof ApplicationSettingsLicensesRoute
+  '/_application/settings/profile': typeof ApplicationSettingsProfileRoute
+  '/_application/invoices/': typeof ApplicationInvoicesIndexRoute
+  '/_application/settings/': typeof ApplicationSettingsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/healthz'
-    | '/invoice'
-    | '/invoices'
     | '/llms.txt'
     | '/robots.txt'
-    | '/settings'
     | '/sitemap.xml'
+    | '/$'
+    | '/invoice'
+    | '/invoices'
+    | '/settings'
     | '/invoices/$number'
     | '/settings/invoices'
     | '/settings/licenses'
@@ -163,10 +185,11 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/healthz'
-    | '/invoice'
     | '/llms.txt'
     | '/robots.txt'
     | '/sitemap.xml'
+    | '/$'
+    | '/invoice'
     | '/invoices/$number'
     | '/settings/invoices'
     | '/settings/licenses'
@@ -176,29 +199,29 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/_application'
     | '/healthz'
-    | '/invoice'
-    | '/invoices'
     | '/llms.txt'
     | '/robots.txt'
-    | '/settings'
     | '/sitemap.xml'
-    | '/invoices/$number'
-    | '/settings/invoices'
-    | '/settings/licenses'
-    | '/settings/profile'
-    | '/invoices/'
-    | '/settings/'
+    | '/_application/$'
+    | '/_application/invoice'
+    | '/_application/invoices'
+    | '/_application/settings'
+    | '/_application/invoices/$number'
+    | '/_application/settings/invoices'
+    | '/_application/settings/licenses'
+    | '/_application/settings/profile'
+    | '/_application/invoices/'
+    | '/_application/settings/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ApplicationRoute: typeof ApplicationRouteWithChildren
   HealthzRoute: typeof HealthzRoute
-  InvoiceRoute: typeof InvoiceRoute
-  InvoicesRoute: typeof InvoicesRouteWithChildren
   LlmsDottxtRoute: typeof LlmsDottxtRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
-  SettingsRoute: typeof SettingsRouteWithChildren
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
 }
 
@@ -211,25 +234,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_application': {
+      id: '/_application'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof ApplicationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/healthz': {
       id: '/healthz'
       path: '/healthz'
       fullPath: '/healthz'
       preLoaderRoute: typeof HealthzRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/invoice': {
-      id: '/invoice'
-      path: '/invoice'
-      fullPath: '/invoice'
-      preLoaderRoute: typeof InvoiceRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/invoices': {
-      id: '/invoices'
-      path: '/invoices'
-      fullPath: '/invoices'
-      preLoaderRoute: typeof InvoicesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/llms.txt': {
@@ -246,13 +262,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RobotsDottxtRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/settings': {
-      id: '/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof SettingsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/sitemap.xml': {
       id: '/sitemap.xml'
       path: '/sitemap.xml'
@@ -260,91 +269,133 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/invoices/': {
-      id: '/invoices/'
+    '/_application/$': {
+      id: '/_application/$'
+      path: '/$'
+      fullPath: '/$'
+      preLoaderRoute: typeof ApplicationSplatRouteImport
+      parentRoute: typeof ApplicationRoute
+    }
+    '/_application/invoice': {
+      id: '/_application/invoice'
+      path: '/invoice'
+      fullPath: '/invoice'
+      preLoaderRoute: typeof ApplicationInvoiceRouteImport
+      parentRoute: typeof ApplicationRoute
+    }
+    '/_application/invoices': {
+      id: '/_application/invoices'
+      path: '/invoices'
+      fullPath: '/invoices'
+      preLoaderRoute: typeof ApplicationInvoicesRouteImport
+      parentRoute: typeof ApplicationRoute
+    }
+    '/_application/settings': {
+      id: '/_application/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof ApplicationSettingsRouteImport
+      parentRoute: typeof ApplicationRoute
+    }
+    '/_application/invoices/': {
+      id: '/_application/invoices/'
       path: '/'
       fullPath: '/invoices/'
-      preLoaderRoute: typeof InvoicesIndexRouteImport
-      parentRoute: typeof InvoicesRoute
+      preLoaderRoute: typeof ApplicationInvoicesIndexRouteImport
+      parentRoute: typeof ApplicationInvoicesRoute
     }
-    '/invoices/$number': {
-      id: '/invoices/$number'
+    '/_application/invoices/$number': {
+      id: '/_application/invoices/$number'
       path: '/$number'
       fullPath: '/invoices/$number'
-      preLoaderRoute: typeof InvoicesNumberRouteImport
-      parentRoute: typeof InvoicesRoute
+      preLoaderRoute: typeof ApplicationInvoicesNumberRouteImport
+      parentRoute: typeof ApplicationInvoicesRoute
     }
-    '/settings/': {
-      id: '/settings/'
+    '/_application/settings/': {
+      id: '/_application/settings/'
       path: '/'
       fullPath: '/settings/'
-      preLoaderRoute: typeof SettingsIndexRouteImport
-      parentRoute: typeof SettingsRoute
+      preLoaderRoute: typeof ApplicationSettingsIndexRouteImport
+      parentRoute: typeof ApplicationSettingsRoute
     }
-    '/settings/invoices': {
-      id: '/settings/invoices'
+    '/_application/settings/invoices': {
+      id: '/_application/settings/invoices'
       path: '/invoices'
       fullPath: '/settings/invoices'
-      preLoaderRoute: typeof SettingsInvoicesRouteImport
-      parentRoute: typeof SettingsRoute
+      preLoaderRoute: typeof ApplicationSettingsInvoicesRouteImport
+      parentRoute: typeof ApplicationSettingsRoute
     }
-    '/settings/licenses': {
-      id: '/settings/licenses'
+    '/_application/settings/licenses': {
+      id: '/_application/settings/licenses'
       path: '/licenses'
       fullPath: '/settings/licenses'
-      preLoaderRoute: typeof SettingsLicensesRouteImport
-      parentRoute: typeof SettingsRoute
+      preLoaderRoute: typeof ApplicationSettingsLicensesRouteImport
+      parentRoute: typeof ApplicationSettingsRoute
     }
-    '/settings/profile': {
-      id: '/settings/profile'
+    '/_application/settings/profile': {
+      id: '/_application/settings/profile'
       path: '/profile'
       fullPath: '/settings/profile'
-      preLoaderRoute: typeof SettingsProfileRouteImport
-      parentRoute: typeof SettingsRoute
+      preLoaderRoute: typeof ApplicationSettingsProfileRouteImport
+      parentRoute: typeof ApplicationSettingsRoute
     }
   }
 }
 
-interface InvoicesRouteChildren {
-  InvoicesNumberRoute: typeof InvoicesNumberRoute
-  InvoicesIndexRoute: typeof InvoicesIndexRoute
+interface ApplicationInvoicesRouteChildren {
+  ApplicationInvoicesNumberRoute: typeof ApplicationInvoicesNumberRoute
+  ApplicationInvoicesIndexRoute: typeof ApplicationInvoicesIndexRoute
 }
 
-const InvoicesRouteChildren: InvoicesRouteChildren = {
-  InvoicesNumberRoute: InvoicesNumberRoute,
-  InvoicesIndexRoute: InvoicesIndexRoute,
+const ApplicationInvoicesRouteChildren: ApplicationInvoicesRouteChildren = {
+  ApplicationInvoicesNumberRoute: ApplicationInvoicesNumberRoute,
+  ApplicationInvoicesIndexRoute: ApplicationInvoicesIndexRoute,
 }
 
-const InvoicesRouteWithChildren = InvoicesRoute._addFileChildren(
-  InvoicesRouteChildren,
-)
+const ApplicationInvoicesRouteWithChildren =
+  ApplicationInvoicesRoute._addFileChildren(ApplicationInvoicesRouteChildren)
 
-interface SettingsRouteChildren {
-  SettingsInvoicesRoute: typeof SettingsInvoicesRoute
-  SettingsLicensesRoute: typeof SettingsLicensesRoute
-  SettingsProfileRoute: typeof SettingsProfileRoute
-  SettingsIndexRoute: typeof SettingsIndexRoute
+interface ApplicationSettingsRouteChildren {
+  ApplicationSettingsInvoicesRoute: typeof ApplicationSettingsInvoicesRoute
+  ApplicationSettingsLicensesRoute: typeof ApplicationSettingsLicensesRoute
+  ApplicationSettingsProfileRoute: typeof ApplicationSettingsProfileRoute
+  ApplicationSettingsIndexRoute: typeof ApplicationSettingsIndexRoute
 }
 
-const SettingsRouteChildren: SettingsRouteChildren = {
-  SettingsInvoicesRoute: SettingsInvoicesRoute,
-  SettingsLicensesRoute: SettingsLicensesRoute,
-  SettingsProfileRoute: SettingsProfileRoute,
-  SettingsIndexRoute: SettingsIndexRoute,
+const ApplicationSettingsRouteChildren: ApplicationSettingsRouteChildren = {
+  ApplicationSettingsInvoicesRoute: ApplicationSettingsInvoicesRoute,
+  ApplicationSettingsLicensesRoute: ApplicationSettingsLicensesRoute,
+  ApplicationSettingsProfileRoute: ApplicationSettingsProfileRoute,
+  ApplicationSettingsIndexRoute: ApplicationSettingsIndexRoute,
 }
 
-const SettingsRouteWithChildren = SettingsRoute._addFileChildren(
-  SettingsRouteChildren,
+const ApplicationSettingsRouteWithChildren =
+  ApplicationSettingsRoute._addFileChildren(ApplicationSettingsRouteChildren)
+
+interface ApplicationRouteChildren {
+  ApplicationSplatRoute: typeof ApplicationSplatRoute
+  ApplicationInvoiceRoute: typeof ApplicationInvoiceRoute
+  ApplicationInvoicesRoute: typeof ApplicationInvoicesRouteWithChildren
+  ApplicationSettingsRoute: typeof ApplicationSettingsRouteWithChildren
+}
+
+const ApplicationRouteChildren: ApplicationRouteChildren = {
+  ApplicationSplatRoute: ApplicationSplatRoute,
+  ApplicationInvoiceRoute: ApplicationInvoiceRoute,
+  ApplicationInvoicesRoute: ApplicationInvoicesRouteWithChildren,
+  ApplicationSettingsRoute: ApplicationSettingsRouteWithChildren,
+}
+
+const ApplicationRouteWithChildren = ApplicationRoute._addFileChildren(
+  ApplicationRouteChildren,
 )
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ApplicationRoute: ApplicationRouteWithChildren,
   HealthzRoute: HealthzRoute,
-  InvoiceRoute: InvoiceRoute,
-  InvoicesRoute: InvoicesRouteWithChildren,
   LlmsDottxtRoute: LlmsDottxtRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
-  SettingsRoute: SettingsRouteWithChildren,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
 }
 export const routeTree = rootRouteImport

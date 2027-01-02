@@ -2,35 +2,32 @@ import { createBusinessProfileScenario } from '../scenarios/business-profile'
 import { DatabaseControls } from '../support/playwright/database'
 import { expect, test } from '../support/playwright/playwright'
 
-test('hydrates the application shell without bootstrap mismatches on entry and reload', async ({
-  appShell,
-  harness,
-  releaseNotes,
-  theme,
-}) => {
-  const errors = await harness.observePageErrors()
-  await harness.useSystemTheme('dark')
-  await harness.open('/de')
-  await releaseNotes.dismissReleaseNotes()
-  await appShell.expectApplicationShell()
-  await theme.expectResolvedTheme('dark')
-  expect(errors).toEqual([])
+for (const path of ['/de', '/de/einstellungen'])
+  test(`hydrates ${path} without bootstrap mismatches on entry and reload`, async ({
+    appShell,
+    harness,
+    theme,
+  }) => {
+    const errors = await harness.observePageErrors()
+    await harness.useSystemTheme('dark')
+    await harness.open(path)
+    await appShell.expectApplicationShell()
+    await theme.expectResolvedTheme('dark')
+    expect(errors).toEqual([])
 
-  await harness.reload()
-  await appShell.expectApplicationShell()
-  await theme.expectResolvedTheme('dark')
-  expect(errors).toEqual([])
-})
+    await harness.reload()
+    await appShell.expectApplicationShell()
+    await theme.expectResolvedTheme('dark')
+    expect(errors).toEqual([])
+  })
 
 test('fits compact navigation into a 320px fullscreen menu', async ({
   appShell,
   harness,
-  releaseNotes,
   layout,
 }) => {
   await harness.setViewport(320, 720)
   await harness.open('/settings')
-  await releaseNotes.acknowledgeReleaseNotes()
   await appShell.expectCompactHeader()
   await appShell.openMenu()
   await appShell.expectMenuContents()
@@ -53,12 +50,10 @@ test('fits compact navigation into a 320px fullscreen menu', async ({
 test('adapts the same open menu at 639, 640 and 1023px, then releases the desktop shell at 1024px', async ({
   appShell,
   harness,
-  releaseNotes,
   layout,
 }) => {
   await harness.setViewport(639, 600)
   await harness.open('/settings/profile')
-  await releaseNotes.acknowledgeReleaseNotes()
   await appShell.expectCompactHeader()
   await appShell.openMenu()
   for (const width of [639, 640, 1023]) {
@@ -91,12 +86,10 @@ test('adapts the same open menu at 639, 640 and 1023px, then releases the deskto
 test('navigates to the invoice list from the desktop header and the mobile menu', async ({
   appShell,
   harness,
-  releaseNotes,
   invoiceArchive,
 }) => {
   await harness.setViewport(1024, 800)
-  await harness.open('/de')
-  await releaseNotes.dismissReleaseNotes()
+  await harness.open('/de/einstellungen')
   await appShell.expectDesktopHeader()
   await appShell.navigateToInvoices()
   await invoiceArchive.expectArchivePage()
@@ -111,7 +104,6 @@ for (const width of [375, 768]) {
   test(`navigates and retains an Invoice Draft using the menu at ${width}px, including current destinations`, async ({
     appShell,
     harness,
-    releaseNotes,
     businessProfile,
     settings,
     invoice,
@@ -119,7 +111,6 @@ for (const width of [375, 768]) {
   }) => {
     await harness.setViewport(width, 800)
     await harness.open('/settings/profile')
-    await releaseNotes.acknowledgeReleaseNotes()
     await businessProfile.configureBusinessProfile(
       createBusinessProfileScenario(),
     )
@@ -163,14 +154,12 @@ for (const width of [375, 768]) {
   test(`keeps unsaved profile confirmation usable after menu navigation at ${width}px`, async ({
     appShell,
     harness,
-    releaseNotes,
     businessProfile,
     settings,
     invoice,
   }) => {
     await harness.setViewport(width, 800)
     await harness.open('/settings/profile')
-    await releaseNotes.acknowledgeReleaseNotes()
     const saved = createBusinessProfileScenario()
     await businessProfile.configureBusinessProfile(saved)
     for (const destination of ['invoice', 'settings'] as const) {
@@ -214,12 +203,10 @@ for (const width of [375, 768]) {
   test(`contains keyboard focus and unlocks scrolling after menu dismissal at ${width}px`, async ({
     appShell,
     harness,
-    releaseNotes,
     layout,
   }) => {
     await harness.setViewport(width, 400)
     await harness.open('/settings/profile')
-    await releaseNotes.acknowledgeReleaseNotes()
     await appShell.openMenuWithKeyboard()
     await appShell.expectMenuContents()
     await appShell.expectMenuFocusContained()
@@ -246,14 +233,12 @@ for (const width of [375, 768]) {
 test('cycles and persists appearance with the keyboard inside the open menu, synchronized with settings', async ({
   appShell,
   harness,
-  releaseNotes,
   settings,
   theme,
 }) => {
   await harness.setViewport(375, 800)
   await harness.useSystemTheme('dark')
   await harness.open('/settings')
-  await releaseNotes.acknowledgeReleaseNotes()
   await settings.expectAppearance('System')
   await appShell.openMenu()
   await theme.expectThemePreference('System')
@@ -288,13 +273,11 @@ test('cycles and persists appearance with the keyboard inside the open menu, syn
 test('wraps long saved Business names above menu navigation without crowding the closed header', async ({
   appShell,
   harness,
-  releaseNotes,
   businessProfile,
   layout,
 }) => {
   await harness.setViewport(320, 720)
   await harness.open('/settings/profile')
-  await releaseNotes.acknowledgeReleaseNotes()
   const profile = createBusinessProfileScenario({
     businessName:
       'Nordlicht Catering und Veranstaltungsservice für besondere Anlässe',
@@ -316,13 +299,11 @@ test('wraps long saved Business names above menu navigation without crowding the
 test('preserves truncated saved Business context and the original navigation on desktop', async ({
   appShell,
   harness,
-  releaseNotes,
   businessProfile,
   layout,
 }) => {
   await harness.setViewport(1024, 800)
   await harness.open('/settings/profile')
-  await releaseNotes.acknowledgeReleaseNotes()
   const profile = createBusinessProfileScenario({
     businessName:
       'Nordlicht Catering und Veranstaltungsservice für besondere Anlässe',
@@ -337,14 +318,12 @@ test('preserves truncated saved Business context and the original navigation on 
 test('synchronizes the saved Business name in an open menu when another tab saves a profile change', async ({
   appShell,
   harness,
-  releaseNotes,
   businessProfile,
   settings,
   robotsForPage,
 }) => {
   await harness.setViewport(375, 720)
   await harness.open('/settings/profile')
-  await releaseNotes.acknowledgeReleaseNotes()
   const profile = createBusinessProfileScenario()
   await businessProfile.configureBusinessProfile(profile)
   await settings.openGeneral()
@@ -364,13 +343,11 @@ test('synchronizes the saved Business name in an open menu when another tab save
 test('keeps close and bottom controls reachable with an unbroken Business name in short viewports', async ({
   appShell,
   harness,
-  releaseNotes,
   businessProfile,
   layout,
 }) => {
   await harness.setViewport(320, 240)
   await harness.open('/settings/profile')
-  await releaseNotes.acknowledgeReleaseNotes()
   const profile = createBusinessProfileScenario({
     businessName: 'Nordlicht'.repeat(7),
   })
@@ -398,27 +375,23 @@ test('keeps close and bottom controls reachable with an unbroken Business name i
   await appShell.expectMenuTriggerFocused()
 })
 
-test('opens first-time Business Profile setup from an explicit home action', async ({
-  appShell,
+test('leads a new user to the Invoice page, which points to Business Profile setup', async ({
   harness,
-  releaseNotes,
   landing,
+  invoice,
 }) => {
   await harness.open('/')
-  await releaseNotes.dismissReleaseNotes()
   await landing.expectIntroduction()
   await landing.startInvoice()
-  await appShell.expectProfilePage()
+  await invoice.expectProfileSetupPrompt()
 })
 
 test('shows the Regningen shell with its application typography and header border', async ({
   appShell,
   harness,
   layout,
-  releaseNotes,
 }) => {
-  await harness.open('/')
-  await releaseNotes.dismissReleaseNotes()
+  await harness.open('/settings')
 
   await appShell.expectApplicationShell()
   await appShell.expectSettingsEntry()
@@ -430,11 +403,9 @@ test('shows the Regningen shell with its application typography and header borde
 test('uses smooth scrolling unless reduced motion is requested', async ({
   appShell,
   harness,
-  releaseNotes,
 }) => {
   await harness.useReducedMotion('no-preference')
   await harness.open('/settings/profile')
-  await releaseNotes.dismissReleaseNotes()
   await appShell.expectSmoothScrollBehavior('smooth')
 
   await harness.useReducedMotion('reduce')
@@ -447,10 +418,8 @@ test('uses smooth scrolling unless reduced motion is requested', async ({
 test('standalone typography matches typeset-default at mobile and desktop widths', async ({
   harness,
   layout,
-  releaseNotes,
 }) => {
   await harness.open('/settings/profile')
-  await releaseNotes.dismissReleaseNotes()
   await harness.waitForFonts()
 
   for (const width of [375, 1024]) {
@@ -465,37 +434,32 @@ test('standalone typography matches typeset-default at mobile and desktop widths
 test('does not retain an alias for the removed Business Profile route', async ({
   appShell,
   harness,
-  releaseNotes,
 }) => {
   await harness.open('/de/business-profile')
-  await releaseNotes.dismissReleaseNotes()
   await appShell.expectUnknownRoute()
 })
 
-test('recovers from an unknown route to the stable introduction and explicit profile setup', async ({
+test('recovers from an unknown route to the Landing Page and on to the Invoice page', async ({
   appShell,
   harness,
-  releaseNotes,
   landing,
+  invoice,
 }) => {
   await harness.open('/de/not-a-route')
-  await releaseNotes.dismissReleaseNotes()
   await appShell.expectUnknownRoute()
   await appShell.returnToHomeFromUnknownRoute()
   await landing.expectIntroduction()
   await landing.startInvoice()
-  await appShell.expectProfilePage()
+  await invoice.expectProfileSetupPrompt()
 })
 
 test('shows another tab’s saved Business Profile after a tab closed in the middle of a write', async ({
   harness,
   appShell,
   robotsForPage,
-  releaseNotes,
   businessProfile,
 }) => {
   await harness.open('/settings/profile')
-  await releaseNotes.acknowledgeReleaseNotes()
   await businessProfile.configureBusinessProfile(
     createBusinessProfileScenario({ businessName: 'Erster Betrieb' }),
   )
@@ -524,10 +488,8 @@ test('asks an older tab to reload once a newer app version changed the database'
   page,
   appShell,
   businessProfile,
-  releaseNotes,
 }) => {
   await harness.open('/settings/profile')
-  await releaseNotes.acknowledgeReleaseNotes()
   await businessProfile.configureBusinessProfile(
     createBusinessProfileScenario({ businessName: 'Erster Betrieb' }),
   )

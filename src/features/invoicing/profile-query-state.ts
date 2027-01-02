@@ -55,18 +55,6 @@ export function createProfileQueryHooks(
           : ('unexpected' as const)
         : null,
       readiness: operations.readiness(data?.profile, query.isError),
-      async entryDestination() {
-        const result = await query.refetch()
-        const readiness = operations.readiness(
-          result.data?.profile,
-          result.isError,
-        )
-        return readiness.ready
-          ? ('/invoice' as const)
-          : readiness.reason === 'unavailable'
-            ? null
-            : ('/settings/profile' as const)
-      },
     }
   }
   /** A Business Profile Version referenced by an archived invoice; null when it no longer exists. */

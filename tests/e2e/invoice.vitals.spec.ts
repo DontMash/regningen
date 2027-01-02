@@ -11,18 +11,10 @@ test('populated Invoice editor retains its per-tab Invoice Draft', async ({
   await vitals.audit({
     path: '/de/rechnung',
     expectedNoindex: true,
+    expectedServiceWorker: true,
     budgets: budgets.invoice,
-    prepare: async ({
-      page,
-      releaseNotes,
-      settings,
-      businessProfile,
-      invoice,
-    }) => {
+    prepare: async ({ page, settings, businessProfile, invoice }) => {
       await page.goto('/de')
-      await releaseNotes.expectReleaseNotesDialog()
-      await releaseNotes.acknowledgeReleaseNotes()
-      await releaseNotes.expectReleaseNotesClosed()
       await page.goto('/de/einstellungen')
       await settings.selectAppearance('Hell')
       await settings.openProfile()
@@ -38,8 +30,7 @@ test('populated Invoice editor retains its per-tab Invoice Draft', async ({
       await invoice.enterInvoice(example.input)
       await invoice.expectSummaryTotals(example.expected.totals)
     },
-    verify: async ({ releaseNotes, invoice }) => {
-      await releaseNotes.expectReleaseNotesClosed()
+    verify: async ({ invoice }) => {
       await invoice.expectReady()
       await invoice.expectInvoiceNumber(example.input.number)
       await invoice.expectSubject(example.input.subject)

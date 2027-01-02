@@ -7,7 +7,10 @@ import { Toaster } from '@/components/ui/toast'
 import { AcknowledgmentPersistenceError } from './acknowledgment-persistence'
 import type { AcknowledgmentPersistence } from './acknowledgment-persistence'
 import { setLocale } from '@/paraglide/runtime'
-import { ReleaseNotesProvider } from './ReleaseNotesProvider'
+import {
+  ReleaseNotesProvider,
+  resetReleaseNotesLaunch,
+} from './ReleaseNotesProvider'
 
 vi.mock('@/lib/application-release', () => ({
   applicationVersion: '2.0.0',
@@ -23,6 +26,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  resetReleaseNotesLaunch()
   vi.unstubAllGlobals()
 })
 
@@ -48,7 +52,7 @@ it('uses the supplied acknowledgments and releases its subscription on unmount',
 it('closes automatic notes on supplied external acknowledgments and ignores updates after cleanup', async () => {
   let publish: (versions: string[]) => void = () => {}
   const session: AcknowledgmentPersistence = {
-    load: async () => [],
+    load: async () => ['1.0.0'],
     acknowledge: async () => {},
     subscribe: (listener) => {
       publish = listener
@@ -64,7 +68,7 @@ it('closes automatic notes on supplied external acknowledgments and ignores upda
   act(() => publish(['2.0.0']))
   expect(screen.queryByRole('dialog')).toBeNull()
   view.unmount()
-  act(() => publish([]))
+  act(() => publish(['1.0.0']))
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
@@ -74,7 +78,7 @@ it('suppresses a failed acknowledgment notification after its owner unmounts', a
     rejectWrite = reject
   })
   const session: AcknowledgmentPersistence = {
-    load: async () => [],
+    load: async () => ['1.0.0'],
     acknowledge: () => write,
     subscribe: () => {},
     dispose: () => {},
@@ -136,6 +140,6 @@ it('ignores a late initial read after cleanup', async () => {
     </ReleaseNotesProvider>,
   )
   view.unmount()
-  await act(async () => resolveRead([]))
+  await act(async () => resolveRead(['1.0.0']))
   expect(screen.queryByRole('dialog')).toBeNull()
 })

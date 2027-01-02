@@ -6,12 +6,14 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NotificationControl } from './PwaControls'
 import { PwaProvider, usePwa } from './PwaProvider'
+import { disposePwaUpdates } from './pwa-updates'
 import { setLocale } from '@/paraglide/runtime'
 import { disposeInvoiceDraftPersistence } from '@/features/invoicing/invoice-draft-store'
 import { profileEditingStore } from '@/features/invoicing/profile-editing'
 import { createProfileEditor } from '../../../tests/support/vitest/profile-editor'
 import {
   getPwaRegistration,
+  getPwaRegistrationCalls,
   getPwaUpdateServiceWorkerCalls,
   resetPwaRegisterMock,
   setPwaUpdateServiceWorkerError,
@@ -103,6 +105,7 @@ beforeEach(() => {
 afterEach(async () => {
   cleanup()
   await disposeInvoiceDraftPersistence()
+  disposePwaUpdates()
   resetPwaRegisterMock()
   profileEditor?.dispose()
   profileEditor = undefined
@@ -267,6 +270,43 @@ describe('application PWA controls', () => {
       ),
     ).toBeVisible()
     expect(getPwaUpdateServiceWorkerCalls()).toBe(1)
+  })
+
+  it('registers once and keeps a waiting update across a visit to the Landing Page', async () => {
+    const user = userEvent.setup()
+    const view = renderPwa()
+    await screen.findByText('offline:false')
+    triggerPwaOfflineReady()
+    triggerPwaUpdateAvailable()
+    await user.click(await screen.findByRole('button', { name: 'Später' }))
+
+    view.unmount()
+    renderPwa()
+
+    expect(getPwaRegistrationCalls()).toBe(1)
+    expect(screen.getByText('offline:true')).toBeVisible()
+    expect(screen.getByText('update:true')).toBeVisible()
+    expect(
+      screen.queryByRole('dialog', { name: 'Aktualisierung verfügbar' }),
+    ).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Update verfügbar' }))
+    await user.click(
+      await screen.findByRole('button', { name: 'Update jetzt' }),
+    )
+    expect(getPwaUpdateServiceWorkerCalls()).toBe(1)
+  })
+
+  it('offers an update found while the tab showed the Landing Page', async () => {
+    const view = renderPwa()
+    await screen.findByText('offline:false')
+    view.unmount()
+
+    triggerPwaUpdateAvailable()
+    renderPwa()
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Aktualisierung verfügbar' }),
+    ).toBeVisible()
   })
 
   it('requests optional notification permission only after explicit intent and keeps PDF reporting best effort', async () => {

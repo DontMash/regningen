@@ -20,7 +20,6 @@ import { SecurityDiagnostics } from '../support/playwright/security'
 import { RequestObserver } from '../support/playwright/requests'
 import {
   landingVisibilityExample,
-  landingVisibilityExamples,
   applicationVisibilityExamples,
 } from '../scenarios/visibility'
 
@@ -53,14 +52,12 @@ test('generated production workers prepare offline routes and prompt for same-ve
     invoice: invoiceA,
     pwa: pwaA,
     settings: settingsA,
-    releaseNotes: releaseNotesA,
   } = robotsA
   const {
     appShell: shellB,
     businessProfile: profileB,
     invoice: invoiceB,
     pwa: pwaB,
-    releaseNotes: releaseNotesB,
   } = robotsB
 
   try {
@@ -71,7 +68,6 @@ test('generated production workers prepare offline routes and prompt for same-ve
 
     // Start on a public document without entering either Settings route.
     await pageA.goto(`${deployment.baseUrl}/de/rechnung`)
-    await pwaA.acknowledgeRunningReleaseNotes()
     await shellA.expectApplicationShell()
     await pwaA.expectOfflineReady()
     expect(
@@ -94,22 +90,16 @@ test('generated production workers prepare offline routes and prompt for same-ve
     )
     expect(offlineManifest.status).toBe(200)
     expect(JSON.parse(offlineManifest.body)).toEqual(manifest)
-    // The public landing document was not visited online in this browser.
-    await pageA.goto(`${deployment.baseUrl}/de`)
-    await landingA.expectIntroduction()
-    await expectActiveMetadata(
-      pageA,
-      landingTitle,
-      `${deployment.baseUrl}/de`,
-      true,
+    // Without a connection, the Landing Page's address leads to the Invoice page.
+    await pageA.goto(`${deployment.baseUrl}/de?source=offline`)
+    await invoiceA.expectProfileSetupPrompt()
+    await expect(pageA).toHaveURL(
+      `${deployment.baseUrl}/de/rechnung?source=offline`,
     )
-    await pageA.reload()
-    await landingA.expectIntroduction()
     await expectActiveMetadata(
       pageA,
-      landingTitle,
-      `${deployment.baseUrl}/de`,
-      true,
+      'Rechnung schreiben – regningen',
+      `${deployment.baseUrl}/de/rechnung`,
     )
     // Client navigation must retain the server-resolved policy without a network.
     await shellA.navigateToSettings()
@@ -197,8 +187,8 @@ test('generated production workers prepare offline routes and prompt for same-ve
     await pwaA.expectNotificationsEnabled()
     await pwaBrowser.createUnrelatedOriginCache(pageA)
 
-    await pageA.goto(`${deployment.baseUrl}/de`)
-    await shellA.expectApplicationShell()
+    // The link in the footer still works: its code belongs to this version.
+    await landingA.returnHome()
     await landingA.expectIntroduction()
     await expectActiveMetadata(
       pageA,
@@ -206,7 +196,7 @@ test('generated production workers prepare offline routes and prompt for same-ve
       `${deployment.baseUrl}/de`,
       true,
     )
-    await shellA.navigateToInvoice()
+    await landingA.startInvoice()
     await invoiceA.expectReady()
     await expectActiveMetadata(
       pageA,
@@ -276,6 +266,22 @@ test('generated production workers prepare offline routes and prompt for same-ve
     await pwaA.expectUpdateDiscoverable()
     await pwaA.expectUpdateClosed()
     await pwaA.expectRunningVersion(releaseA)
+    // A visitor gets the current Landing Page, whatever version is installed.
+    const visitorPage = await pwaBrowser.openPage(`${deployment.baseUrl}/de`)
+    await robotsForPage(visitorPage).landing.expectIntroduction()
+    await expectActiveMetadata(
+      visitorPage,
+      updatedLandingTitle,
+      `${deployment.baseUrl}/de`,
+      true,
+    )
+    expect(inspectHtml(await visitorPage.content()).mainText).toContain(
+      'Release B landing document fixture',
+    )
+    // Entering from there must not start a version nobody accepted.
+    await robotsForPage(visitorPage).landing.startInvoice()
+    await robotsForPage(visitorPage).pwa.expectRunningVersion(releaseA)
+    await pwaBrowser.closePage(visitorPage)
     await expect(pageA).toHaveURL(
       `${deployment.baseUrl}/de/einstellungen/profil`,
     )
@@ -326,6 +332,7 @@ test('generated production workers prepare offline routes and prompt for same-ve
     expect(inspectHtml(await pageA.content()).mainText).toContain(
       'Release B landing document fixture',
     )
+    await landingA.startInvoice()
     await shellA.navigateToSettings()
     await pwaA.expectNotificationsEnabled()
     await shellA.navigateToInvoice()
@@ -366,7 +373,7 @@ test('generated production workers prepare offline routes and prompt for same-ve
     expect(workerA).not.toBe(workerB)
 
     await pwaBrowser.setOffline(true)
-    await pageA.goto(`${deployment.baseUrl}/de`)
+    await landingA.returnHome()
     await landingA.expectIntroduction()
     await expectActiveMetadata(
       pageA,
@@ -378,16 +385,6 @@ test('generated production workers prepare offline routes and prompt for same-ve
       'Release B landing document fixture',
     )
     await pageA.reload()
-    await expectActiveMetadata(
-      pageA,
-      updatedLandingTitle,
-      `${deployment.baseUrl}/de`,
-      true,
-    )
-    expect(inspectHtml(await pageA.content()).mainText).toContain(
-      'Release B landing document fixture',
-    )
-    await shellA.navigateToInvoice()
     await invoiceA.expectReady()
     await expectActiveMetadata(
       pageA,
@@ -415,10 +412,6 @@ test('generated production workers prepare offline routes and prompt for same-ve
       await shellA.navigateToSettings()
       await settingsA.requestReset()
       await settingsA.confirmReset()
-      await releaseNotesA.expectReleaseNotesDialog()
-      await releaseNotesB.expectReleaseNotesDialog()
-      await releaseNotesA.acknowledgeReleaseNotes()
-      await releaseNotesB.expectReleaseNotesClosed()
       await shellA.expectProfilePage()
       await profileA.expectFieldValue('businessName', '')
       await pageA.reload()
@@ -469,7 +462,15 @@ test('a configuration-only rebuild refreshes offline visibility through the exis
   })
   const controls = await PwaBrowserControls.create(browser)
   const page = await controls.openPage()
-  const { landing, pwa } = robotsForPage(page)
+  const { invoice, pwa } = robotsForPage(page)
+  const expectPreparedFor = async (origin: string) => {
+    await invoice.expectProfileSetupPrompt()
+    await expectActiveMetadata(
+      page,
+      'Rechnung schreiben – regningen',
+      `${origin}/de/rechnung`,
+    )
+  }
   try {
     expect(deployment.version('a')).toBe(deployment.version('b'))
     // The fixture changes configuration only, not client source or content.
@@ -477,17 +478,13 @@ test('a configuration-only rebuild refreshes offline visibility through the exis
       await readdir(deployment.artifactPath('b', 'public/assets')),
     ).toEqual(await readdir(deployment.artifactPath('a', 'public/assets')))
     await deployment.deploy('a')
-    await page.goto(`${deployment.baseUrl}/de`)
-    await pwa.acknowledgeRunningReleaseNotes()
+    await page.goto(`${deployment.baseUrl}/de/rechnung`)
     await pwa.expectOfflineReady()
-    const heldPage = await controls.openPage(`${deployment.baseUrl}/de`)
-    await robotsForPage(heldPage).landing.expectIntroduction()
-    await expectActiveMetadata(
-      page,
-      landingTitle,
-      `${deployment.baseUrl}/de`,
-      true,
+    const heldPage = await controls.openPage(
+      `${deployment.baseUrl}/de/rechnung`,
     )
+    await robotsForPage(heldPage).invoice.expectProfileSetupPrompt()
+    await expectPreparedFor(deployment.baseUrl)
 
     await deployment.deploy('b', { ORIGIN: updatedOrigin })
     await controls.requestWorkerUpdate(page)
@@ -496,26 +493,22 @@ test('a configuration-only rebuild refreshes offline visibility through the exis
     await pwa.expectUpdateDiscoverable()
     await controls.setOffline(true)
     await page.reload()
-    await landing.expectIntroduction()
-    await expectActiveMetadata(
-      page,
-      landingTitle,
-      `${deployment.baseUrl}/de`,
-      true,
-    )
+    await pwa.expectUpdateAvailable()
+    await pwa.postponeUpdate()
+    await expectPreparedFor(deployment.baseUrl)
 
     await controls.setOffline(false)
     const reloaded = page.waitForEvent('framenavigated', {
       predicate: (frame) => frame === page.mainFrame(),
       timeout: 15_000,
     })
+    await pwa.reopenUpdate()
     await pwa.applyUpdate()
     await reloaded
-    await landing.expectIntroduction()
+    await invoice.expectProfileSetupPrompt()
     await controls.setOffline(true)
     await page.reload()
-    await landing.expectIntroduction()
-    await expectActiveMetadata(page, landingTitle, `${updatedOrigin}/de`, false)
+    await expectPreparedFor(updatedOrigin)
   } finally {
     await controls.dispose()
     await deployment.dispose()
@@ -545,7 +538,6 @@ test('unvisited license pages and accompanying notices stay available offline th
     // Prepare elsewhere so neither license page nor the text resource has
     // already been cached through an incidental online visit.
     await page.goto(`${deployment.baseUrl}/de/rechnung`)
-    await pwa.acknowledgeRunningReleaseNotes()
     await pwa.expectOfflineReady()
     expect(
       requests
@@ -732,14 +724,12 @@ test('one prepared worker opens both languages offline and exports a real Englis
     invoice,
     appShell,
     settings,
-    landing,
     invoiceArchive,
   } = robotsForPage(page)
   const requests = new RequestObserver(page).observeRequests()
   try {
     await deployment.deploy('a')
     await page.goto(`${deployment.baseUrl}/de/rechnung`)
-    await pwa.acknowledgeRunningReleaseNotes()
     await pwa.expectOfflineReady()
     const manifest = await readManifest(deployment.baseUrl)
     await expectGeneratedWorker(deployment.baseUrl, deployment, 'a')
@@ -747,12 +737,10 @@ test('one prepared worker opens both languages offline and exports a real Englis
     // These documents have not been visited online. Preparation, not
     // incidental navigation caching, must make direct entry and reload work.
     for (const [path, locale] of [
-      ['/de', 'de'],
       ['/de/einstellungen', 'de'],
       ['/de/einstellungen/profil', 'de'],
       ['/de/einstellungen/rechnungen', 'de'],
       ['/de/rechnungen', 'de'],
-      ['/en', 'en'],
       ['/en/invoice', 'en'],
       ['/en/invoices', 'en'],
       ['/en/settings', 'en'],
@@ -765,10 +753,9 @@ test('one prepared worker opens both languages offline and exports a real Englis
       await language.expectInterfaceLanguage(locale)
       const document = inspectHtml(await page.content())
       expect(document.canonicals).toEqual([`${deployment.baseUrl}${path}`])
-      const expected = [
-        ...landingVisibilityExamples,
-        ...applicationVisibilityExamples,
-      ].find((entry) => entry.path === path) ?? {
+      const expected = applicationVisibilityExamples.find(
+        (entry) => entry.path === path,
+      ) ?? {
         title: 'regningen',
         description:
           locale === 'de'
@@ -777,11 +764,7 @@ test('one prepared worker opens both languages offline and exports a real Englis
       }
       expect(document.title).toBe(expected.title)
       expect(document.metas.description).toEqual([expected.description])
-      expect(document.metas.robots).toEqual([
-        path === '/de' || path === '/en' ? 'index, follow' : 'noindex, follow',
-      ])
-      if (path === '/de' || path === '/en')
-        await landing.expectIntroduction({ locale })
+      expect(document.metas.robots).toEqual(['noindex, follow'])
       if (path === '/en/invoice') await invoice.expectProfileSetupPrompt('en')
       if (path.endsWith('/profile'))
         await businessProfile.expectEditorReady('en')
@@ -874,20 +857,65 @@ test('one prepared worker opens both languages offline and exports a real Englis
       expect(localizedManifest.status).toBe(200)
       expect(JSON.parse(localizedManifest.body)).toMatchObject({
         id: '/',
-        start_url: '/',
+        start_url: '/invoice',
         scope: '/',
         lang: locale,
         icons: manifest.icons,
       })
     }
-    // Installed/unprefixed launch must honor the remembered English UI offline.
-    await page.goto(deployment.baseUrl)
-    await language.expectInterfaceLanguage('en')
-    await expect(page).toHaveURL(`${deployment.baseUrl}/en`)
-    await page.reload()
-    await landing.expectIntroduction({ locale: 'en' })
     for (const request of requests.snapshot())
       expect(new URL(request.url).origin).toBe(deployment.baseUrl)
+  } finally {
+    await controls.dispose()
+    await deployment.dispose()
+  }
+})
+
+test('opens the installed app on the Invoice page and a browser tab on the Landing Page, in the last-used language', async ({
+  browser,
+  robotsForPage,
+}) => {
+  test.setTimeout(240_000)
+  const deployment = await PwaDeployment.create({ updates: false })
+  const controls = await PwaBrowserControls.create(browser)
+  const capabilities = new PwaBrowserCapabilities(controls.context)
+  const diagnostics = new SecurityDiagnostics()
+  await diagnostics.observe(controls.context)
+  const tab = await controls.openPage()
+  const installed = await controls.openPage()
+  await capabilities.emulateInstalledApp(installed)
+  const { landing, invoice, pwa, language } = robotsForPage(tab)
+  const startPath = '/invoice'
+  const expectInvoicePage = async (page: Page, suffix = '') => {
+    await robotsForPage(page).invoice.expectProfileSetupPrompt('en')
+    await expect(page).toHaveURL(`${deployment.baseUrl}/en/invoice${suffix}`)
+  }
+  try {
+    await deployment.deploy('a')
+    await tab.goto(`${deployment.baseUrl}/de/rechnung`)
+    await pwa.expectOfflineReady()
+    await language.changeInterfaceLanguage('en')
+    await invoice.expectProfileSetupPrompt('en')
+
+    await tab.goto(`${deployment.baseUrl}/?source=tab`)
+    await landing.expectLanguage('en')
+    await expect(tab).toHaveURL(`${deployment.baseUrl}/en?source=tab`)
+    for (const offline of [false, true]) {
+      await controls.setOffline(offline)
+      await tab.goto(`${deployment.baseUrl}${startPath}?source=tab#details`)
+      await expectInvoicePage(tab, '?source=tab#details')
+      // Older installations still start at the root address.
+      for (const path of ['/', startPath]) {
+        await installed.goto(`${deployment.baseUrl}${path}?source=app#details`)
+        await expectInvoicePage(installed, '?source=app#details')
+      }
+    }
+
+    await tab.goto(`${deployment.baseUrl}/?source=tab`)
+    await expectInvoicePage(tab, '?source=tab')
+    await tab.goto(`${deployment.baseUrl}/en`)
+    await expectInvoicePage(tab)
+    expect(diagnostics.violations).toEqual([])
   } finally {
     await controls.dispose()
     await deployment.dispose()
@@ -912,7 +940,9 @@ async function expectGeneratedWorker(
   deployment: PwaDeployment,
   release: 'a' | 'b',
 ) {
-  const response = await fetch(`${baseUrl}/sw.js`)
+  // Uncompressed, so that the announced length can be compared with the file.
+  const headers = { 'accept-encoding': 'identity' }
+  const response = await fetch(`${baseUrl}/sw.js`, { headers })
   expect(response.ok).toBe(true)
   expect(response.headers.get('cache-control')).toBe(
     'no-cache, no-store, must-revalidate',
@@ -925,7 +955,7 @@ async function expectGeneratedWorker(
   const etag = response.headers.get('etag')
   if (!etag) throw new Error('Worker response has no ETag.')
   const unchanged = await fetch(`${baseUrl}/sw.js`, {
-    headers: { 'If-None-Match': etag },
+    headers: { ...headers, 'If-None-Match': etag },
   })
   expect(unchanged.status).toBe(304)
   const artifact = await readFile(
@@ -941,7 +971,9 @@ async function expectGeneratedWorker(
     .filter((href): href is string => Boolean(href))
   expect(stylesheets.length).toBeGreaterThan(0)
   for (const stylesheet of stylesheets) {
-    const styleResponse = await fetch(new URL(stylesheet, baseUrl))
+    const styleResponse = await fetch(new URL(stylesheet, baseUrl), {
+      headers,
+    })
     expect(styleResponse.ok, `stylesheet was not served: ${stylesheet}`).toBe(
       true,
     )
@@ -968,7 +1000,7 @@ async function expectManifestAssets(
 ) {
   expect(manifest.name).toBe('regningen')
   expect(manifest.lang).toBe('de')
-  expect(manifest.start_url).toBe('/')
+  expect(manifest.start_url).toBe('/invoice')
   expect(manifest.scope).toBe('/')
   expect(manifest.icons.some((icon) => icon.purpose === 'maskable')).toBe(true)
   expect(manifest.icons.some((icon) => icon.sizes === '192x192')).toBe(true)

@@ -14,26 +14,57 @@ test.beforeAll(async () => {
 test.beforeEach(async () => deployment.deploy('a'))
 test.afterAll(async () => deployment.dispose())
 
-test('keeps home stable until a keyboard action opens actual first-time profile setup', async ({
+test('keeps the Landing Page stable until a keyboard action opens the Invoice page', async ({
   harness,
-  releaseNotes,
   landing,
-  appShell,
+  invoice,
 }) => {
   await harness.open(`${deployment.baseUrl}/`)
-  await releaseNotes.dismissReleaseNotes()
   await landing.expectIntroduction()
   await landing.startInvoiceWithKeyboard()
-  await appShell.expectProfilePage()
+  await invoice.expectProfileSetupPrompt()
   await landing.expectVisibility(
-    'Unternehmensprofil – regningen',
-    `${deployment.baseUrl}/de/einstellungen/profil`,
+    'Rechnung schreiben – regningen',
+    `${deployment.baseUrl}/de/rechnung`,
   )
+})
+
+test('stays free of Application code and data until the visitor enters', async ({
+  harness,
+  landing,
+  invoice,
+  pwa,
+  requests,
+}) => {
+  const nothing = { databases: [], offlineCaches: [], serviceWorkers: 0 }
+  const applicationCode = requests.observeApplicationCode()
+  await harness.open(`${deployment.baseUrl}/de`)
+  await landing.expectIntroduction()
+  expect(await applicationCode.loaded()).toEqual([])
+  await landing.expectUndisturbed()
+  expect(await harness.storedByApplication()).toEqual(nothing)
+
+  // Pointing at the link may load code, but must not start anything.
+  await landing.pointAtStartInvoice()
+  await expect.poll(() => applicationCode.loaded()).toContain('changelog')
+  expect(await harness.storedByApplication()).toEqual(nothing)
+
+  await landing.startInvoice()
+  await invoice.expectProfileSetupPrompt()
+  await pwa.expectOfflineReady()
+  expect(await applicationCode.loaded()).toEqual([
+    'PDF library',
+    'SQLite engine',
+    'changelog',
+  ])
+  const stored = await harness.storedByApplication()
+  expect(stored.databases).not.toEqual([])
+  expect(stored.offlineCaches).not.toEqual([])
+  expect(stored.serviceWorkers).toBe(1)
 })
 
 test('uses the saved profile only after explicit entry and clears stale head information across application navigation', async ({
   harness,
-  releaseNotes,
   landing,
   appShell,
   businessProfile,
@@ -43,7 +74,6 @@ test('uses the saved profile only after explicit entry and clears stale head inf
 }) => {
   const observation = requests.observeRequests()
   await harness.open(`${deployment.baseUrl}/settings/profile`)
-  await releaseNotes.dismissReleaseNotes()
   const profile = createBusinessProfileScenario({
     businessName: 'Privatbetrieb Nichtveröffentlichen',
     ownerName: 'Geheime Inhaberin',
@@ -106,44 +136,47 @@ test('uses the saved profile only after explicit entry and clears stale head inf
   }
 })
 
-test('returns to profile setup after incomplete working details are discarded instead of pretending they were saved', async ({
+test('asks before unsaved profile changes are left for the Landing Page and discards them instead of pretending they were saved', async ({
   harness,
-  releaseNotes,
   landing,
   businessProfile,
   appShell,
+  invoice,
 }) => {
   await harness.open(`${deployment.baseUrl}/settings/profile`)
-  await releaseNotes.dismissReleaseNotes()
   await businessProfile.enterDetails({
     businessName: 'Unvollständiger Beispielbetrieb',
   })
   await landing.returnHome()
   await businessProfile.expectUnsavedChangesWarning()
+  await businessProfile.keepUnsavedChanges()
+  await appShell.expectProfilePage()
+  await landing.returnHome()
+  await businessProfile.expectUnsavedChangesWarning()
   await businessProfile.discardUnsavedChanges()
   await landing.expectIntroduction()
   await landing.startInvoice('final')
-  await appShell.expectProfilePage()
+  await invoice.expectProfileSetupPrompt()
+  await appShell.navigateToBusinessProfile()
   await businessProfile.expectFieldValue('businessName', '')
 })
 
-test('keeps the public explanation readable when profile storage is unavailable', async ({
+test('keeps the Landing Page untouched by unavailable storage, which the Application reports', async ({
   harness,
-  releaseNotes,
   landing,
+  invoice,
   storageFaults,
 }) => {
   await storageFaults.preventProfileReads()
   await harness.open(`${deployment.baseUrl}/`)
-  await releaseNotes.dismissReleaseNotes()
   await landing.expectIntroduction()
+  await landing.expectUndisturbed()
   await landing.startInvoice()
-  await landing.expectEntryError()
+  await invoice.expectProfileUnavailable()
 })
 
 test('keeps the introduction readable in light and dark narrow layouts and honors reduced motion', async ({
   harness,
-  releaseNotes,
   landing,
   layout,
   theme,
@@ -152,11 +185,11 @@ test('keeps the introduction readable in light and dark narrow layouts and honor
   await harness.setViewport(320, 720)
   await harness.useReducedMotion('reduce')
   await harness.open(`${deployment.baseUrl}/`)
-  await releaseNotes.dismissReleaseNotes()
   for (const appearance of ['light', 'dark'] as const) {
     await harness.useSystemTheme(appearance)
     await theme.expectResolvedTheme(appearance)
     await landing.expectIntroduction()
+    await landing.expectCompactHeader()
     expect(await layout.documentOverflows()).toBe(false)
   }
   await appShell.expectSmoothScrollBehavior('auto')
@@ -164,23 +197,21 @@ test('keeps the introduction readable in light and dark narrow layouts and honor
 
 test('retains a foreign deployment’s exclusion policy through hydration and client navigation', async ({
   harness,
-  releaseNotes,
   landing,
-  appShell,
+  invoice,
 }) => {
   await deployment.deploy('a', { ORIGIN: 'https://regningen.soren.codes' })
   await harness.open(`${deployment.baseUrl}/`)
-  await releaseNotes.dismissReleaseNotes()
   await landing.expectIntroduction()
   await landing.expectVisibility(
     'regningen – Rechnungen erstellen und als PDF herunterladen',
     'https://regningen.soren.codes/de',
   )
   await landing.startInvoice()
-  await appShell.expectProfilePage()
+  await invoice.expectProfileSetupPrompt()
   await landing.expectVisibility(
-    'Unternehmensprofil – regningen',
-    'https://regningen.soren.codes/de/einstellungen/profil',
+    'Rechnung schreiben – regningen',
+    'https://regningen.soren.codes/de/rechnung',
   )
   await landing.returnHome()
   await landing.expectVisibility(

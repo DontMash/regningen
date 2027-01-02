@@ -20,20 +20,7 @@ export interface DatabaseWorker {
 
 const tab = crypto.randomUUID()
 
-/** The landing page shows only the business name from the database, so it can wait. */
-async function landingPageLoaded() {
-  if (
-    !/^\/(de|en)?\/?$/.test(window.location.pathname) ||
-    document.readyState === 'complete'
-  )
-    return
-  await new Promise((resolve) =>
-    window.addEventListener('load', resolve, { once: true }),
-  )
-}
-
 export async function startDatabaseWorker(): Promise<DatabaseWorker> {
-  await landingPageLoaded()
   const worker = new Worker(new URL('./database.worker.ts', import.meta.url), {
     type: 'module',
     name: tab,

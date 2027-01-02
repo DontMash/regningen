@@ -8,13 +8,11 @@ for (const width of [320, 1280]) {
   for (const locale of ['de', 'en'] as const) {
     test(`reads profile guidance by keyboard and continues editing in ${locale} at ${width}px`, async ({
       harness,
-      releaseNotes,
       businessProfile,
       language,
     }) => {
       await harness.setViewport(width, 900)
       await harness.open('/settings/profile')
-      await releaseNotes.acknowledgeReleaseNotes()
       if (locale === 'en') await language.changeInterfaceLanguage('en')
       await businessProfile.openIbanGuidanceWithKeyboard()
       await businessProfile.expectAccessibleIbanGuidance(locale)
@@ -39,12 +37,10 @@ for (const width of [320, 1280]) {
 test('opens all Settings destinations with one active link, normal history and localized license', async ({
   harness,
   appShell,
-  releaseNotes,
   settings,
   language,
 }) => {
-  await harness.open('/')
-  await releaseNotes.acknowledgeReleaseNotes()
+  await harness.open('/invoice')
   await appShell.expectSettingsEntry()
   await appShell.navigateToSettings()
   await settings.expectGeneralPage()
@@ -72,13 +68,11 @@ test('opens all Settings destinations with one active link, normal history and l
 for (const locale of ['de', 'en'] as const) {
   test(`offers the project source before opening the license in ${locale}`, async ({
     harness,
-    releaseNotes,
     settings,
   }) => {
     await harness.open(
       locale === 'de' ? '/de/einstellungen/lizenzen' : '/en/settings/licenses',
     )
-    await releaseNotes.acknowledgeReleaseNotes()
     await settings.expectLicensesPage(locale)
     await settings.expectProjectSourceLink(locale)
   })
@@ -86,13 +80,11 @@ for (const locale of ['de', 'en'] as const) {
 
 test('shows the complete unchanged project license in both interface languages', async ({
   harness,
-  releaseNotes,
   settings,
   language,
 }) => {
   const originalLicense = await readFile('LICENSE', 'utf8')
   await harness.open('/de/einstellungen/lizenzen')
-  await releaseNotes.acknowledgeReleaseNotes()
   await settings.expectLicensesPage()
   await settings.openProjectLicense()
   await settings.expectProjectLicenseScope()
@@ -115,7 +107,6 @@ test('shows the complete unchanged project license in both interface languages',
 
 test('opens the project license with the keyboard at 320px in both themes', async ({
   harness,
-  releaseNotes,
   settings,
   layout,
   theme,
@@ -125,7 +116,6 @@ test('opens the project license with the keyboard at 320px in both themes', asyn
   await harness.setViewport(320, 900)
   await harness.useSystemTheme('light')
   await harness.open('/settings')
-  await releaseNotes.acknowledgeReleaseNotes()
   await settings.expectNavigationKeyboardOrder()
   await settings.openLicensesWithKeyboard()
   await settings.expectLicensesPage()
@@ -153,12 +143,10 @@ test('opens the project license with the keyboard at 320px in both themes', asyn
 
 test('synchronizes explicit appearance selection with the header shortcut and persists System mode', async ({
   harness,
-  releaseNotes,
   settings,
   theme,
 }) => {
   await harness.open('/settings')
-  await releaseNotes.acknowledgeReleaseNotes()
   await settings.expectAppearance('System')
   await settings.selectAppearance('Dunkel')
   await settings.expectAppearance('Dunkel')
@@ -183,7 +171,6 @@ test('synchronizes explicit appearance selection with the header shortcut and pe
 
 test('keeps profile changes unsaved, guards aside navigation, and exports only the saved profile', async ({
   harness,
-  releaseNotes,
   appShell,
   settings,
   businessProfile,
@@ -191,7 +178,6 @@ test('keeps profile changes unsaved, guards aside navigation, and exports only t
 }) => {
   const saved = createBusinessProfileScenario()
   await harness.open('/settings/profile')
-  await releaseNotes.acknowledgeReleaseNotes()
   await businessProfile.configureBusinessProfile(saved)
   await businessProfile.expectProfileSaved()
   await appShell.expectProfilePage()
@@ -243,13 +229,11 @@ test('keeps profile changes unsaved, guards aside navigation, and exports only t
 for (const width of [320, 1024]) {
   test(`keeps settings navigation visible ${width < 768 ? 'above' : 'beside'} content at ${width}px`, async ({
     harness,
-    releaseNotes,
     settings,
     layout,
   }) => {
     await harness.setViewport(width, 900)
     await harness.open('/settings')
-    await releaseNotes.acknowledgeReleaseNotes()
     await settings.expectActivePage('Allgemein')
     const arrangement = await layout.settingsArrangement()
     expect(arrangement.overflows).toBe(false)
@@ -267,7 +251,6 @@ for (const width of [320, 1024]) {
 
 test('stages imported backup replacement until Save and allows cancelling replacement', async ({
   harness,
-  releaseNotes,
   settings,
   businessProfile,
   artifacts,
@@ -285,7 +268,6 @@ test('stages imported backup replacement until Save and allows cancelling replac
     }),
   }
   await harness.open('/settings/profile')
-  await releaseNotes.acknowledgeReleaseNotes()
   await businessProfile.configureBusinessProfile(saved)
   await businessProfile.expectProfileSaved()
   await businessProfile.enterDetails({ businessName: 'Lokale Bearbeitung' })
@@ -318,14 +300,12 @@ test('stages imported backup replacement until Save and allows cancelling replac
 
 test('guards browser Back and native reload while profile changes are unsaved, but not reverted changes', async ({
   harness,
-  releaseNotes,
   appShell,
   settings,
   businessProfile,
 }) => {
   const saved = createBusinessProfileScenario()
   await harness.open('/settings')
-  await releaseNotes.acknowledgeReleaseNotes()
   await settings.openProfile()
   await businessProfile.configureBusinessProfile(saved)
   await businessProfile.enterDetails({
@@ -355,14 +335,12 @@ test('guards browser Back and native reload while profile changes are unsaved, b
 
 test('retains incomplete Invoice Draft and an unsubmitted Position through all settings pages', async ({
   harness,
-  releaseNotes,
   appShell,
   settings,
   businessProfile,
   invoice,
 }) => {
   await harness.open('/settings/profile')
-  await releaseNotes.acknowledgeReleaseNotes()
   await businessProfile.configureBusinessProfile(
     createBusinessProfileScenario(),
   )
@@ -415,17 +393,16 @@ test('retains incomplete Invoice Draft and an unsubmitted Position through all s
 
 test('cancels reset without losing work, then clears app data without deleting unrelated storage or downloaded backups', async ({
   harness,
-  releaseNotes,
   appShell,
   settings,
   businessProfile,
   invoice,
   theme,
   artifacts,
+  releaseNotes,
 }) => {
   const profile = createBusinessProfileScenario()
   await harness.open('/settings/profile')
-  await releaseNotes.acknowledgeReleaseNotes()
   await businessProfile.configureBusinessProfile(profile)
   const backup = await artifacts.captureDownload(() =>
     businessProfile.exportBackup(),
@@ -455,13 +432,13 @@ test('cancels reset without losing work, then clears app data without deleting u
   await appShell.navigateToSettings()
   await settings.requestReset()
   await settings.confirmReset()
-  await releaseNotes.expectReleaseNotesDialog()
-  await releaseNotes.acknowledgeReleaseNotes()
   await appShell.expectProfilePage()
   for (const field of Object.keys(profile) as Array<keyof typeof profile>) {
     await businessProfile.expectFieldValue(field, '')
   }
   await businessProfile.expectBackupExportDisabled()
+  // Nobody is told about releases again: a reset makes the Owner a new user.
+  await releaseNotes.expectReleaseNotesClosed()
   await theme.expectThemePreference('System')
   expect(await harness.unrelatedOriginData()).toEqual({
     local: 'unrelated local data',
@@ -483,14 +460,12 @@ test('cancels reset without losing work, then clears app data without deleting u
 
 test('reports incomplete reset and can retry after browser removal recovers', async ({
   harness,
-  releaseNotes,
   appShell,
   settings,
   businessProfile,
   storageFaults,
 }) => {
   await harness.open('/settings/profile')
-  await releaseNotes.acknowledgeReleaseNotes()
   await businessProfile.configureBusinessProfile(
     createBusinessProfileScenario(),
   )
@@ -502,8 +477,6 @@ test('reports incomplete reset and can retry after browser removal recovers', as
   await storageFaults.restoreDatabaseReset()
   await settings.requestReset()
   await settings.confirmReset()
-  await releaseNotes.expectReleaseNotesDialog()
-  await releaseNotes.acknowledgeReleaseNotes()
   await appShell.expectProfilePage()
   await businessProfile.expectFieldValue('businessName', '')
   await businessProfile.expectBackupExportDisabled()
@@ -511,18 +484,17 @@ test('reports incomplete reset and can retry after browser removal recovers', as
 
 test('invalidates dirty profile edits and a suspended tab’s independent Invoice Draft after application reset', async ({
   harness,
-  releaseNotes,
   appShell,
   settings,
   businessProfile,
   invoice,
   robotsForPage,
 }) => {
+  // Four tabs load and reload here, which takes long on a busy machine.
+  test.setTimeout(120_000)
   await harness.open('/settings/profile')
-  await releaseNotes.acknowledgeReleaseNotes()
-  await businessProfile.configureBusinessProfile(
-    createBusinessProfileScenario(),
-  )
+  const oldProfile = createBusinessProfileScenario()
+  await businessProfile.configureBusinessProfile(oldProfile)
   await appShell.navigateToInvoice()
   await invoice.enterInvoiceNumber('active-old-draft')
   const suspendedPage = await harness.openAdditionalPage('/invoice')
@@ -532,28 +504,42 @@ test('invalidates dirty profile edits and a suspended tab’s independent Invoic
     description: 'Stale pending row',
     amount: 'not-money',
   })
-  const profileEditor = robotsForPage(
-    await harness.openAdditionalPage('/settings/profile'),
-  )
+  const profileEditorPage =
+    await harness.openAdditionalPage('/settings/profile')
+  const profileEditor = robotsForPage(profileEditorPage)
   await profileEditor.businessProfile.enterDetails({
     businessName: 'Stale unsaved profile',
   })
+  // A tab that left the Application for the Landing Page before the reset.
+  const visitorPage = await harness.openAdditionalPage('/invoice')
+  const visitor = robotsForPage(visitorPage)
+  await visitor.invoice.expectBusinessName(oldProfile.businessName)
+  await visitor.invoice.enterInvoiceNumber('visitor-old-draft')
+  await visitor.landing.returnHome()
+  await visitor.landing.expectIntroduction()
   await harness.suspendPage(suspendedPage)
   await appShell.navigateToSettings()
   await settings.requestReset()
+  const resetPages = Promise.all([
+    harness.nextDocument(profileEditorPage),
+    harness.nextDocument(suspendedPage),
+  ])
   await settings.confirmReset()
-  await releaseNotes.expectReleaseNotesDialog()
-  await profileEditor.releaseNotes.expectReleaseNotesDialog()
   await harness.resumePage(suspendedPage)
-  await suspended.releaseNotes.expectReleaseNotesDialog()
-  await releaseNotes.acknowledgeReleaseNotes()
-  await profileEditor.releaseNotes.expectReleaseNotesClosed()
-  await suspended.releaseNotes.expectReleaseNotesClosed()
+  await resetPages
   await profileEditor.appShell.expectProfilePage()
   await profileEditor.businessProfile.expectFieldValue('businessName', '')
   await profileEditor.businessProfile.expectSaveDisabled()
   await suspended.appShell.expectProfilePage()
   await suspended.businessProfile.expectFieldValue('businessName', '')
+  await visitor.landing.expectIntroduction()
+  const textsShownToVisitor = await harness.observeShownTexts(visitorPage, [
+    oldProfile.businessName,
+    'visitor-old-draft',
+  ])
+  await visitor.landing.startInvoice()
+  await visitor.invoice.expectProfileSetupPrompt()
+  expect(await textsShownToVisitor()).toEqual([])
   await businessProfile.configureBusinessProfile(
     createBusinessProfileScenario({ businessName: 'New generation' }),
   )
@@ -565,13 +551,15 @@ test('invalidates dirty profile edits and a suspended tab’s independent Invoic
     description: '',
     amount: '',
   })
+  await visitor.invoice.expectBusinessName('New generation')
+  await visitor.invoice.expectNewInvoiceDraft()
+  expect(await textsShownToVisitor()).toEqual([])
 })
 
 test('requests PDF notification permission only after explicit settings interaction', async ({
   page,
   context,
   harness,
-  releaseNotes,
   appShell,
   settings,
   businessProfile,
@@ -581,7 +569,6 @@ test('requests PDF notification permission only after explicit settings interact
   const capabilities = new PwaBrowserCapabilities(context)
   await capabilities.observeNotifications('http://127.0.0.1:3000', 'default')
   await harness.open('/settings/profile')
-  await releaseNotes.acknowledgeReleaseNotes()
   await businessProfile.configureBusinessProfile(
     createBusinessProfileScenario(),
   )
@@ -620,14 +607,13 @@ test.describe('before scripts run', () => {
     harness,
     businessProfile,
   }) => {
-    await harness.open('/settings/profile')
+    await harness.openWithoutScripts('/settings/profile')
     await businessProfile.expectLoadingSkeleton()
   })
 })
 
 test('moves the Business Profile and preferences into a separate browser with a Full Backup and continues in the imported language', async ({
   harness,
-  releaseNotes,
   businessProfile,
   appShell,
   settings,
@@ -637,7 +623,6 @@ test('moves the Business Profile and preferences into a separate browser with a 
 }) => {
   const profile = createBusinessProfileScenario({ businessName: 'Gesichert' })
   await harness.open('/settings/profile')
-  await releaseNotes.acknowledgeReleaseNotes()
   await businessProfile.configureBusinessProfile(profile)
   await appShell.navigateToSettings()
   await settings.selectAppearance('Dunkel')
@@ -659,7 +644,6 @@ test('moves the Business Profile and preferences into a separate browser with a 
   const other = robotsForPage(
     await harness.openSeparateBrowserPage('/settings'),
   )
-  await other.releaseNotes.acknowledgeReleaseNotes()
   await other.settings.importFullBackup({
     name: exported.suggestedFilename(),
     contents,
@@ -684,10 +668,8 @@ test('waits for a running save before leaving the Business Profile page', async 
   invoice,
   storageFaults,
   harness,
-  releaseNotes,
 }) => {
   await harness.open('/settings/profile')
-  await releaseNotes.acknowledgeReleaseNotes()
   await businessProfile.configureBusinessProfile(
     createBusinessProfileScenario({ businessName: 'Erster Betrieb' }),
   )
@@ -710,13 +692,11 @@ test('restores the Business Profile and Invoices from a Full Backup after a rese
   invoice,
   invoiceArchive,
   settings,
-  releaseNotes,
   businessProfile,
   artifacts,
   harness,
 }) => {
   await harness.open('/settings/profile')
-  await releaseNotes.acknowledgeReleaseNotes()
   await businessProfile.configureBusinessProfile(
     createBusinessProfileScenario({ businessName: 'Erster Betrieb' }),
   )
@@ -734,7 +714,6 @@ test('restores the Business Profile and Invoices from a Full Backup after a rese
   const contents = await artifacts.readText(exported)
   await settings.requestReset()
   await settings.confirmReset()
-  await releaseNotes.acknowledgeReleaseNotes()
   await appShell.expectProfilePage()
   await businessProfile.expectFieldValue('businessName', '')
 

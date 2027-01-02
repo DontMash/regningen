@@ -1,21 +1,16 @@
 import { test } from '../support/playwright/vitals'
 import { budgets } from '../support/playwright/vitals-budgets'
 
-test('homepage after acknowledging release notes', async ({ vitals }) => {
+test('Landing Page', async ({ vitals }) => {
   await vitals.audit({
     path: '/de',
     expectedNoindex: false,
+    expectedServiceWorker: false,
     budgets: budgets.home,
-    prepare: async ({ page, releaseNotes, settings }) => {
+    prepare: async ({ page }) => {
       await page.goto('/de')
-      await releaseNotes.expectReleaseNotesDialog()
-      await releaseNotes.acknowledgeReleaseNotes()
-      await releaseNotes.expectReleaseNotesClosed()
-      await page.goto('/de/einstellungen')
-      await settings.selectAppearance('Hell')
     },
-    verify: async ({ landing, releaseNotes }) => {
-      await releaseNotes.expectReleaseNotesClosed()
+    verify: async ({ landing }) => {
       await landing.expectIntroduction()
     },
   })

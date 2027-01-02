@@ -5,23 +5,39 @@ import { createInvoiceScenario } from '../scenarios/invoice'
 test('declares German as the application language', async ({
   harness,
   language,
-  releaseNotes,
 }) => {
-  await harness.open('/')
-  await releaseNotes.dismissReleaseNotes()
+  await harness.open('/settings')
   await language.expectGermanLanguage()
   await language.expectHeaderChoices('de')
+})
+
+test('the Landing Page switches the language with one link and remembers it for the next visit', async ({
+  harness,
+  landing,
+  language,
+  page,
+}) => {
+  await harness.open('/')
+  await landing.expectIntroduction()
+  await landing.expectLanguage('de')
+  await landing.switchLanguage('en')
+  await landing.expectIntroduction('en')
+  await landing.expectLanguage('en')
+
+  await harness.openNegotiated('/')
+  await landing.expectIntroduction('en')
+  await harness.openNegotiated('/settings')
+  await expect(page).toHaveURL(/\/en\/settings$/)
+  await language.expectInterfaceLanguage('en')
 })
 
 test('the header language switch retains the logical page, query and fragment at mobile width', async ({
   harness,
   language,
-  releaseNotes,
   page,
 }) => {
   await harness.setViewport(390, 844)
   await harness.open('/de/einstellungen?source=language-test#preferences')
-  await releaseNotes.acknowledgeReleaseNotes()
   await language.expectInterfaceLanguage('de')
   await language.changeInterfaceLanguageWithKeyboard('en')
   await expect(page).toHaveURL(
@@ -37,9 +53,8 @@ test('the header language switch retains the logical page, query and fragment at
   await language.expectInterfaceLanguagePreference('de')
 })
 
-test('English introduction entry retains English for first-time setup and configured invoicing', async ({
+test('entry from the English Landing Page retains English for first-time setup and configured invoicing', async ({
   harness,
-  releaseNotes,
   landing,
   businessProfile,
   invoice,
@@ -47,9 +62,11 @@ test('English introduction entry retains English for first-time setup and config
   page,
 }) => {
   await harness.open('/en')
-  await releaseNotes.acknowledgeReleaseNotes()
-  await landing.expectIntroduction({ locale: 'en' })
+  await landing.expectIntroduction('en')
   await landing.startInvoice('hero', 'en')
+  await invoice.expectProfileSetupPrompt('en')
+  await expect(page).toHaveURL(/\/en\/invoice$/)
+  await invoice.openProfileSetup('en')
   await businessProfile.expectEditorReady('en')
   await expect(page).toHaveURL(/\/en\/settings\/profile$/)
   await language.expectInterfaceLanguage('en')
@@ -67,7 +84,6 @@ test('fixed Invoice Language persists across UI switches and returning to automa
   harness,
   language,
   businessProfile,
-  releaseNotes,
   appShell,
   invoice,
   artifacts,
@@ -77,7 +93,6 @@ test('fixed Invoice Language persists across UI switches and returning to automa
   test.setTimeout(120_000)
   const pageErrors = await harness.observePageErrors()
   await harness.open('/de/einstellungen/profil')
-  await releaseNotes.acknowledgeReleaseNotes()
   await businessProfile.configureBusinessProfile(
     createBusinessProfileScenario(),
   )
@@ -183,12 +198,10 @@ test('a language switch and reload retain invalid raw fields and an unsubmitted 
   harness,
   language,
   businessProfile,
-  releaseNotes,
   appShell,
   invoice,
 }) => {
   await harness.open('/de/einstellungen/profil')
-  await releaseNotes.acknowledgeReleaseNotes()
   await businessProfile.configureBusinessProfile(
     createBusinessProfileScenario(),
   )
@@ -233,12 +246,10 @@ test('cancelling a dirty-profile language switch preserves edits, route and reme
   harness,
   language,
   businessProfile,
-  releaseNotes,
   robotsForPage,
   page,
 }) => {
   await harness.open('/de/einstellungen/profil')
-  await releaseNotes.acknowledgeReleaseNotes()
   await businessProfile.configureBusinessProfile(
     createBusinessProfileScenario(),
   )
@@ -263,7 +274,7 @@ test('cancelling a dirty-profile language switch preserves edits, route and reme
   )
 
   const otherPage = await harness.openAdditionalNegotiatedPage('/')
-  await robotsForPage(otherPage).language.expectInterfaceLanguage('de')
+  await robotsForPage(otherPage).landing.expectLanguage('de')
   await expect(otherPage).toHaveURL(/\/de$/)
   await otherPage.close()
 
@@ -288,11 +299,9 @@ for (const { browserLocale, language: locale, path } of [
     test('negotiates a canonical language address without losing the query', async ({
       harness,
       language,
-      releaseNotes,
       page,
     }) => {
       await harness.openNegotiated('/settings?source=first-visit')
-      await releaseNotes.acknowledgeReleaseNotes()
       await language.expectInterfaceLanguage(locale)
       await expect(page).toHaveURL(new RegExp(`${path}\\?source=first-visit$`))
     })
@@ -303,19 +312,18 @@ test.describe('remembered choice with a German browser', () => {
   test.use({ locale: 'de-DE' })
   test('unprefixed entry remembers English, while an explicit English URL overrides a later German choice', async ({
     harness,
+    landing,
     language,
-    releaseNotes,
     page,
   }) => {
     await harness.open('/de/einstellungen')
-    await releaseNotes.acknowledgeReleaseNotes()
     await language.changeInterfaceLanguage('en')
     await language.expectInterfaceLanguage('en')
     await harness.openNegotiated('/')
     await expect(page).toHaveURL(/\/en$/)
-    await language.expectInterfaceLanguage('en')
-    await language.changeInterfaceLanguage('de')
-    await language.expectInterfaceLanguage('de')
+    await landing.expectLanguage('en')
+    await landing.switchLanguage('de')
+    await landing.expectLanguage('de')
     await harness.open('/en/settings')
     await language.expectInterfaceLanguage('en')
     await expect(page).toHaveURL(/\/en\/settings$/)
@@ -327,15 +335,14 @@ test.describe('explicit language URLs', () => {
 
   test('a German URL wins over an English browser and remembered English choice', async ({
     harness,
+    landing,
     language,
-    releaseNotes,
     page,
   }) => {
     await harness.open('/de')
-    await releaseNotes.acknowledgeReleaseNotes()
-    await language.expectInterfaceLanguage('de')
-    await language.changeInterfaceLanguage('en')
-    await language.expectInterfaceLanguage('en')
+    await landing.expectLanguage('de')
+    await landing.switchLanguage('en')
+    await landing.expectLanguage('en')
     await expect(page).toHaveURL(/\/en$/)
 
     await harness.open('/de/einstellungen')

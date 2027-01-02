@@ -6,6 +6,7 @@ test('acknowledges the running release once and keeps its notes available from t
   harness,
   releaseNotes,
 }) => {
+  await harness.arriveWithEarlierRelease()
   const current = await currentRelease()
   await harness.open('/settings/profile')
   await releaseNotes.expectReleaseNotesDialog()
@@ -29,6 +30,7 @@ test('postpones notes only for this launch and shares acknowledgments with anoth
   releaseNotes,
   robotsForPage,
 }) => {
+  await harness.arriveWithEarlierRelease()
   await harness.open('/settings/profile')
   await releaseNotes.expectReleaseNotesDialog()
   await releaseNotes.dismissReleaseNotesWithEscape()
@@ -52,10 +54,44 @@ test('postpones notes only for this launch and shares acknowledgments with anoth
   await robotsForPage(thirdPage).releaseNotes.expectReleaseNotesClosed()
 })
 
+test('does not tell a new user about releases, but keeps the notes available from the footer', async ({
+  footer,
+  harness,
+  releaseNotes,
+  businessProfile,
+}) => {
+  await harness.open('/settings/profile')
+  await businessProfile.expectEditorReady()
+  await releaseNotes.expectReleaseNotesClosed()
+  await footer.openReleaseNotesFromFooter()
+  await releaseNotes.expectCurrentReleaseNotes()
+  await releaseNotes.dismissReleaseNotes()
+
+  await harness.reload()
+  await businessProfile.expectEditorReady()
+  await releaseNotes.expectReleaseNotesClosed()
+})
+
+test('does not reopen postponed notes after a visit to the Landing Page', async ({
+  harness,
+  landing,
+  releaseNotes,
+}) => {
+  await harness.arriveWithEarlierRelease()
+  await harness.open('/settings')
+  await releaseNotes.expectReleaseNotesDialog()
+  await releaseNotes.dismissReleaseNotes()
+  await landing.returnHome()
+  await landing.expectIntroduction()
+  await landing.startInvoice()
+  await releaseNotes.expectReleaseNotesClosed()
+})
+
 test('chooses the drawer below 768px and the dialog at 768px', async ({
   harness,
   releaseNotes,
 }) => {
+  await harness.arriveWithEarlierRelease()
   await harness.setViewport(767, 900)
   await harness.open('/settings/profile')
   await releaseNotes.expectReleaseNotesPresentation('drawer-popup')
@@ -74,6 +110,7 @@ for (const width of [375, 1024]) {
     layout,
     releaseNotes,
   }) => {
+    await harness.arriveWithEarlierRelease()
     await harness.setViewport(width, 600)
     await harness.open('/settings/profile')
     await releaseNotes.expectReleaseNotesDialog()
@@ -107,6 +144,7 @@ test.describe('release notes at fractional pixel scaling', () => {
     layout,
     releaseNotes,
   }) => {
+    await harness.arriveWithEarlierRelease()
     await harness.useSystemTheme('dark')
     await harness.open('/settings/profile')
     await releaseNotes.expectReleaseNotesDialog()
@@ -126,6 +164,7 @@ test('keeps profile editing available when release-note acknowledgment cannot be
   releaseNotes,
   storageFaults,
 }) => {
+  await harness.arriveWithEarlierRelease()
   await storageFaults.preventReleaseNotesWrites()
   await harness.open('/settings/profile')
   await releaseNotes.expectReleaseNotesDialog()

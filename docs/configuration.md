@@ -106,7 +106,7 @@ Use matching **effective** `ORIGIN`, `TRUST_PROXY`, `HSTS_STAGE`, optional `ANAL
 
 Changes require a rebuild and a server restart with the intended configuration. The existing PWA document revision includes these effective settings alongside built assets and policy sources, so configuration-only changes refresh prepared offline documents through the normal update flow. A runtime-only change cannot revise an already shipped worker. Restart local commands after changing their environment; no environment hot-reload guarantee is made.
 
-Matching is an operational requirement, **not an artifact lock**: startup does not compare otherwise valid runtime settings to a build manifest. This configuration contract does not redesign PWA caching, update postponement/acceptance, or browser-local working data. See [offline visibility updates](visibility.md#offline-content-and-artwork) and [security policy updates](security.md#deployment-inputs-and-cached-updates).
+Matching is an operational requirement, **not an artifact lock**: startup does not compare otherwise valid runtime settings to a build manifest. Only the [prerendered Landing Page](visibility.md#prerendered-landing-page) is compared: with other settings than the build's, the server renders it per request instead. This configuration contract does not redesign PWA caching, update postponement/acceptance, or browser-local working data. See [offline visibility updates](visibility.md#offline-content-and-artwork) and [security policy updates](security.md#deployment-inputs-and-cached-updates).
 
 ## Production build and PWA integration
 
@@ -126,6 +126,14 @@ proof of released compatibility. The investigated published Nitro
 justify an upgrade. Remove the shim when a released first-class integration
 supports this ordering and the production PWA journeys pass without it.
 
+The same `buildStart` ends with everything else that changes public files, since
+Nitro records their sizes and validators right after it: release builds stamp
+source map debug IDs, and the build stores a Brotli and a gzip version beside
+every compressible file (`scripts/compress-files.ts`). The server picks
+one by the request's `Accept-Encoding`, with the headers of the original, so the
+proxy does not need to compress. The prerendered Landing Page is
+stored in the same versions. Pages rendered per request stay uncompressed.
+
 SSR stylesheet publication is independent. Copying emitted SSR CSS into public
 assets remains necessary: removing it failed the isolated production tests with
 an unavailable stylesheet referenced by SSR HTML, even though an ordinary local
@@ -137,12 +145,14 @@ necessary assets. Runtime navigation caching alone misses unvisited screens; no
 static application shell has been established for this SSR application. The
 small document inventory (including slash aliases) and content/configuration/
 policy-sensitive revision are retained rather than replacing them with a weaker
-SemVer key or a larger prerendering adapter. Production tests cover same-version
+SemVer key or a larger prerendering adapter; prerendering covers the Landing
+Page only. Production tests cover same-version
 content, configuration, notices, and policy updates, both-language startup, and
 real offline PDFs rather than inspecting the generated revision syntax.
 
-The build wrapper remains for argument forwarding, failure propagation, and
-shipping `.output/LICENSE`. The localization wrapper remains a direct compile
+The build wrapper remains for argument forwarding, failure propagation,
+shipping `.output/LICENSE`, and prerendering the Landing Page, which needs the
+finished server. The localization wrapper remains a direct compile
 call using shared options; replacing it with a CLI plus another config re-export
 would not remove meaningful responsibility. Preview retains environment loading,
 empty-shell precedence, mode/listener selection, and production-entry validation.
@@ -154,18 +164,19 @@ No dependency or distributed-license changes accompany this integration change.
 
 Production delivery uses the [release PR flow](releasing.md) and [Dokploy deployment contract](deployment.md). These GitHub Actions inputs are automation configuration, not additional browser/application schema settings:
 
-| Location         | Name                        | Purpose                                                                                                                                                 |
-| ---------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Actions variable | `RELEASE_APP_ID`            | Repository-scoped preparation App identifier                                                                                                            |
-| Actions secret   | `RELEASE_APP_PRIVATE_KEY`   | Preparation App private key; trusted `main` execution only                                                                                              |
-| Actions variable | `RELEASE_APP_LOGIN`         | Expected preparation bot login, e.g. `app-slug[bot]`                                                                                                    |
-| Actions variable | `PRODUCTION_ORIGIN`         | Required bare HTTPS public origin for release build `ORIGIN` and `/healthz` observation                                                                 |
-| Actions variable | `TRUST_PROXY`               | Release build's proxy setting; use the application contract above                                                                                       |
-| Actions variable | `HSTS_STAGE`                | Release build's HSTS stage; start with `off`                                                                                                            |
-| Actions variable | `ERROR_TRACKING_DSN`        | Optional error-tracker DSN for the release build, image ENV and sourcemap upload                                                                        |
-| Actions secret   | `ERROR_TRACKING_AUTH_TOKEN` | Bugsink project-bound token with the `debug-files:upload` capability; release-validation sourcemap upload only, never a build argument or runtime input |
+| Location         | Name                                       | Purpose                                                                                                                                                 |
+| ---------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Actions variable | `RELEASE_APP_ID`                           | Repository-scoped preparation App identifier                                                                                                            |
+| Actions secret   | `RELEASE_APP_PRIVATE_KEY`                  | Preparation App private key; trusted `main` execution only                                                                                              |
+| Actions variable | `RELEASE_APP_LOGIN`                        | Expected preparation bot login, e.g. `app-slug[bot]`                                                                                                    |
+| Actions variable | `PRODUCTION_ORIGIN`                        | Required bare HTTPS public origin for release build `ORIGIN` and `/healthz` observation                                                                 |
+| Actions variable | `TRUST_PROXY`                              | Release build's proxy setting; use the application contract above                                                                                       |
+| Actions variable | `HSTS_STAGE`                               | Release build's HSTS stage; start with `off`                                                                                                            |
+| Actions variable | `ANALYTICS_ORIGIN`, `ANALYTICS_WEBSITE_ID` | Optional analytics collector for the release build and image ENV                                                                                        |
+| Actions variable | `ERROR_TRACKING_DSN`                       | Optional error-tracker DSN for the release build, image ENV and sourcemap upload                                                                        |
+| Actions secret   | `ERROR_TRACKING_AUTH_TOKEN`                | Bugsink project-bound token with the `debug-files:upload` capability; release-validation sourcemap upload only, never a build argument or runtime input |
 
-Set matching effective application settings in the separately launched Dokploy container: runtime `ORIGIN` corresponds to Actions `PRODUCTION_ORIGIN`; runtime `TRUST_PROXY` and `HSTS_STAGE` match their release build settings. The workflow observation target is not a runtime identity override. Changing these inputs requires the rebuild/restart discipline above; do not assume an image enforces build/runtime equality.
+Set matching effective application settings in the separately launched Dokploy container: runtime `ORIGIN` corresponds to Actions `PRODUCTION_ORIGIN`; runtime `TRUST_PROXY`, `HSTS_STAGE`, analytics and error-tracking values match their release build settings. If the public address, analytics or error-tracking values differ, the Landing Page is not served prerendered. The workflow observation target is not a runtime identity override. Changing these inputs requires the rebuild/restart discipline above; do not assume an image enforces build/runtime equality.
 
 The release App only prepares PRs and must not have package-publishing or branch-protection bypass permissions. Trusted publication uses its job-scoped `GITHUB_TOKEN`, not a long-lived registry credential. Public GHCR images need no Dokploy pull credential. There is **no Actions Dokploy token or webhook URL**: the generated deployment URL belongs only in administrator-controlled GitHub repository webhook settings and is a secret capability. See the final [operator checklist](deployment.md#operator-checklist-setup-first-release-and-recovery) for setup, package visibility, and recovery.
 

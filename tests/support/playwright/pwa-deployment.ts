@@ -437,7 +437,10 @@ async function createReleaseBSource(
   metadata.meta_landing_title += ' – Release B'
   await writeFile(metadataPath, `${JSON.stringify(metadata, null, 2)}\n`)
 
-  const landingPagePath = join(directory, 'src/features/landing/HomePage.tsx')
+  const landingPagePath = join(
+    directory,
+    'src/features/landing/LandingContent.tsx',
+  )
   const landingPage = await readFile(landingPagePath, 'utf8')
   const landingCopy = '{m.landing_intro()}'
   if (!landingPage.includes(landingCopy)) {

@@ -51,11 +51,29 @@ export class InvoiceRobot {
     ).toBeVisible()
   }
 
+  async openProfileSetup(locale: 'de' | 'en' = 'de') {
+    await this.page
+      .getByRole('main')
+      .getByRole('link', {
+        name:
+          locale === 'de'
+            ? 'Unternehmensprofil öffnen'
+            : 'Open business profile',
+      })
+      .click()
+  }
+
   async expectBlockedByStorageFailure() {
     await expect(
       this.page.getByRole('alertdialog', {
         name: 'Profil konnte nicht gespeichert werden',
       }),
+    ).toBeVisible()
+  }
+
+  async expectProfileUnavailable() {
+    await expect(
+      this.page.getByRole('alertdialog', { name: 'Rechnungen sind gesperrt' }),
     ).toBeVisible()
   }
 
