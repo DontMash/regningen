@@ -21,6 +21,7 @@ for (const width of [320, 1280]) {
       )
       if (width < 1024) await appShell.openMenu()
       await appShell.navigateToInvoice()
+      await invoice.expectReady()
       if (locale === 'en') await language.changeInterfaceLanguage('en')
       await invoice.openAmountGuidanceWithKeyboard()
       await invoice.expectAccessibleAmountGuidance(locale)
@@ -494,6 +495,7 @@ test('keeps invoicing blocked after an existing Business Profile fails to save',
 }) => {
   await harness.open('/settings/profile')
   await establishBusinessProfile(businessProfile)
+  await businessProfile.expectProfileSaved()
   await storageFaults.preventProfileWrites()
   await harness.reload()
   await businessProfile.enterDetails({
@@ -1050,6 +1052,9 @@ for (const fault of ['access', 'read'] as const) {
     await harness.open('/settings/profile')
     await establishBusinessProfile(businessProfile)
     await appShell.navigateToInvoice()
+    // Leaving the profile page waits for its running save; reloading earlier
+    // would reopen that page.
+    await invoice.expectReady()
     await storageFaults.preventDraftRecovery(fault)
     await harness.reload()
     await invoice.expectReady()
@@ -1158,12 +1163,14 @@ test('keeps Invoice entries while the Business Profile is deleted and set up aga
 })
 
 test('preserves independent profile edits and silently lets the last successful tab save win', async ({
+  appShell,
   harness,
   businessProfile,
   robotsForPage,
 }) => {
   await harness.open('/settings/profile')
   await establishBusinessProfile(businessProfile)
+  await businessProfile.expectProfileSaved()
   await businessProfile.enterDetails({ businessName: 'Lokale Firma' })
 
   const otherProfileTab = robotsForPage(
@@ -1180,6 +1187,9 @@ test('preserves independent profile edits and silently lets the last successful 
   await businessProfile.expectBusinessNameFieldEnabled()
   await businessProfile.saveProfile()
   await businessProfile.expectProfileSaved()
+  // The first save's message may still be visible; the header names the stored
+  // profile.
+  await appShell.expectDesktopHeader('Lokale Firma')
   await harness.reload()
   await businessProfile.expectFieldValue('businessName', 'Lokale Firma')
 

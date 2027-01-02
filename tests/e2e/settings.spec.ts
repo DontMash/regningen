@@ -269,6 +269,7 @@ test('stages imported backup replacement until Save and allows cancelling replac
   }
   await harness.open('/settings/profile')
   await businessProfile.configureBusinessProfile(saved)
+  await businessProfile.expectProfileSaved()
   await businessProfile.enterDetails({ businessName: 'Lokale Bearbeitung' })
   await businessProfile.chooseBackup(backup)
   await businessProfile.cancelBackupReplacement()
@@ -285,6 +286,7 @@ test('stages imported backup replacement until Save and allows cancelling replac
   await businessProfile.saveProfile()
   await businessProfile.expectProfileSaved()
   await settings.openGeneral()
+  await settings.expectGeneralPage()
   await businessProfile.expectUnsavedChangesWarningAbsent()
   await settings.openProfile()
   await businessProfile.expectFieldValue('businessName', imported.businessName)

@@ -26,6 +26,7 @@ test('acknowledges the running release once and keeps its notes available from t
 test('postpones notes only for this launch and shares acknowledgments with another tab', async ({
   appShell,
   harness,
+  invoice,
   releaseNotes,
   robotsForPage,
 }) => {
@@ -35,6 +36,7 @@ test('postpones notes only for this launch and shares acknowledgments with anoth
   await releaseNotes.dismissReleaseNotesWithEscape()
   await releaseNotes.expectReleaseNotesClosed()
   await appShell.navigateToInvoice()
+  await invoice.expectProfileSetupPrompt()
   await releaseNotes.expectReleaseNotesClosed()
 
   await harness.reload()
